@@ -14,7 +14,7 @@ class UnsubscribeContext : BehaviorContext, IUnsubscribeContext
         ArgumentNullException.ThrowIfNull(extensions);
 
         Merge(extensions);
-        Set(ExtendableOptions.OperationPropertiesKey, extensions);
+        OperationProperties = extensions;
 
         EventType = eventType;
     }

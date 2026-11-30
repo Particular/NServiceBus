@@ -22,6 +22,7 @@ public partial class ContextBag : IReadOnlyContextBag
         this.parentBag = parentBag;
         root = parentBag?.root ?? this;
         Invoker = parentBag?.Invoker ?? (static _ => Task.CompletedTask);
+        OperationProperties = parentBag?.OperationProperties;
     }
 
     /// <summary>

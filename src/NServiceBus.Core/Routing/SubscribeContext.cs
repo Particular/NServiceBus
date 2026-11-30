@@ -14,7 +14,7 @@ class SubscribeContext : BehaviorContext, ISubscribeContext
         ArgumentNullException.ThrowIfNull(extensions);
 
         Merge(extensions);
-        Set(ExtendableOptions.OperationPropertiesKey, extensions);
+        OperationProperties = extensions;
 
         EventTypes = eventTypes;
     }
