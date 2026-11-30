@@ -75,7 +75,7 @@ public class TraceContextPreservationTests
         Dictionary<string, string> headers = null;
         var routingPipelineCache = new RoutingPipelineCache(async routingContext =>
             headers = await DispatchWithAmbientActivity(routingContext));
-        incomingContext.Extensions.Set<IPipelineCache>(routingPipelineCache);
+        incomingContext.Extensions.PipelineCache = routingPipelineCache;
 
         await IncomingMessageOperations.ForwardCurrentMessageTo(incomingContext, "destination");
 

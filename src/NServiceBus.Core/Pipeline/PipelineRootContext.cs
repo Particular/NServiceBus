@@ -11,8 +11,8 @@ class PipelineRootContext : BehaviorContext
     public PipelineRootContext(IServiceProvider builder, MessageOperations messageOperations, IPipelineCache pipelineCache, CancellationToken cancellationToken, ContextBag? parentContext = null)
         : base(parentContext, cancellationToken)
     {
-        Set(messageOperations);
+        MessageOperations = messageOperations;
+        PipelineCache = pipelineCache;
         Set(builder);
-        Set(pipelineCache);
     }
 }

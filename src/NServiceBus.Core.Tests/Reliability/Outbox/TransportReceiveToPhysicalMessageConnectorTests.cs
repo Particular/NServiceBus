@@ -277,7 +277,7 @@ public class TransportReceiveToPhysicalMessageConnectorTests
             Message = new IncomingMessage(messageId, [], Array.Empty<byte>())
         };
 
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache(pipeline));
+        context.Extensions.PipelineCache = new FakePipelineCache(pipeline);
 
         return context;
     }

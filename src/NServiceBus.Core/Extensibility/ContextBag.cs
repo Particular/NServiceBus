@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using Pipeline;
 
 /// <summary>
 /// A string object bag of context objects.
@@ -298,8 +297,6 @@ public partial class ContextBag : IReadOnlyContextBag
         count = 0;
         stash?.Clear();
     }
-
-    internal Func<IBehaviorContext, Task> Invoker { get; set; }
 
     /// <summary>
     /// The tracing and metrics state of the message this bag belongs to. Held once on the root bag and reached

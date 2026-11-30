@@ -146,7 +146,7 @@ public class RetryAcknowledgementBehaviorTests
             RegisterStep.Create("routingFork", typeof(RoutingPipeline), "for testing", _ => routingPipeline));
         var serviceProvider = serviceCollection.BuildServiceProvider(); // TODO: Does not get disposed
         var pipelineCache = new PipelineCache(serviceProvider, pipelineModifications);
-        context.Extensions.Set<IPipelineCache>(pipelineCache);
+        context.Extensions.PipelineCache = pipelineCache;
 
         return context;
     }
