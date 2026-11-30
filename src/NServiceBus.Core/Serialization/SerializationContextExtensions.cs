@@ -22,8 +22,7 @@ public static class SerializationContextExtensions
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Prefix the setting key with the current message id to prevent the setting from leaking to nested send operations for different messages
-        context.Extensions.Set($"{context.MessageId}:MessageSerialization.Skip", true);
+        context.Extensions.SkipSerialization = true;
     }
 
     /// <summary>
@@ -32,10 +31,6 @@ public static class SerializationContextExtensions
     public static bool ShouldSkipSerialization(this IOutgoingLogicalMessageContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Extensions.TryGet($"{context.MessageId}:MessageSerialization.Skip", out bool shouldSkipSerialization))
-        {
-            return shouldSkipSerialization;
-        }
-        return false;
+        return context.Extensions.SkipSerialization;
     }
 }

@@ -12,7 +12,7 @@ using Pipeline;
 /// <summary>
 /// A string object bag of context objects.
 /// </summary>
-public class ContextBag : IReadOnlyContextBag
+public partial class ContextBag : IReadOnlyContextBag
 {
     /// <summary>
     /// Initialized a new instance of <see cref="ContextBag" />.
