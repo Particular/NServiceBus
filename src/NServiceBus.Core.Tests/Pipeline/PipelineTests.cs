@@ -36,7 +36,7 @@ public partial class PipelineTests
         var pipeline = new Pipeline<ITransportReceiveContext>(serviceProvider, pipelineModifications);
 
         var context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
 
         await pipeline.Invoke(context);
 
@@ -62,7 +62,7 @@ public partial class PipelineTests
         await stringWriter.WriteLineAsync("Run 1");
 
         var context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
         context.Extensions.Set(ExtendableExtensions.RunSpecificKey, 1);
 
         await pipeline.Invoke(context);
@@ -70,7 +70,7 @@ public partial class PipelineTests
         await stringWriter.WriteLineAsync("Run 2");
 
         context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
         context.Extensions.Set(ExtendableExtensions.RunSpecificKey, 2);
 
         await pipeline.Invoke(context);
@@ -106,7 +106,7 @@ public partial class PipelineTests
 
         await using var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
 
         var stopwatch = Stopwatch.StartNew();
         var pipeline = new Pipeline<ITransportReceiveContext>(serviceProvider, pipelineModifications);
@@ -147,7 +147,7 @@ public partial class PipelineTests
         var pipeline = new Pipeline<ITransportReceiveContext>(serviceProvider, pipelineModifications);
 
         var context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
 
         await pipeline.Invoke(context);
 
@@ -168,7 +168,7 @@ public partial class PipelineTests
         var pipeline = new Pipeline<ITransportReceiveContext>(serviceProvider, pipelineModifications);
 
         var context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
 
         await pipeline.Invoke(context);
 
@@ -190,7 +190,7 @@ public partial class PipelineTests
         var pipeline = new Pipeline<ITransportReceiveContext>(serviceProvider, pipelineModifications);
 
         var context = new TestableTransportReceiveContext();
-        context.Extensions.Set<IPipelineCache>(new FakePipelineCache());
+        context.Extensions.PipelineCache = new FakePipelineCache();
 
         ExceptionDispatchInfo info = null;
         try

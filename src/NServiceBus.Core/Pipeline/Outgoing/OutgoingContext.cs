@@ -18,8 +18,6 @@ abstract class OutgoingContext : BehaviorContext, IOutgoingContext
         MessageId = messageId;
     }
 
-    MessageOperations MessageOperations => Extensions.Get<MessageOperations>();
-
     public string MessageId { get; }
 
     public Dictionary<string, string> Headers { get; }
