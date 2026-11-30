@@ -7,7 +7,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
-using System.Threading.Tasks;
 using Extensibility;
 using Pipeline;
 using Transport;
@@ -291,9 +290,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
             LegacyExceptionTags.SetLegacyStatusTags(activity, exception);
         }
 
-        if (V11BehaviorSwitch.UseV11Behavior
-            ? exception.IsCausedBy(cancellationToken)
-            : exception is TaskCanceledException)
+        if (exception.IsCausedBy(cancellationToken))
         {
             activity.SetTag(ActivityTags.CancelledTask, true);
         }

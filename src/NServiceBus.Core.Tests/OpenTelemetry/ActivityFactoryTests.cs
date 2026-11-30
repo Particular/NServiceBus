@@ -538,7 +538,6 @@ public class ActivityFactoryTests
 
         [TestCase(typeof(OperationCanceledException))]
         [TestCase(typeof(TaskCanceledException))]
-        [OpenTelemetryV11Defaults]
         public void Should_tag_a_cancellation_of_the_token_of_the_operation(Type exceptionType)
         {
             using var cancellationTokenSource = new CancellationTokenSource();
@@ -551,7 +550,6 @@ public class ActivityFactoryTests
         }
 
         [Test]
-        [OpenTelemetryV11Defaults]
         public void Should_not_tag_a_cancellation_of_another_token()
         {
             using var activity = new Activity("process").Start();
@@ -562,7 +560,6 @@ public class ActivityFactoryTests
         }
 
         [Test]
-        [OpenTelemetryV11Defaults]
         public void Should_not_tag_a_failure_while_the_token_of_the_operation_is_canceled()
         {
             using var cancellationTokenSource = new CancellationTokenSource();
@@ -570,28 +567,6 @@ public class ActivityFactoryTests
             using var activity = new Activity("process").Start();
 
             activityFactory.RecordError(activity, new InvalidOperationException("boom"), new ContextBag(), cancellationTokenSource.Token);
-
-            Assert.That(activity.TagObjects.Select(t => t.Key), Does.Not.Contain(ActivityTags.CancelledTask));
-        }
-
-        [Test]
-        public void Should_tag_a_task_cancellation_of_any_token_before_v11()
-        {
-            using var activity = new Activity("process").Start();
-
-            activityFactory.RecordError(activity, new TaskCanceledException(), new ContextBag(), CancellationToken.None);
-
-            Assert.That(activity.TagObjects.ToImmutableDictionary()[ActivityTags.CancelledTask], Is.True);
-        }
-
-        [Test]
-        public void Should_not_tag_a_plain_operation_cancellation_before_v11()
-        {
-            using var cancellationTokenSource = new CancellationTokenSource();
-            cancellationTokenSource.Cancel();
-            using var activity = new Activity("process").Start();
-
-            activityFactory.RecordError(activity, new OperationCanceledException(), new ContextBag(), cancellationTokenSource.Token);
 
             Assert.That(activity.TagObjects.Select(t => t.Key), Does.Not.Contain(ActivityTags.CancelledTask));
         }
