@@ -22,13 +22,7 @@ public static class SerializationContextExtensions
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context is ISkipSerialization state)
-        {
-            state.SkipSerialization = true;
-            return;
-        }
-
-        context.Extensions.Set($"{context.MessageId}:MessageSerialization.Skip", true);
+        context.Extensions.SkipSerialization = true;
     }
 
     /// <summary>
@@ -37,12 +31,6 @@ public static class SerializationContextExtensions
     public static bool ShouldSkipSerialization(this IOutgoingLogicalMessageContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        if (context is ISkipSerialization state)
-        {
-            return state.SkipSerialization;
-        }
-
-        return context.Extensions.TryGet($"{context.MessageId}:MessageSerialization.Skip", out bool shouldSkipSerialization) && shouldSkipSerialization;
+        return context.Extensions.SkipSerialization;
     }
 }
