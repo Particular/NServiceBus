@@ -10,7 +10,7 @@ using Particular.Obsoletes;
 using Pipeline;
 using Routing;
 
-class OutgoingLogicalMessageContext : OutgoingContext, IOutgoingLogicalMessageContext
+class OutgoingLogicalMessageContext : OutgoingContext, IOutgoingLogicalMessageContext, ISkipSerialization
 {
     public OutgoingLogicalMessageContext(string messageId, Dictionary<string, string> headers, OutgoingLogicalMessage message, IReadOnlyCollection<RoutingStrategy> routingStrategies, IBehaviorContext parentContext)
         : base(messageId, headers, parentContext)
@@ -23,6 +23,8 @@ class OutgoingLogicalMessageContext : OutgoingContext, IOutgoingLogicalMessageCo
     public OutgoingLogicalMessage Message { get; private set; }
 
     public IReadOnlyCollection<RoutingStrategy> RoutingStrategies { get; }
+
+    public bool SkipSerialization { get; set; }
 
     [PreObsolete("https://github.com/Particular/NServiceBus/issues/7906",
         ReplacementTypeOrMember = "UpdateMessage<T>(T)",
