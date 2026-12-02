@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using Extensibility;
 using Pipeline;
 
-class OutgoingSendContext : OutgoingContext, IOutgoingSendContext, IOperationPropertiesOwner
+class OutgoingSendContext : OutgoingContext, IOutgoingSendContext
 {
     public OutgoingSendContext(OutgoingLogicalMessage message, string messageId, Dictionary<string, string> headers, ContextBag extensions, IBehaviorContext parentContext)
         : base(messageId, headers, parentContext)
@@ -23,6 +23,4 @@ class OutgoingSendContext : OutgoingContext, IOutgoingSendContext, IOperationPro
     }
 
     public OutgoingLogicalMessage Message { get; }
-
-    public ContextBag OperationProperties { get; }
 }

@@ -4,7 +4,7 @@ using System;
 using Extensibility;
 using Pipeline;
 
-class UnsubscribeContext : BehaviorContext, IUnsubscribeContext, IOperationPropertiesOwner
+class UnsubscribeContext : BehaviorContext, IUnsubscribeContext
 {
     public UnsubscribeContext(IBehaviorContext parentContext, Type eventType, ContextBag extensions)
         : base(parentContext)
@@ -20,6 +20,4 @@ class UnsubscribeContext : BehaviorContext, IUnsubscribeContext, IOperationPrope
     }
 
     public Type EventType { get; }
-
-    public ContextBag OperationProperties { get; }
 }

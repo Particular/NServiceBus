@@ -29,6 +29,10 @@ public partial class ContextBag
     /// </summary>
     internal PipelineTelemetry Telemetry => root.telemetry ??= new PipelineTelemetry();
 
+    internal ContextBag? OperationProperties { get; set; }
+
+    internal bool SkipSerialization { get; set; }
+
     [DoesNotReturn]
     static T ThrowPipelineStateNotSet<T>(string name) => throw new InvalidOperationException($"The context does not have a value for '{name}'. A pipeline root context sets this value.");
 
