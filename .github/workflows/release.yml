@@ -25,7 +25,7 @@ jobs:
       - name: Build
         run: dotnet build src --configuration Release
       - name: Sign NuGet packages
-        uses: Particular/sign-nuget-packages-action@v1.0.0
+        uses: Particular/sign-nuget-packages-action@1.1.0
         with:
           client-id: ${{ secrets.AZURE_KEY_VAULT_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_KEY_VAULT_TENANT_ID }}
