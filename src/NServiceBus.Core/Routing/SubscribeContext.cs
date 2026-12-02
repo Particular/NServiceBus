@@ -4,7 +4,7 @@ using System;
 using Extensibility;
 using Pipeline;
 
-class SubscribeContext : BehaviorContext, ISubscribeContext
+class SubscribeContext : BehaviorContext, ISubscribeContext, IOperationPropertiesOwner
 {
     public SubscribeContext(IBehaviorContext parentContext, Type[] eventTypes, ContextBag extensions)
         : base(parentContext)
@@ -20,4 +20,6 @@ class SubscribeContext : BehaviorContext, ISubscribeContext
     }
 
     public Type[] EventTypes { get; }
+
+    public ContextBag OperationProperties { get; }
 }
