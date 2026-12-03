@@ -9,7 +9,7 @@ public abstract class OpenTelemetryAcceptanceTest : NServiceBusAcceptanceTest
     protected TestingActivityListener NServiceBusActivityListener { get; private set; }
 
     [SetUp]
-    public void Setup() => NServiceBusActivityListener = TestingActivityListener.SetupDiagnosticListener("NServiceBus.Core");
+    public void Setup() => NServiceBusActivityListener = TestingActivityListener.SetupDiagnosticListener(CoreSource, HandlerSource, RecoverabilitySource);
 
     [TearDown]
     public void Cleanup()
@@ -17,4 +17,8 @@ public abstract class OpenTelemetryAcceptanceTest : NServiceBusAcceptanceTest
         NServiceBusActivityListener?.VerifyAllActivitiesCompleted();
         NServiceBusActivityListener?.Dispose();
     }
+
+    const string CoreSource = "NServiceBus.Core";
+    const string HandlerSource = "NServiceBus.Core.Handler";
+    const string RecoverabilitySource = "NServiceBus.Core.Recoverability";
 }
