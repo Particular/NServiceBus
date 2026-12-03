@@ -727,11 +727,22 @@ namespace NServiceBus
                 return;
             }
 
+            PropagateTraceStateFromHeaders(activity, headers);
+            PropagateBaggageFromHeaders(activity, headers);
+        }
+
+        public static void PropagateTraceStateFromHeaders(Activity activity, IDictionary<string, string> headers)
+        {
             if (headers.TryGetValue(Headers.DiagnosticsTraceState, out var traceState))
             {
                 activity.TraceStateString = traceState;
             }
+        }
 
+        // parent: the activity whose baggage chain is checked so keys it already carries are not added again,
+        // see ContextPropagation.PropagateBaggageFromHeaders.
+        public static void PropagateBaggageFromHeaders(Activity activity, IDictionary<string, string> headers, Activity? parent = null)
+        {
             if (!headers.TryGetValue(Headers.DiagnosticsBaggage, out var baggageValue))
             {
                 return;
@@ -762,6 +773,11 @@ namespace NServiceBus
                 }
 
                 var key = baggageItem[..firstEquals].Trim().ToString();
+                if (parent?.GetBaggageItem(key) is not null)
+                {
+                    continue;
+                }
+
                 var value = baggageItem[(firstEquals + 1)..];
                 activity.AddBaggage(key, Uri.UnescapeDataString(value));
             }
