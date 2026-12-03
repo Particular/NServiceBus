@@ -1,15 +1,14 @@
-﻿#nullable enable
+#nullable enable
 
 namespace NServiceBus;
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Transport;
 using Pipeline;
 
-class IncomingPipelineMetrics
+class PipelineMetrics
 {
     public const string MeterName = "NServiceBus.Core.Pipeline.Incoming";
     public const string TotalProcessedSuccessfully = "nservicebus.messaging.successes";
@@ -23,7 +22,8 @@ class IncomingPipelineMetrics
     const string RecoverabilityError = "nservicebus.recoverability.error";
     const string EnvelopeUnwrapping = "nservicebus.envelope.unwrapped";
 
-    public IncomingPipelineMetrics(IMeterFactory meterFactory, string queueName, string discriminator)
+    // queueName and discriminator are null for send-only endpoints, which have no receive queue to report.
+    public PipelineMetrics(IMeterFactory meterFactory, string? queueName, string? discriminator)
     {
         var meter = meterFactory.Create(MeterName, "0.2.0");
         totalProcessedSuccessfully = meter.CreateCounter<long>(TotalProcessedSuccessfully,
@@ -47,14 +47,17 @@ class IncomingPipelineMetrics
         totalEnvelopeUnwrapping = meter.CreateCounter<long>(EnvelopeUnwrapping,
             description: "Total number of unwrapping attempts by the endpoint.");
 
-        queueNameBase = queueName;
-        endpointDiscriminator = discriminator;
-    }
+        // queueName and discriminator can be null (e.g., for a send-only endpoint)
+        // in such cases we don't want to report these tags
+        if (queueName != null)
+        {
+            DefaultMetricTags.Add(MeterTags.QueueName, queueName);
+        }
 
-    public void AddDefaultIncomingPipelineMetricTags(IncomingPipelineMetricTags incomingPipelineMetricsTags)
-    {
-        incomingPipelineMetricsTags.Add(MeterTags.QueueName, queueNameBase);
-        incomingPipelineMetricsTags.Add(MeterTags.EndpointDiscriminator, endpointDiscriminator ?? "");
+        if (discriminator != null)
+        {
+            DefaultMetricTags.Add(MeterTags.EndpointDiscriminator, discriminator);
+        }
     }
 
     public void RecordProcessingTime(ITransportReceiveContext context, TimeSpan elapsed)
@@ -64,15 +67,17 @@ class IncomingPipelineMetrics
             return;
         }
 
-        var incomingPipelineMetricTags = context.Extensions.Get<IncomingPipelineMetricTags>();
+        var tags = DefaultMetricTags;
 
-        TagList tags;
-        tags.Add(new(MeterTags.ExecutionResult, "success"));
-        incomingPipelineMetricTags.ApplyTags(ref tags, [
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, "success");
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerTypes]);
+            MeterTags.MessageHandlerTypes],
+            processingTime.Name);
 
         processingTime.Record(elapsed.TotalSeconds, tags);
     }
@@ -84,164 +89,183 @@ class IncomingPipelineMetrics
             return;
         }
 
-        var incomingPipelineMetricTags = context.Extensions.Get<IncomingPipelineMetricTags>();
+        var tags = DefaultMetricTags;
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, "success");
 
-        TagList tags;
-        tags.Add(new(MeterTags.ExecutionResult, "success"));
-        incomingPipelineMetricTags.ApplyTags(ref tags, [
+        // totalProcessedSuccessfully and criticalTime always share the same tags in this method, so overrides are
+        // looked up under criticalTime's instrument name.
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerTypes]);
+            MeterTags.MessageHandlerTypes],
+            criticalTime.Name);
 
         if (totalProcessedSuccessfully.Enabled)
         {
             totalProcessedSuccessfully.Add(1, tags);
         }
-        var completedAt = DateTimeOffset.UtcNow;
         if (criticalTime.Enabled)
         {
             if (context.Message.Headers.TryGetDeliverAt(out var startTime)
                 || context.Message.Headers.TryGetTimeSent(out startTime))
             {
+                var completedAt = DateTimeOffset.UtcNow;
                 var criticalTimeElapsed = completedAt - startTime;
+
                 criticalTime.Record(criticalTimeElapsed.TotalSeconds, tags);
             }
         }
     }
 
-    public void RecordMessageProcessingFailure(IncomingPipelineMetricTags incomingPipelineMetricTags, Exception error)
+    public void RecordMessageProcessingFailure(PipelineMetricTags pipelineMetricTags, Exception error)
     {
         if (!totalFailures.Enabled)
         {
             return;
         }
 
-        TagList tags;
-        tags.Add(new(MeterTags.ErrorType, error.GetType().FullName));
-        tags.Add(new(MeterTags.ExecutionResult, "failure"));
-        incomingPipelineMetricTags.ApplyTags(ref tags, [
+        var tags = DefaultMetricTags;
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, "failure");
+
+        tags.Add(MeterTags.ErrorType, error.GetType().FullName);
+
+        pipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerTypes]);
+            MeterTags.MessageHandlerTypes,
+            MeterTags.ErrorType],
+            totalFailures.Name);
         totalFailures.Add(1, tags);
 
         // the processing and critical time are intentionally not recorded in case of failure
     }
 
-    public void RecordFetchedMessage(IncomingPipelineMetricTags incomingPipelineMetricTags)
+    public void RecordFetchedMessage(PipelineMetricTags pipelineMetricTags)
     {
         if (!totalFetched.Enabled)
         {
             return;
         }
 
-        TagList tags;
-        incomingPipelineMetricTags.ApplyTags(ref tags, [
+        var tags = DefaultMetricTags;
+        pipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.EndpointDiscriminator,
             MeterTags.QueueName,
-            MeterTags.MessageType]);
+            MeterTags.MessageType],
+            totalFetched.Name);
 
         totalFetched.Add(1, tags);
     }
 
-    public void RecordSuccessfulMessageHandlerTime(IInvokeHandlerContext invokeHandlerContext, TimeSpan elapsed)
+    public void RecordSuccessfulMessageHandlerTime(IInvokeHandlerContext context, TimeSpan elapsed)
     {
         if (!messageHandlerTime.Enabled)
         {
             return;
         }
 
-        var incomingPipelineMetricTags = invokeHandlerContext.Extensions.Get<IncomingPipelineMetricTags>();
-        TagList meterTags;
-        incomingPipelineMetricTags.ApplyTags(ref meterTags, [
+        var tags = DefaultMetricTags;
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, "success");
+
+        tags.Add(MeterTags.MessageHandlerType, context.MessageHandler.HandlerType.FullName);
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerType]);
-        // This is what Add(string, object) does so skipping an unnecessary stack frame
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.MessageHandlerType, invokeHandlerContext.MessageHandler.HandlerType.FullName));
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ExecutionResult, "success"));
-        messageHandlerTime.Record(elapsed.TotalSeconds, meterTags);
+            MeterTags.MessageHandlerType],
+            messageHandlerTime.Name);
+        messageHandlerTime.Record(elapsed.TotalSeconds, tags);
     }
 
-    public void RecordFailedMessageHandlerTime(IInvokeHandlerContext invokeHandlerContext, TimeSpan elapsed, Exception error)
+    public void RecordFailedMessageHandlerTime(IInvokeHandlerContext context, TimeSpan elapsed, Exception error)
     {
         if (!messageHandlerTime.Enabled)
         {
             return;
         }
 
-        var incomingPipelineMetricTags = invokeHandlerContext.Extensions.Get<IncomingPipelineMetricTags>();
-        TagList meterTags;
-        incomingPipelineMetricTags.ApplyTags(ref meterTags, [
+        var tags = DefaultMetricTags;
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, "failure");
+
+        tags.Add(MeterTags.MessageHandlerType, context.MessageHandler.HandlerType.FullName);
+        tags.Add(MeterTags.ErrorType, error.GetType().FullName);
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerType]);
-        // This is what Add(string, object) does so skipping an unnecessary stack frame
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.MessageHandlerType, invokeHandlerContext.MessageHandler.HandlerType.FullName));
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ExecutionResult, "failure"));
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ErrorType, error.GetType().FullName));
-        messageHandlerTime.Record(elapsed.TotalSeconds, meterTags);
+            MeterTags.MessageHandlerType,
+            MeterTags.ErrorType],
+            messageHandlerTime.Name);
+        messageHandlerTime.Record(elapsed.TotalSeconds, tags);
     }
 
-    public void RecordImmediateRetry(IRecoverabilityContext recoverabilityContext)
+    public void RecordImmediateRetry(IRecoverabilityContext context)
     {
         if (!totalImmediateRetries.Enabled)
         {
             return;
         }
 
-        var incomingPipelineMetricTags = recoverabilityContext.Extensions.Get<IncomingPipelineMetricTags>();
-        TagList meterTags;
-        incomingPipelineMetricTags.ApplyTags(ref meterTags, [
+        var tags = DefaultMetricTags;
+        tags.Add(MeterTags.ErrorType, context.Exception.GetType().FullName);
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerType]);
-        // This is what Add(string, object) does so skipping an unnecessary stack frame
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ErrorType, recoverabilityContext.Exception.GetType().FullName));
-        totalImmediateRetries.Add(1, meterTags);
+            MeterTags.MessageHandlerType,
+            MeterTags.ErrorType],
+            totalImmediateRetries.Name
+            );
+        totalImmediateRetries.Add(1, tags);
     }
 
-    public void RecordDelayedRetry(IRecoverabilityContext recoverabilityContext)
+    public void RecordDelayedRetry(IRecoverabilityContext context)
     {
         if (!totalDelayedRetries.Enabled)
         {
             return;
         }
 
-        var incomingPipelineMetricTags = recoverabilityContext.Extensions.Get<IncomingPipelineMetricTags>();
-        TagList meterTags;
-        incomingPipelineMetricTags.ApplyTags(ref meterTags, [
+        var tags = DefaultMetricTags;
+        tags.Add(MeterTags.ErrorType, context.Exception.GetType().FullName);
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerType]);
-        // This is what Add(string, object) does so skipping an unnecessary stack frame
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ErrorType, recoverabilityContext.Exception.GetType().FullName));
-        totalDelayedRetries.Add(1, meterTags);
+            MeterTags.MessageHandlerType,
+            MeterTags.ErrorType],
+            totalDelayedRetries.Name);
+        totalDelayedRetries.Add(1, tags);
     }
 
-    public void RecordSendToErrorQueue(IRecoverabilityContext recoverabilityContext)
+    public void RecordSendToErrorQueue(IRecoverabilityContext context)
     {
         if (!totalSentToErrorQueue.Enabled)
         {
             return;
         }
 
-        var incomingPipelineMetricTags = recoverabilityContext.Extensions.Get<IncomingPipelineMetricTags>();
-        TagList meterTags;
-        incomingPipelineMetricTags.ApplyTags(ref meterTags, [
+        var tags = DefaultMetricTags;
+        tags.Add(MeterTags.ErrorType, context.Exception.GetType().FullName);
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
             MeterTags.QueueName,
             MeterTags.EndpointDiscriminator,
             MeterTags.MessageType,
-            MeterTags.MessageHandlerType]);
-        // This is what Add(string, object) does so skipping an unnecessary stack frame
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ErrorType, recoverabilityContext.Exception.GetType().FullName));
-        totalSentToErrorQueue.Add(1, meterTags);
+            MeterTags.MessageHandlerType,
+            MeterTags.ErrorType],
+            totalSentToErrorQueue.Name);
+        totalSentToErrorQueue.Add(1, tags);
     }
 
     public void EnvelopeUnwrappingSucceeded(MessageContext messageContext, IEnvelopeHandler type) => RecordEnvelopeUnwrapping(messageContext, type, true, null);
@@ -253,18 +277,22 @@ class IncomingPipelineMetrics
             return;
         }
 
-        var incomingPipelineMetricTags = messageContext.Extensions.Get<IncomingPipelineMetricTags>();
-        TagList meterTags;
-        incomingPipelineMetricTags.ApplyTags(ref meterTags, [
-            MeterTags.QueueName,
-            MeterTags.EndpointDiscriminator]);
-        meterTags.Add(new KeyValuePair<string, object?>(MeterTags.EnvelopeUnwrapperType, type.GetType().FullName));
+        var tags = DefaultMetricTags;
+        tags.Add(MeterTags.EnvelopeUnwrapperType, type.GetType().FullName);
+
         if (exception != null)
         {
-            meterTags.Add(new KeyValuePair<string, object?>(MeterTags.ErrorType, exception.GetType().FullName));
+            tags.Add(MeterTags.ErrorType, exception.GetType().FullName);
         }
 
-        totalEnvelopeUnwrapping.Add(succeeded ? 0 : 1, meterTags);
+        messageContext.MetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator,
+            MeterTags.EnvelopeUnwrapperType,
+            MeterTags.ErrorType],
+            totalEnvelopeUnwrapping.Name);
+
+        totalEnvelopeUnwrapping.Add(succeeded ? 0 : 1, tags);
     }
 
     readonly Counter<long> totalProcessedSuccessfully;
@@ -277,6 +305,6 @@ class IncomingPipelineMetrics
     readonly Counter<long> totalDelayedRetries;
     readonly Counter<long> totalSentToErrorQueue;
     readonly Counter<long> totalEnvelopeUnwrapping;
-    string queueNameBase;
-    string endpointDiscriminator;
+
+    readonly TagList DefaultMetricTags;
 }

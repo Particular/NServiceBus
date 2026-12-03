@@ -175,7 +175,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     public async Task Should_still_dispatch_when_outbox_is_disabled()
     {
         var noOpBehavior = new TransportReceiveToPhysicalMessageConnector(
-            new NoOpOutboxStorage(), new IncomingPipelineMetrics(new TestMeterFactory(), "queue", "disc"), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+            new NoOpOutboxStorage(), new PipelineMetrics(new TestMeterFactory(), "queue", "disc"), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
 
         var context = CreateContext(fakeBatchPipeline, "id");
 
@@ -224,7 +224,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         fakeOutbox = new FakeOutboxStorage();
         fakeBatchPipeline = new FakeBatchPipeline();
 
-        behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, new IncomingPipelineMetrics(new TestMeterFactory(), "queue", "disc"), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+        behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, new PipelineMetrics(new TestMeterFactory(), "queue", "disc"), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
     }
 
     Task Invoke(ITransportReceiveContext context, Func<IIncomingPhysicalMessageContext, Task>? next = null) => behavior.Invoke(context, next ?? (_ => Task.CompletedTask));

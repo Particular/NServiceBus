@@ -13,7 +13,7 @@ using Transport;
 using Unicast.Messages;
 
 [TestFixture]
-public class IncomingPipelineMetricTagsTests
+public class PipelineMetricTagsTests
 {
     [Test]
     public void Should_not_fail_when_handling_more_than_one_logical_message()
@@ -39,7 +39,7 @@ public class IncomingPipelineMetricTagsTests
 
         Assert.DoesNotThrowAsync(async () => await behavior.Invoke(context, c =>
         {
-            c.Extensions.Get<IncomingPipelineMetricTags>().Add("Same", "Same");
+            c.PipelineMetricTags.Add("Same", "Same");
             return Task.CompletedTask;
         }));
     }
