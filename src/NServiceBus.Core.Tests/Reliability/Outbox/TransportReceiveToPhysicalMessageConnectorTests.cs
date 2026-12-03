@@ -19,7 +19,7 @@ using Transport;
 using TransportOperation = Transport.TransportOperation;
 
 [TestFixture]
-public class TransportReceiveToPhysicalMessageConnectorTests
+public partial class TransportReceiveToPhysicalMessageConnectorTests
 {
     [Test]
     public async Task Should_honor_stored_delivery_constraints()
@@ -129,32 +129,6 @@ public class TransportReceiveToPhysicalMessageConnectorTests
         await Invoke(context);
 
         Assert.That(pipelineActivity.TagObjects.ToImmutableDictionary()["nservicebus.outbox.deduplicate-message"], Is.EqualTo(true));
-    }
-
-    [Test]
-    public async Task Should_add_batch_dispatch_events_when_sending_batched_messages()
-    {
-        var context = CreateContext(fakeBatchPipeline, Guid.NewGuid().ToString());
-
-        using var pipelineActivity = new Activity("test activity");
-        pipelineActivity.Start();
-        context.Extensions.SetIncomingPipelineActivity(pipelineActivity);
-
-        await Invoke(context, c =>
-        {
-            var batchedSends = c.Extensions.Get<PendingTransportOperations>();
-            batchedSends.AddRange([
-                new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination")),
-                new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination")),
-                new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination"))
-            ]);
-            return Task.CompletedTask;
-        });
-
-        var startDispatcherActivityEvents = pipelineActivity.Events.Where(e => e.Name == "Start dispatching").ToArray();
-        Assert.That(startDispatcherActivityEvents, Has.Length.EqualTo(1));
-        Assert.That(startDispatcherActivityEvents.Single().Tags.ToImmutableDictionary()["message-count"], Is.EqualTo(3));
-        Assert.That(pipelineActivity.Events.Count(e => e.Name == "Finished dispatching"), Is.EqualTo(1));
     }
 
     [Test]

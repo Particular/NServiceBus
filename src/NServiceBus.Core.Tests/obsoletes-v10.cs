@@ -28,3 +28,67 @@ namespace NServiceBus.Core.Tests
         }
     }
 }
+
+namespace NServiceBus.Core.Tests.Reliability.Outbox
+{
+    using System;
+    using System.Collections.Immutable;
+    using System.Diagnostics;
+    using System.Threading.Tasks;
+    using System.Linq;
+    using NServiceBus.Routing;
+    using NServiceBus.Transport;
+    using NUnit.Framework;
+    using TransportOperation = NServiceBus.Transport.TransportOperation;
+
+    public partial class TransportReceiveToPhysicalMessageConnectorTests
+    {
+        [Test]
+        public async Task Should_add_batch_dispatch_events_when_sending_batched_messages()
+        {
+            var context = CreateContext(fakeBatchPipeline, Guid.NewGuid().ToString());
+
+            using var pipelineActivity = new Activity("test activity");
+            pipelineActivity.Start();
+            context.Extensions.SetIncomingPipelineActivity(pipelineActivity);
+
+            await Invoke(context, c =>
+            {
+                var batchedSends = c.Extensions.Get<PendingTransportOperations>();
+                batchedSends.AddRange([
+                    new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination")),
+                    new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination")),
+                    new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination"))
+                ]);
+                return Task.CompletedTask;
+            });
+
+            var startDispatcherActivityEvents = pipelineActivity.Events.Where(e => e.Name == "Start dispatching").ToArray();
+            Assert.That(startDispatcherActivityEvents, Has.Length.EqualTo(1));
+            Assert.That(startDispatcherActivityEvents.Single().Tags.ToImmutableDictionary()["message-count"], Is.EqualTo(3));
+            Assert.That(pipelineActivity.Events.Count(e => e.Name == "Finished dispatching"), Is.EqualTo(1));
+        }
+
+        // In v11 the dispatching events are gone: delete this test together with the one above and the
+        // V11BehaviorSwitch block in NServiceBus.Core/obsoletes-v10.cs.
+        [Test]
+        [OpenTelemetryV11Defaults]
+        public async Task Should_not_add_batch_dispatch_events_when_sending_batched_messages()
+        {
+            var context = CreateContext(fakeBatchPipeline, Guid.NewGuid().ToString());
+
+            using var pipelineActivity = new Activity("test activity");
+            pipelineActivity.Start();
+            context.Extensions.SetIncomingPipelineActivity(pipelineActivity);
+
+            await Invoke(context, c =>
+            {
+                var batchedSends = c.Extensions.Get<PendingTransportOperations>();
+                batchedSends.Add(new TransportOperation(new OutgoingMessage(Guid.NewGuid().ToString(), [], Array.Empty<byte>()), new UnicastAddressTag("destination")));
+                return Task.CompletedTask;
+            });
+
+            Assert.That(pipelineActivity.Events, Is.Empty);
+        }
+    }
+}
