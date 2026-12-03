@@ -19,7 +19,7 @@ static class TracingExtensions
             try
             {
                 await pipeline.Invoke(context).ConfigureAwait(false);
-                activity.SetStatus(ActivityStatusCode.Ok);
+                LegacyStatus.SetOk(activity); // removed in v11, see obsoletes-v10.cs
             }
             catch (Exception ex)
             {
