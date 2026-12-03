@@ -23,7 +23,9 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
     {
         ValidateTransactionMode(context);
 
-        var storageSession = context.Builder.GetService<ICompletableSynchronizedStorageSession>()
+        var builder = context.Builder;
+
+        var storageSession = builder.GetService<ICompletableSynchronizedStorageSession>()
                              ?? NoOpCompletableSynchronizedStorageSession.Instance;
 
         await using (storageSession.ConfigureAwait(false))
@@ -52,7 +54,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
 
             foreach (var messageHandler in handlersToInvoke)
             {
-                messageHandler.Initialize(context.Builder);
+                messageHandler.Initialize(builder);
 
                 var handlingContext = this.CreateInvokeHandlerContext(messageHandler, storageSession, context);
 
@@ -70,7 +72,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
                     {
                         if (activity is not null)
                         {
-                            activityFactory.RecordError(activity, ex, context.Builder);
+                            activityFactory.RecordError(activity, ex, builder);
                         }
                         throw;
                     }
