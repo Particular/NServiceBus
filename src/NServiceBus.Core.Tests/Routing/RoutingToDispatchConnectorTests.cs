@@ -208,7 +208,7 @@ public class RoutingToDispatchConnectorTests
         var pool = new HeaderPool(maxPoolSize: 8);
         var behavior = new RoutingToDispatchConnector(pool);
         var owner = new FakeRootContext(pool);
-        var originalHeaders = pool.Rent();
+        var originalHeaders = owner.RentHeaders();
         originalHeaders["SomeHeaderKey"] = "SomeHeaderValue";
         var routingContext = new RoutingContext(
             new OutgoingMessage("ID", originalHeaders, Array.Empty<byte>()),
@@ -223,12 +223,13 @@ public class RoutingToDispatchConnectorTests
             Assert.That(pool.Count, Is.Zero, "The original headers must not be pooled before the owner drains.");
         }
 
-        owner.ReturnDeferredHeaders();
+        owner.DrainHeaders();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(originalHeaders, Is.Empty, "The owner drain must clear the original headers.");
-            Assert.That(pool.Count, Is.EqualTo(1));
+            // The stage here is a no-op and never dispatches, so the registered copies are not in use either.
+            Assert.That(pool.Count, Is.EqualTo(3), "The original and the two undispatched copies are returned.");
         }
     }
 
@@ -238,7 +239,7 @@ public class RoutingToDispatchConnectorTests
         var pool = new HeaderPool(maxPoolSize: 8);
         var behavior = new RoutingToDispatchConnector(pool);
         var owner = new FakeRootContext(pool);
-        var originalHeaders = pool.Rent();
+        var originalHeaders = owner.RentHeaders();
         originalHeaders["SomeHeaderKey"] = "SomeHeaderValue";
         var routingContext = new RoutingContext(
             new OutgoingMessage("ID", originalHeaders, Array.Empty<byte>()),
@@ -249,6 +250,8 @@ public class RoutingToDispatchConnectorTests
         Assert.ThrowsAsync<InvalidOperationException>(() => behavior.Invoke(routingContext, context =>
         {
             copies = context.Operations.Select(o => o.Message.Headers).ToArray();
+            // What ImmediateDispatchTerminator does when the dispatch fails.
+            HeaderTracker.Find(context.Extensions)!.Abandon(context.Operations);
             throw new InvalidOperationException("dispatch failed");
         }));
 
@@ -258,7 +261,7 @@ public class RoutingToDispatchConnectorTests
             Assert.That(pool.Count, Is.Zero);
         }
 
-        owner.ReturnDeferredHeaders();
+        owner.DrainHeaders();
 
         using (Assert.EnterMultipleScope())
         {

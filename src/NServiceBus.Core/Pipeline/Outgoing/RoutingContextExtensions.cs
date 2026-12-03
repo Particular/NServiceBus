@@ -14,7 +14,7 @@ static class RoutingContextExtensions
         Dictionary<string, string> headers;
         if (copySharedMutableMessageState)
         {
-            headers = headerPool.Rent(context.Message.Headers.Count);
+            headers = HeaderTracker.Rent(context.Extensions, headerPool, context.Message.Headers.Count);
             context.Message.Headers.CopyTo(headers);
         }
         else

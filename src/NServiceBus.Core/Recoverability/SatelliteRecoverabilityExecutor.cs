@@ -26,10 +26,11 @@ class SatelliteRecoverabilityExecutor<TState>(
         var recoverabilityAction = recoverabilityPolicy(errorContext, state);
         var metadata = faultMetadataExtractor.Extract(errorContext);
 
+        var tracker = new HeaderTracker(headerPool);
         var actionContext = new BehaviorActionContext(
             errorContext,
             metadata,
-            headerPool,
+            tracker,
             serviceProvider,
             cancellationToken);
 
@@ -58,10 +59,7 @@ class SatelliteRecoverabilityExecutor<TState>(
         var dispatcher = serviceProvider.GetRequiredService<IMessageDispatcher>();
         await dispatcher.Dispatch(new TransportOperations([.. transportOperations]), errorContext.TransportTransaction, cancellationToken).ConfigureAwait(false);
 
-        foreach (var transportOperation in transportOperations)
-        {
-            headerPool.Return(transportOperation.Message.Headers);
-        }
+        tracker.ReturnAll();
 
         return recoverabilityAction.ErrorHandleResult;
     }
@@ -69,17 +67,17 @@ class SatelliteRecoverabilityExecutor<TState>(
     sealed class BehaviorActionContext(
         ErrorContext errorContext,
         IReadOnlyDictionary<string, string> metadata,
-        HeaderPool headerPool,
+        HeaderTracker tracker,
         IServiceProvider serviceProvider,
         CancellationToken cancellationToken)
         : IRecoverabilityActionContext
     {
-        public ContextBag Extensions { get; } = CreateExtensions(headerPool);
+        public ContextBag Extensions { get; } = CreateExtensions(tracker);
 
-        static ContextBag CreateExtensions(HeaderPool pool)
+        static ContextBag CreateExtensions(HeaderTracker tracker)
         {
             var extensions = new ContextBag();
-            extensions.Set(pool);
+            extensions.Set(tracker);
             return extensions;
         }
 #pragma warning disable CS0618 // Type or member is obsolete. Can be removed in the next major when FailedMessage is removed from the interface.

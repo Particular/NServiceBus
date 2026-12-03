@@ -14,20 +14,24 @@ class ImmediateDispatchTerminator(IMessageDispatcher dispatcher) : PipelineTermi
         var transaction = context.Extensions.GetOrCreate<TransportTransaction>();
         var operations = context.Operations as TransportOperation[] ?? context.Operations.ToArray();
 
-        // Deliberately no try/finally: after a failed dispatch, ownership of the headers is ambiguous
-        // (partial transport consumption, observers), so they leak to the GC instead of being pooled.
-        await dispatcher.Dispatch(new TransportOperations(operations), transaction, context.CancellationToken).ConfigureAwait(false);
-
-        // Behaviors can still read the headers while unwinding, so the owning pipeline invocation returns them when it completes.
-        var owner = PipelineRootContext.FindOwner(context.Extensions);
-        if (owner is null)
+        var tracker = HeaderTracker.Find(context.Extensions);
+        var dispatched = false;
+        try
         {
-            return;
+            await dispatcher.Dispatch(new TransportOperations(operations), transaction, context.CancellationToken).ConfigureAwait(false);
+            dispatched = true;
+        }
+        finally
+        {
+            // After a failed dispatch, ownership of the headers is ambiguous (partial transport consumption,
+            // observers), so they are unregistered and leak to the GC instead of being pooled.
+            if (!dispatched)
+            {
+                tracker?.Abandon(operations);
+            }
         }
 
-        foreach (var operation in operations)
-        {
-            owner.DeferHeaderReturn(operation.Message.Headers);
-        }
+        // Operations parked earlier were suspended; now that they are dispatched the owning invocation may return them.
+        tracker?.Resume(operations);
     }
 }

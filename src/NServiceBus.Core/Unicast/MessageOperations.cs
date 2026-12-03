@@ -53,7 +53,7 @@ class MessageOperations(
     async Task PublishMessage(IBehaviorContext context, [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, object message, PublishOptions options)
     {
         var messageId = options.UserDefinedMessageId ?? CombGuid.Generate().ToString();
-        var headers = RentOutgoingHeaders(options.OutgoingHeaders, messageId);
+        var headers = RentOutgoingHeaders(context, options.OutgoingHeaders, messageId);
 
         var publishContext = new OutgoingPublishContext(
             new OutgoingLogicalMessage(messageType, message),
@@ -126,7 +126,7 @@ class MessageOperations(
     async Task SendMessage(IBehaviorContext context, [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, object message, SendOptions options)
     {
         var messageId = options.UserDefinedMessageId ?? CombGuid.Generate().ToString();
-        var headers = RentOutgoingHeaders(options.OutgoingHeaders, messageId);
+        var headers = RentOutgoingHeaders(context, options.OutgoingHeaders, messageId);
 
         var outgoingContext = new OutgoingSendContext(
             new OutgoingLogicalMessage(messageType, message),
@@ -166,7 +166,7 @@ class MessageOperations(
     async Task ReplyMessage(IBehaviorContext context, [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, object message, ReplyOptions options)
     {
         var messageId = options.UserDefinedMessageId ?? CombGuid.Generate().ToString();
-        var headers = RentOutgoingHeaders(options.OutgoingHeaders, messageId);
+        var headers = RentOutgoingHeaders(context, options.OutgoingHeaders, messageId);
 
         var outgoingContext = new OutgoingReplyContext(
             new OutgoingLogicalMessage(messageType, message),
@@ -189,9 +189,9 @@ class MessageOperations(
         // we can't add the constraints directly to the SendOptions ContextBag as the options can be reused
         context.Set(new DispatchProperties(dispatchProperties));
 
-    Dictionary<string, string> RentOutgoingHeaders(Dictionary<string, string> outgoingHeaders, string messageId)
+    Dictionary<string, string> RentOutgoingHeaders(IBehaviorContext context, Dictionary<string, string> outgoingHeaders, string messageId)
     {
-        var headers = headerPool.Rent(outgoingHeaders.Count);
+        var headers = HeaderTracker.Rent(context.Extensions, headerPool, outgoingHeaders.Count);
         outgoingHeaders.CopyTo(headers);
         headers[Headers.MessageId] = messageId;
         return headers;

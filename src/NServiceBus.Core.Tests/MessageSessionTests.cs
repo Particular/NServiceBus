@@ -44,11 +44,10 @@ public class MessageSessionTests
     }
 
     [Test]
-    public async Task Should_return_deferred_headers_once_the_operation_completes()
+    public async Task Should_return_registered_headers_once_the_operation_completes()
     {
         var pool = new HeaderPool(maxPoolSize: 4);
-        var headers = pool.Rent();
-        headers["key"] = "value";
+        Dictionary<string, string> headers = null;
         string valueSeenWhileInOperation = null;
         var messageOperations = new TestableMessageOperations
         {
@@ -56,7 +55,8 @@ public class MessageSessionTests
             {
                 OnInvoke = context =>
                 {
-                    PipelineRootContext.FindOwner(context.Extensions).DeferHeaderReturn(headers);
+                    headers = HeaderTracker.Rent(context.Extensions, pool, 0);
+                    headers["key"] = "value";
                     valueSeenWhileInOperation = headers["key"];
                 }
             }
@@ -70,25 +70,25 @@ public class MessageSessionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(valueSeenWhileInOperation, Is.EqualTo("value"));
-            Assert.That(headers, Is.Empty, "The session must drain deferred headers when the operation completes.");
-            Assert.That(pool.Count, Is.EqualTo(1));
+            Assert.That(headers, Is.Empty, "The session must return registered headers when the operation completes.");
+            Assert.That(pool.Count, Is.EqualTo(2), "The test headers plus the outgoing headers MessageOperations rented for the operation itself.");
         }
     }
 
     [Test]
-    public async Task Should_return_deferred_headers_when_the_operation_throws()
+    public async Task Should_return_registered_headers_when_the_operation_throws()
     {
         var pool = new HeaderPool(maxPoolSize: 4);
-        var headers = pool.Rent();
-        headers["key"] = "value";
+        Dictionary<string, string> headers = null;
         var messageOperations = new TestableMessageOperations
         {
             SendPipeline =
             {
                 OnInvoke = context =>
                 {
-                    // Emulates a dispatch that completed before a later behavior failed.
-                    PipelineRootContext.FindOwner(context.Extensions).DeferHeaderReturn(headers);
+                    // Emulates headers of a dispatch that completed before a later behavior failed.
+                    headers = HeaderTracker.Rent(context.Extensions, pool, 0);
+                    headers["key"] = "value";
                     throw new InvalidOperationException("behavior failed after dispatch");
                 }
             }
@@ -102,7 +102,7 @@ public class MessageSessionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(headers, Is.Empty, "Headers of a dispatched message are returned even when the operation fails later.");
-            Assert.That(pool.Count, Is.EqualTo(1));
+            Assert.That(pool.Count, Is.EqualTo(2), "The test headers plus the outgoing headers MessageOperations rented for the operation itself.");
         }
     }
 

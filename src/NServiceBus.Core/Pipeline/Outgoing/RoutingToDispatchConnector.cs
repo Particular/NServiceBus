@@ -62,17 +62,11 @@ class RoutingToDispatchConnector(HeaderPool headerPool) : StageConnector<IRoutin
             ActivityDecorator.PromoteHeadersToTags(activity, outgoingMessage.Headers);
         }
 
-        // When copies were made for multicast, the original headers dictionary is no longer
-        // needed by any transport operation, but outgoing behaviors may still read it while unwinding,
-        // so the owning pipeline invocation returns it. When copies were NOT made (unicast), the
-        // original is in the transport operations and is deferred after dispatch.
-        if (copySharedMutableMessageState)
-        {
-            PipelineRootContext.FindOwner(context.Extensions)?.DeferHeaderReturn(outgoingMessage.Headers);
-        }
-
         if (dispatchConsistency == DispatchConsistency.Default && context.Extensions.TryGet<PendingTransportOperations>(out var pendingOperations))
         {
+            // Parked operations are dispatched later, maybe by someone else, so their headers must not be recycled
+            // when this invocation ends. The terminator registers them again if it dispatches them successfully.
+            HeaderTracker.Find(context.Extensions)?.Suspend(operations);
             pendingOperations.AddRange(operations);
             return Task.CompletedTask;
         }

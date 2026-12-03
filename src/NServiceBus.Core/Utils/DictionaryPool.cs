@@ -148,8 +148,7 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
     /// The pool only retains instances it handed out itself. Returning a dictionary
     /// that was not rented from this pool, or returning the same instance twice,
     /// is a no-op: the instance is not pooled, not cleared, and simply left to the
-    /// garbage collector. A dictionary parked with <c>TryDefer</c> is owned by the
-    /// deferral list and is ignored the same way.
+    /// garbage collector. A dictionary that is registered with a tracker is owned by it and is ignored the same way.
     /// </para>
     /// <para>
     /// Not returning a rented dictionary will NOT result in any memory leaks:
@@ -172,20 +171,20 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
     }
 
     /// <summary>
-    /// Parks a rented dictionary on the lock-free list rooted at <paramref name="head"/> so it can be
-    /// returned later with <see cref="ReturnDeferred"/>. Only a rented instance of this pool can be
-    /// deferred; foreign, already returned, and already deferred instances are rejected. While deferred,
-    /// <see cref="Return"/> ignores the instance and its contents stay intact.
+    /// Rents a dictionary and registers it on the lock-free list rooted at <paramref name="head"/>. A registered
+    /// dictionary is returned to the pool by <see cref="ReturnRegistered"/> unless it was unregistered in the
+    /// meantime with <see cref="TrySuspend"/> or <see cref="Abandon"/>. Pools that do not hand out their own
+    /// instances (always-allocate) return a plain dictionary that is not tracked.
     /// </summary>
-    internal bool TryDefer(Dictionary<TKey, TValue> dictionary, ref Dictionary<TKey, TValue>? head)
+    internal Dictionary<TKey, TValue> RentRegistered(int minimumCapacity, ref Dictionary<TKey, TValue>? head)
     {
-        ArgumentNullException.ThrowIfNull(dictionary);
-
-        if (dictionary is not Pooled pooled || pooled.Owner != this || !pooled.TryMarkAsDeferred())
+        var dictionary = Rent(minimumCapacity);
+        if (dictionary is not Pooled pooled || pooled.Owner != this || !pooled.TryTransition(Pooled.RentedOut, Pooled.Registered))
         {
-            return false;
+            return dictionary;
         }
 
+        // The list is only ever pushed to here, once per rent, so a node is never linked twice.
         Pooled? current;
         do
         {
@@ -193,19 +192,34 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
             pooled.next = current;
         } while (!ReferenceEquals(Interlocked.CompareExchange(ref head, pooled, current), current));
 
-        if (DictionaryPoolEventSource.Log.IsEnabled(EventLevel.Verbose, EventKeywords.None))
-        {
-            DictionaryPoolEventSource.Log.DictionaryDeferred(PoolId, pooled.Count);
-        }
-
-        return true;
+        return pooled;
     }
 
     /// <summary>
-    /// Takes every dictionary parked on <paramref name="head"/> and returns it to the pool.
+    /// Unregisters a dictionary whose contents are still needed (for example a parked transport operation).
+    /// It stays untouched and is skipped by <see cref="ReturnRegistered"/> until <see cref="TryResume"/>.
+    /// </summary>
+    internal bool TrySuspend(Dictionary<TKey, TValue> dictionary) => dictionary is Pooled pooled && pooled.Owner == this && pooled.TryTransition(Pooled.Registered, Pooled.Suspended);
+
+    /// <summary>Registers a suspended dictionary again, for example once its parked operation was dispatched.</summary>
+    internal bool TryResume(Dictionary<TKey, TValue> dictionary) => dictionary is Pooled pooled && pooled.Owner == this && pooled.TryTransition(Pooled.Suspended, Pooled.Registered);
+
+    /// <summary>
+    /// Permanently unregisters a dictionary (for example after a failed dispatch). It is never pooled and is left to the GC.
+    /// </summary>
+    internal void Abandon(Dictionary<TKey, TValue> dictionary)
+    {
+        if (dictionary is Pooled pooled && pooled.Owner == this)
+        {
+            _ = pooled.TryTransition(Pooled.Registered, Pooled.Abandoned) || pooled.TryTransition(Pooled.Suspended, Pooled.Abandoned);
+        }
+    }
+
+    /// <summary>
+    /// Takes every dictionary on <paramref name="head"/> and returns the ones that are still registered to the pool.
     /// Safe to call with an empty list and safe to call more than once.
     /// </summary>
-    internal void ReturnDeferred(ref Dictionary<TKey, TValue>? head)
+    internal void ReturnRegistered(ref Dictionary<TKey, TValue>? head)
     {
         var node = (Pooled?)Interlocked.Exchange(ref head, null);
 
@@ -213,8 +227,11 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
         {
             var following = node.next;
             node.next = null;
-            node.MarkDeferredAsInPool();
-            Pool(node, clearDictionary: true);
+            if (node.TryTransition(Pooled.Registered, Pooled.InPool))
+            {
+                Pool(node, clearDictionary: true);
+            }
+
             node = following;
         }
     }
@@ -270,7 +287,7 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
 
     /// <summary>
     /// A dictionary created by a pool. <see cref="Owner"/> is the ownership marker:
-    /// <see cref="Return(Dictionary{TKey, TValue}, bool)"/> and <see cref="TryDefer"/> only accept instances this
+    /// <see cref="Return(Dictionary{TKey, TValue}, bool)"/> and <see cref="RentRegistered"/> only accept instances this
     /// pool created itself, so a dictionary rented from another pool of the same key and value types is ignored,
     /// and the state tracked inside it guards against returning the same instance twice.
     /// </summary>
@@ -278,19 +295,19 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
     {
         internal DictionaryPool<TKey, TValue> Owner { get; } = owner;
 
-        const int RentedOut = 0;
-        const int InPool = 1;
-        const int Deferred = 2;
+        internal const int RentedOut = 0;
+        internal const int InPool = 1;
+        internal const int Registered = 2;
+        internal const int Suspended = 3;
+        internal const int Abandoned = 4;
 
         int state = RentedOut;
 
         internal Pooled? next;
 
-        internal bool TryMarkInPool() => Interlocked.CompareExchange(ref state, InPool, RentedOut) == RentedOut;
+        internal bool TryMarkInPool() => TryTransition(RentedOut, InPool);
 
-        internal bool TryMarkAsDeferred() => Interlocked.CompareExchange(ref state, Deferred, RentedOut) == RentedOut;
-
-        internal void MarkDeferredAsInPool() => Volatile.Write(ref state, InPool);
+        internal bool TryTransition(int from, int to) => Interlocked.CompareExchange(ref state, to, from) == from;
 
         internal void MarkAsRentedOut() => Volatile.Write(ref state, RentedOut);
     }

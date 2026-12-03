@@ -7,20 +7,19 @@ using Transport;
 public class PipelineRootContextTests
 {
     [Test]
-    public void Header_return_scope_returns_deferred_headers_on_dispose()
+    public void Header_return_scope_returns_registered_headers_on_dispose()
     {
         var pool = new HeaderPool(maxPoolSize: 4);
         var owner = new FakeRootContext(pool);
-        var headers = pool.Rent();
+        var headers = owner.RentHeaders();
         headers["key"] = "value";
 
         using (owner.TrackHeaderReturns())
         {
-            owner.DeferHeaderReturn(headers);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(headers["key"], Is.EqualTo("value"), "Deferred headers stay readable inside the scope.");
+                Assert.That(headers["key"], Is.EqualTo("value"), "Registered headers stay readable inside the scope.");
                 Assert.That(pool.Count, Is.Zero, "Nothing is pooled before the scope ends.");
             }
         }
@@ -37,10 +36,9 @@ public class PipelineRootContextTests
     {
         var pool = new HeaderPool(maxPoolSize: 4);
         var owner = new FakeRootContext(pool);
-        var headers = pool.Rent();
+        _ = owner.RentHeaders();
 
         var scope = owner.TrackHeaderReturns();
-        owner.DeferHeaderReturn(headers);
         scope.Dispose();
         scope.Dispose();
 

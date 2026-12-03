@@ -19,7 +19,7 @@ class InvokeAuditPipelineBehavior(
 
         context.Message.RevertToOriginalBodyIfNeeded();
 
-        var auditHeaders = headerPool.Rent(context.Message.Headers.Count);
+        var auditHeaders = HeaderTracker.Rent(context.Extensions, headerPool, context.Message.Headers.Count);
         context.Message.Headers.CopyTo(auditHeaders);
         var processedMessage = new OutgoingMessage(context.Message.MessageId, auditHeaders, context.Message.Body);
 

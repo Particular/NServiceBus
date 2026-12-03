@@ -38,10 +38,7 @@ public class DelayedRetry : RecoverabilityAction
 
         Logger.Warn($"Delayed Retry will reschedule message '{context.MessageId}' after a delay of {Delay} because of an exception:", exception);
 
-        var headerPool = context.Extensions.TryGet<HeaderPool>(out var pool)
-            ? pool
-            : HeaderPool.AlwaysAllocate;
-        var outgoingMessageHeaders = headerPool.Rent(context.Headers.Count);
+        var outgoingMessageHeaders = HeaderTracker.Rent(context.Extensions, HeaderPool.AlwaysAllocate, context.Headers.Count);
         context.Headers.CopyTo(outgoingMessageHeaders);
         var outgoingMessage = new OutgoingMessage(context.MessageId, outgoingMessageHeaders, context.Body);
 

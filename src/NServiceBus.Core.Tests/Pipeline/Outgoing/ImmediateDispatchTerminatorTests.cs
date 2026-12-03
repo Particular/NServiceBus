@@ -18,12 +18,12 @@ public class ImmediateDispatchTerminatorTests
     public async Task Should_keep_headers_intact_after_dispatch_until_the_owner_drains()
     {
         var pool = NewPool();
-        var first = RentHeaders(pool, "message-1");
-        var second = RentHeaders(pool, "message-2");
+        var owner = new FakeRootContext(pool);
+        var first = RentHeaders(owner, "message-1");
+        var second = RentHeaders(owner, "message-2");
 
         var dispatcher = new FakeDispatcher();
         var terminator = new ImmediateDispatchTerminator(dispatcher);
-        var owner = new FakeRootContext(pool);
 
         await terminator.Invoke(NewDispatchContext(owner, Operation(first), Operation(second)), _ => Task.CompletedTask);
 
@@ -35,9 +35,9 @@ public class ImmediateDispatchTerminatorTests
             Assert.That(pool.Count, Is.Zero, "Nothing may be pooled before the owner drains.");
         }
 
-        owner.ReturnDeferredHeaders();
+        owner.DrainHeaders();
 
-        // ConcurrentStack is LIFO and the deferral list is LIFO too: the drain pools the first dictionary last.
+        // ConcurrentStack is LIFO and the registration list is LIFO too: the drain pools the first dictionary last.
         var rentedFirst = pool.Rent();
         var rentedSecond = pool.Rent();
         using (Assert.EnterMultipleScope())
@@ -69,11 +69,13 @@ public class ImmediateDispatchTerminatorTests
     public async Task Should_not_return_header_dictionaries_to_the_pool_when_dispatch_fails()
     {
         var pool = NewPool();
-        var headers = RentHeaders(pool, "message-1");
+        var owner = new FakeRootContext(pool);
+        var headers = RentHeaders(owner, "message-1");
 
         var terminator = new ImmediateDispatchTerminator(new ThrowingDispatcher());
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => terminator.Invoke(NewDispatchContext(new FakeRootContext(pool), Operation(headers)), _ => Task.CompletedTask));
+        Assert.ThrowsAsync<InvalidOperationException>(() => terminator.Invoke(NewDispatchContext(owner, Operation(headers)), _ => Task.CompletedTask));
+        owner.DrainHeaders();
 
         var rentedAfterFailure = pool.Rent();
         using (Assert.EnterMultipleScope())
@@ -90,14 +92,14 @@ public class ImmediateDispatchTerminatorTests
     public async Task Should_pool_only_dictionaries_owned_by_the_pool()
     {
         var pool = NewPool();
-        var rented = RentHeaders(pool, "message-1");
+        var owner = new FakeRootContext(pool);
+        var rented = RentHeaders(owner, "message-1");
         var foreign = new Dictionary<string, string> { ["NServiceBus.MessageId"] = "message-2" };
 
         var terminator = new ImmediateDispatchTerminator(new FakeDispatcher());
-        var owner = new FakeRootContext(pool);
 
         await terminator.Invoke(NewDispatchContext(owner, Operation(rented), Operation(foreign)), _ => Task.CompletedTask);
-        owner.ReturnDeferredHeaders();
+        owner.DrainHeaders();
 
         var recycled = pool.Rent();
         using (Assert.EnterMultipleScope())
@@ -109,7 +111,47 @@ public class ImmediateDispatchTerminatorTests
         }
     }
 
+    [Test]
+    public async Task Should_return_headers_of_a_parked_operation_once_it_is_dispatched()
+    {
+        var pool = NewPool();
+        var owner = new FakeRootContext(pool);
+        var headers = RentHeaders(owner, "message-1");
+        var operation = Operation(headers);
+        // What RoutingToDispatchConnector does when it parks an operation in PendingTransportOperations.
+        HeaderTracker.Find(owner.Extensions)!.Suspend([operation]);
+
+        await new ImmediateDispatchTerminator(new FakeDispatcher()).Invoke(NewDispatchContext(owner, operation), _ => Task.CompletedTask);
+        owner.DrainHeaders();
+
+        Assert.That(pool.Rent(), Is.SameAs(headers), "A parked operation that is dispatched later is recycled by the owner.");
+    }
+
+    [Test]
+    public void Should_keep_headers_of_a_parked_operation_that_is_never_dispatched_by_the_owner()
+    {
+        var pool = NewPool();
+        var owner = new FakeRootContext(pool);
+        var headers = RentHeaders(owner, "message-1");
+        HeaderTracker.Find(owner.Extensions)!.Suspend([Operation(headers)]);
+
+        owner.DrainHeaders();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(headers["NServiceBus.MessageId"], Is.EqualTo("message-1"), "A parked operation may be dispatched by someone else after the invocation ended.");
+            Assert.That(pool.Count, Is.Zero);
+        }
+    }
+
     static HeaderPool NewPool() => new(maxPoolSize: 4);
+
+    static Dictionary<string, string> RentHeaders(FakeRootContext owner, string messageId)
+    {
+        var headers = owner.RentHeaders();
+        headers["NServiceBus.MessageId"] = messageId;
+        return headers;
+    }
 
     static Dictionary<string, string> RentHeaders(HeaderPool pool, string messageId)
     {
