@@ -69,7 +69,11 @@ partial class ReceiveComponent
         pipelineSettings.Register("TransportReceiveToPhysicalMessageProcessingConnector", static b =>
         {
             var storage = b.GetService<IOutboxStorage>() ?? new NoOpOutboxStorage();
-            return new TransportReceiveToPhysicalMessageConnector(storage, b.GetRequiredService<IncomingPipelineMetrics>(), b.GetRequiredService<ILogger<TransportReceiveToPhysicalMessageConnector>>());
+            return new TransportReceiveToPhysicalMessageConnector(
+                storage,
+                b.GetRequiredService<IncomingPipelineMetrics>(),
+                b.GetRequiredService<ILogger<TransportReceiveToPhysicalMessageConnector>>()
+            );
         }, "Allows to abort processing the message");
 
         pipelineSettings.Register("LoadHandlersConnector", sp => new LoadHandlersConnector(sp.GetRequiredService<MessageHandlerRegistry>(), hostingConfiguration.ActivityFactory), "Gets all the handlers to invoke from the MessageHandler registry based on the message type.");

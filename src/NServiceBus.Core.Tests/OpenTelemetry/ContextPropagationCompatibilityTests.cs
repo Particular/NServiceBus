@@ -11,6 +11,7 @@ using NUnit.Framework;
 public class ContextPropagationCompatibilityTests
 {
     delegate void Writer(Activity activity, Dictionary<string, string> headers);
+
     delegate void Reader(Activity activity, IDictionary<string, string> headers);
 
     static readonly Writer LegacyWrite = LegacyContextPropagation.PropagateContextToHeaders;
