@@ -52,6 +52,6 @@ public static class ExtendableOptionsExtensions
     static ContextBag GetOperationPropertiesInternal(this IBehaviorContext behaviorContext)
     {
         ArgumentNullException.ThrowIfNull(behaviorContext);
-        return behaviorContext.Extensions.TryGet(ExtendableOptions.OperationPropertiesKey, out ContextBag? context) ? context : behaviorContext.Extensions; // fallback behavior, e.g. when invoking the outgoing pipeline without using MessageOperation API.
+        return (behaviorContext as IOperationPropertiesOwner)?.OperationProperties ?? behaviorContext.Extensions; // fallback behavior, e.g. when invoking the outgoing pipeline without using MessageOperation API.
     }
 }
