@@ -7,16 +7,20 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using Extensibility;
 using Pipeline;
 
-abstract class OutgoingContext : BehaviorContext, IOutgoingContext
+abstract class OutgoingContext : BehaviorContext, IOutgoingContext, IOperationPropertiesOwner
 {
     protected OutgoingContext(string messageId, Dictionary<string, string> headers, IBehaviorContext parentContext)
         : base(parentContext)
     {
         Headers = headers;
         MessageId = messageId;
+        OperationProperties = (parentContext as IOperationPropertiesOwner)?.OperationProperties;
     }
+
+    public ContextBag? OperationProperties { get; protected set; }
 
     public string MessageId { get; }
 
