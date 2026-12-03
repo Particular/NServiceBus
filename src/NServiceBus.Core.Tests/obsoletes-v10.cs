@@ -36,6 +36,7 @@ namespace NServiceBus.Core.Tests.Reliability.Outbox
     using System.Diagnostics;
     using System.Threading.Tasks;
     using System.Linq;
+    using NServiceBus.Outbox;
     using NServiceBus.Routing;
     using NServiceBus.Transport;
     using NUnit.Framework;
@@ -43,6 +44,24 @@ namespace NServiceBus.Core.Tests.Reliability.Outbox
 
     public partial class TransportReceiveToPhysicalMessageConnectorTests
     {
+        // Covers the pre-v11 name of the outbox deduplication span tag. In v11 the snake_case name is the only one:
+        // delete this test. Should_add_snake_case_outbox_span_tag_when_deduplicating covers the v11 name.
+        [Test]
+        public async Task Should_add_outbox_span_tag_when_deduplicating()
+        {
+            string messageId = Guid.NewGuid().ToString();
+            fakeOutbox.ExistingMessage = new OutboxMessage(messageId, Array.Empty<NServiceBus.Outbox.TransportOperation>());
+            var context = CreateContext(fakeBatchPipeline, messageId);
+
+            using var pipelineActivity = new Activity("test activity");
+            pipelineActivity.Start();
+            context.Extensions.SetIncomingPipelineActivity(pipelineActivity);
+
+            await Invoke(context);
+
+            Assert.That(pipelineActivity.TagObjects.ToImmutableDictionary()["nservicebus.outbox.deduplicate-message"], Is.EqualTo(true));
+        }
+
         [Test]
         public async Task Should_add_batch_dispatch_events_when_sending_batched_messages()
         {
