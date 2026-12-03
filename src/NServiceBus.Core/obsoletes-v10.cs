@@ -662,9 +662,15 @@ namespace NServiceBus
     //   e.g. "process orders", "send Payment", "publish OrderPlaced", "immediate retry orders".
     // - The "Start dispatching"/"Finished dispatching" events are no longer added to the incoming span
     //   when outgoing messages are dispatched.
+    // - The ActivitySources report version 1.0.0 instead of 0.1.0, so a consumer can tell the two tag and
+    //   span-name sets apart.
+    // - The `nservicebus.event_types` tag on subscribe and unsubscribe spans and the
+    //   `nservicebus.enclosed_message_types` tag on message spans are arrays of full type names instead of
+    //   delimited strings. The OpenTelemetry naming rules ask for an array when an attribute holds several
+    //   values. Array-valued tags are only visible through Activity.TagObjects, not Activity.Tags.
     //
     // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
-    // only the branch each check guards for the enabled case. ActivityFactory, ContextPropagation,
+    // only the branch each check guards for the enabled case. ActivityFactory, ActivitySources, ContextPropagation,
     // RoutingToDispatchConnector and TransportReceiveToPhysicalMessageConnector are the production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
     // LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
     // the "Default_..." tests in HandlerActivitySourceTests) and the switch SetUp/TearDown pairs in the
@@ -795,6 +801,23 @@ namespace NServiceBus
                 var value = baggageItem[(firstEquals + 1)..];
                 activity.AddBaggage(key, Uri.UnescapeDataString(value));
             }
+        }
+    }
+
+    // The pre-v11 success status. The pipeline calls this after a successful invocation while
+    // V11BehaviorSwitch.UseV11Behavior is off. The OpenTelemetry trace API asks instrumentation libraries to leave
+    // the status unset on success (https://opentelemetry.io/docs/specs/otel/trace/api/#set-status), so in v11
+    // nothing is written: delete this class and the calls to it.
+    static class LegacyStatus
+    {
+        public static void SetOk(Activity? activity)
+        {
+            if (V11BehaviorSwitch.UseV11Behavior)
+            {
+                return;
+            }
+
+            activity?.SetStatus(ActivityStatusCode.Ok);
         }
     }
 
