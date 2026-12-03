@@ -628,7 +628,6 @@ namespace NServiceBus
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Linq;
-    using NServiceBus.Extensibility;
 
     // =============================================================================
     // OPENTELEMETRY V11 BEHAVIOR OPT-IN. EVERYTHING IN THIS BLOCK IS REMOVED IN v11.
@@ -697,7 +696,7 @@ namespace NServiceBus
     // V11BehaviorSwitch.UseV11Behavior is off.
     static class LegacyContextPropagation
     {
-        public static void PropagateContextToHeaders(Activity? activity, Dictionary<string, string> headers, ContextBag contextBag)
+        public static void PropagateContextToHeaders(Activity? activity, Dictionary<string, string> headers)
         {
             if (activity is null)
             {
@@ -712,12 +711,6 @@ namespace NServiceBus
             if (activity.TraceStateString is not null)
             {
                 headers[Headers.DiagnosticsTraceState] = activity.TraceStateString;
-            }
-
-            // Check whether the startnewtrace setting was set in the context, if so, add it to the headers now the trace parent was added
-            if (contextBag.TryGet<string>(Headers.StartNewTrace, out var headerContent))
-            {
-                headers[Headers.StartNewTrace] = headerContent;
             }
 
             var baggage = string.Join(",", activity.Baggage.Select(item => $"{item.Key}={Uri.EscapeDataString(item.Value ?? string.Empty)}"));

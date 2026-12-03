@@ -4,16 +4,15 @@ namespace NServiceBus;
 
 using System.Collections.Generic;
 using System.Diagnostics;
-using Extensibility;
 
 static class ContextPropagation
 {
-    public static void PropagateContextToHeaders(Activity? activity, Dictionary<string, string> headers, ContextBag contextBag)
+    public static void PropagateContextToHeaders(Activity? activity, Dictionary<string, string> headers)
     {
         // Removed in v11, see obsoletes-v10.cs
         if (!V11BehaviorSwitch.UseV11Behavior)
         {
-            LegacyContextPropagation.PropagateContextToHeaders(activity, headers, contextBag);
+            LegacyContextPropagation.PropagateContextToHeaders(activity, headers);
             return;
         }
 
@@ -25,14 +24,6 @@ static class ContextPropagation
         }
 
         DistributedContextPropagator.Current.Inject(activity, headers, Setter);
-
-        var traceParentExists = headers.ContainsKey(Headers.DiagnosticsTraceParent);
-        var startNewTraceOnReceive = contextBag.TryGet<string>(Headers.StartNewTrace, out var startNewTrace);
-
-        if (traceParentExists && startNewTraceOnReceive)
-        {
-            headers[Headers.StartNewTrace] = startNewTrace!;
-        }
     }
 
     public static void PropagateContextFromHeaders(Activity? activity, IDictionary<string, string> headers)
