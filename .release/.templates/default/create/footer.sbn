@@ -2,7 +2,6 @@
 
 ### Where to get it
 
-<!-- TODO change the link for the apps that don't go to NuGet -->
 You can download this release from [NuGet](https://www.nuget.org/profiles/ParticularSoftware/).
 
 {{ end }}

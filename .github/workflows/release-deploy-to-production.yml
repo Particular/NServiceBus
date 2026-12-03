@@ -31,8 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: publish-release-notes
     steps:
-        - name: Push NuGet packages
-          uses: particular/deployment-workflows/.github/actions/push-nuget-packages@1.0.0
-          with:
-            version: ${{ inputs.version }}
-            deploy-environment: production
+      - name: Push NuGet packages
+        uses: Particular/deployment-workflows/.github/actions/push-nuget-packages@1.0.0
+        with:
+          version: ${{ inputs.version }}
+          deploy-environment: production
