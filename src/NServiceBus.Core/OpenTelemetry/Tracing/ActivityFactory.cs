@@ -168,7 +168,14 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             return null;
         }
 
-        var activity = ActivitySources.Main.StartActivity(ActivityNames.InvokeHandlerActivityName);
+        // Until v11 the dedicated handler source is opt-in; existing configurations only
+        // subscribe to the main source and must keep receiving handler spans from it.
+        // Remove the switch check in v11, see obsoletes-v10.cs.
+        var source = V11BehaviorSwitch.UseV11Behavior
+            ? ActivitySources.Handler
+            : ActivitySources.Main;
+
+        var activity = source.StartActivity(ActivityNames.InvokeHandlerActivityName);
 
         if (activity is null)
         {
@@ -178,5 +185,47 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
         activity.DisplayName = messageHandler.HandlerType.Name;
         activity.AddTag(ActivityTags.HandlerType, messageHandler.HandlerType.FullName);
         return activity;
+    }
+
+    public Activity? StartRecoverabilityActivity(ErrorContext context)
+    {
+        var activity = StartActivityFromIncomingMessage(
+            ActivitySources.Recoverability,
+            ActivityNames.RecoverabilityActivityName,
+            context.Headers,
+            context.NativeMessageId);
+
+        if (activity is null)
+        {
+            return activity;
+        }
+
+        activity.DisplayName = ActivityDisplayNames.Recoverability;
+
+        return activity;
+    }
+
+    public void EnrichActivityWithRecoverabilityActionData(Activity activity, RecoverabilityAction recoverabilityAction, string receiveAddress)
+    {
+        if (recoverabilityAction is ImmediateRetry)
+        {
+            activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.ImmediateRetry);
+            activity.DisplayName = ActivityDisplayNames.ImmediateRetryOperation;
+        }
+        else if (recoverabilityAction is DelayedRetry)
+        {
+            activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.DelayedRetry);
+            activity.DisplayName = ActivityDisplayNames.DelayedRetryOperation;
+        }
+        else if (recoverabilityAction is MoveToError)
+        {
+            activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.MoveToError);
+            activity.DisplayName = ActivityDisplayNames.MoveToError;
+        }
+        else if (recoverabilityAction is Discard)
+        {
+            activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.Discard);
+            activity.DisplayName = ActivityDisplayNames.DiscardOperation;
+        }
     }
 }
