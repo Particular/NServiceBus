@@ -82,7 +82,7 @@ partial class UsageReporter(
         meterListener.Start();
 
         static bool IsSuccessfulMessageProcessingEvent(Instrument instrument)
-            => instrument is { Meter.Name: IncomingPipelineMetrics.MeterName, Name: IncomingPipelineMetrics.TotalProcessedSuccessfully };
+            => instrument is { Meter.Name: PipelineMetrics.MeterName, Name: PipelineMetrics.TotalProcessedSuccessfully };
     }
 
     async Task PeriodicallyReportUsageAndSwallowExceptions(CancellationToken cancellationToken)

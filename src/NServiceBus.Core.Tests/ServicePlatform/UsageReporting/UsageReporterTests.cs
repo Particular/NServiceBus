@@ -122,7 +122,7 @@ public class UsageReporterTests
     void SimulateSuccessfulMessages(int n = 1, FakePipeline pipeline = null) => (pipeline ?? fakePipeline).SimulateSuccessfullyProcessedMessages(n);
     Task GracefulShutdown(CancellationToken cancellationToken = default) => usageReporter.PerformStop(null, cancellationToken);
 
-    class FakePipeline(IncomingPipelineMetrics metrics)
+    class FakePipeline(PipelineMetrics metrics)
     {
         public static FakePipeline Build(string queueName = "QueueName", string discriminator = "Discriminator")
         {
@@ -131,9 +131,9 @@ public class UsageReporterTests
                 .BuildServiceProvider();
             var meterFactory = serviceProvider.GetRequiredService<IMeterFactory>();
 
-            var incomingPipelineMetrics = new IncomingPipelineMetrics(meterFactory, queueName, discriminator);
+            var pipelineMetrics = new PipelineMetrics(meterFactory, queueName, discriminator);
 
-            return new(incomingPipelineMetrics);
+            return new(pipelineMetrics);
         }
 
         public void SimulateSuccessfullyProcessedMessages(int n)
@@ -141,8 +141,6 @@ public class UsageReporterTests
             for (var i = 0; i < n; i++)
             {
                 var context = new TestableTransportReceiveContext();
-                var metricsTags = context.Extensions.GetOrCreate<IncomingPipelineMetricTags>();
-                metrics.AddDefaultIncomingPipelineMetricTags(metricsTags);
                 metrics.RecordCriticalTimeAndTotalProcessed(context);
             }
         }

@@ -16,7 +16,7 @@ using TransportOperation = Outbox.TransportOperation;
 
 partial class TransportReceiveToPhysicalMessageConnector(
     IOutboxStorage outboxStorage,
-    IncomingPipelineMetrics incomingPipelineMetrics,
+    PipelineMetrics pipelineMetrics,
     ILogger<TransportReceiveToPhysicalMessageConnector> logger)
     : IStageForkConnector<ITransportReceiveContext, IIncomingPhysicalMessageContext, IBatchDispatchContext>
 {
@@ -64,7 +64,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
             // Under some specific configurations the heavy lifting is not done as part of the commit but
             // as part of the transaction scope dispose (e.g., when using SQL with transaction scope and DTC)
             var elapsedTime = Stopwatch.GetElapsedTime(processingStartedAt);
-            incomingPipelineMetrics.RecordProcessingTime(context, elapsedTime);
+            pipelineMetrics.RecordProcessingTime(context, elapsedTime);
 
             physicalMessageContext.Extensions.Remove<PendingTransportOperations>();
         }
@@ -87,7 +87,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
 
         if (operations.Length > 0 || deduplicationEntry == null)
         {
-            incomingPipelineMetrics.RecordCriticalTimeAndTotalProcessed(context);
+            pipelineMetrics.RecordCriticalTimeAndTotalProcessed(context);
         }
     }
 
@@ -109,7 +109,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         var operations = pendingTransportOperations.Operations;
 
         var elapsedTime = Stopwatch.GetElapsedTime(processingStartedAt);
-        incomingPipelineMetrics.RecordProcessingTime(context, elapsedTime);
+        pipelineMetrics.RecordProcessingTime(context, elapsedTime);
 
         physicalMessageContext.Extensions.Remove<PendingTransportOperations>();
 
@@ -119,7 +119,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
             await Dispatch(batchDispatchContext).ConfigureAwait(false);
         }
 
-        incomingPipelineMetrics.RecordCriticalTimeAndTotalProcessed(context);
+        pipelineMetrics.RecordCriticalTimeAndTotalProcessed(context);
     }
 
     // Both paths dispatch through here so the event instrumentation lives in one place. The activity is resolved
