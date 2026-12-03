@@ -23,6 +23,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
     {
         ValidateTransactionMode(context);
 
+        // Builder is a keyed lookup up the parent chain, so read it once and not once per handler.
         var builder = context.Builder;
 
         var storageSession = builder.GetService<ICompletableSynchronizedStorageSession>()
