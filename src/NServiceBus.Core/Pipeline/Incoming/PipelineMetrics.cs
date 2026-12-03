@@ -10,7 +10,9 @@ using Pipeline;
 
 class PipelineMetrics
 {
-    public const string MeterName = "NServiceBus.Core.Pipeline.Incoming";
+    public const string MeterName = "NServiceBus.Core";
+    public const string MeterVersion = "1.0.0";
+
     public const string TotalProcessedSuccessfully = "nservicebus.messaging.successes";
     const string TotalFetched = "nservicebus.messaging.fetches";
     const string TotalFailures = "nservicebus.messaging.failures";
@@ -21,17 +23,29 @@ class PipelineMetrics
     const string RecoverabilityDelayed = "nservicebus.recoverability.delayed";
     const string RecoverabilityError = "nservicebus.recoverability.error";
     const string EnvelopeUnwrapping = "nservicebus.envelope.unwrapped";
+    const string ActiveMessages = "nservicebus.messaging.active_messages";
+    const string TotalDeduplicated = "nservicebus.outbox.duplicates";
+    const string SagaFetchTime = "nservicebus.sagas.fetch_time";
+    const string MessageDeserializeTime = "nservicebus.messaging.deserialize_time";
+    const string MessageSerializeTime = "nservicebus.messaging.serialize_time";
+    const string OutboxFetchTime = "nservicebus.outbox.fetch_time";
+    const string OutboxStoreTime = "nservicebus.outbox.store_time";
+    const string CommitTime = "nservicebus.persistence.commit_time";
 
     // queueName and discriminator are null for send-only endpoints, which have no receive queue to report.
     public PipelineMetrics(IMeterFactory meterFactory, string? queueName, string? discriminator)
     {
-        var meter = meterFactory.Create(MeterName, "0.2.0");
+        var meter = V11BehaviorSwitch.UseV11Behavior // pre-v11 name removed in v11, see obsoletes-v10.cs
+            ? meterFactory.Create(MeterName, MeterVersion)
+            : meterFactory.Create(LegacyMeter.Name, LegacyMeter.Version);
         totalProcessedSuccessfully = meter.CreateCounter<long>(TotalProcessedSuccessfully,
             description: "Total number of messages processed successfully by the endpoint.");
         totalFetched = meter.CreateCounter<long>(TotalFetched,
             description: "Total number of messages fetched from the queue by the endpoint.");
         totalFailures = meter.CreateCounter<long>(TotalFailures,
             description: "Total number of messages processed unsuccessfully by the endpoint.");
+        totalDeduplicated = meter.CreateCounter<long>(TotalDeduplicated,
+            description: "Total number of duplicate messages detected by the Outbox.");
         messageHandlerTime = meter.CreateHistogram<double>(MessageHandlerTime, "s",
             "The time in seconds for the execution of the business code.");
         criticalTime = meter.CreateHistogram<double>(CriticalTime, "s",
@@ -46,6 +60,20 @@ class PipelineMetrics
             description: "Total number of messages sent to the error queue.");
         totalEnvelopeUnwrapping = meter.CreateCounter<long>(EnvelopeUnwrapping,
             description: "Total number of unwrapping attempts by the endpoint.");
+        activeMessages = meter.CreateUpDownCounter<long>(ActiveMessages,
+            description: "Number of messages currently being processed by the endpoint.");
+        sagaFetchTime = meter.CreateHistogram<double>(SagaFetchTime, "s",
+            "The time in seconds for loading saga data from the persister.");
+        messageDeserializeTime = meter.CreateHistogram<double>(MessageDeserializeTime, "s",
+            "The time in seconds for deserializing an incoming message.");
+        messageSerializeTime = meter.CreateHistogram<double>(MessageSerializeTime, "s",
+            "The time in seconds for serializing an outgoing message.");
+        outboxFetchTime = meter.CreateHistogram<double>(OutboxFetchTime, "s",
+            "The time in seconds for querying the outbox storage for deduplication.");
+        outboxStoreTime = meter.CreateHistogram<double>(OutboxStoreTime, "s",
+            "The time in seconds for storing a message in the outbox storage.");
+        persistenceTime = meter.CreateHistogram<double>(CommitTime, "s",
+            "The time in seconds for completing the synchronized storage session.");
 
         // queueName and discriminator can be null (e.g., for a send-only endpoint)
         // in such cases we don't want to report these tags
@@ -161,6 +189,23 @@ class PipelineMetrics
         totalFetched.Add(1, tags);
     }
 
+    public void RecordDeduplicatedMessage(ITransportReceiveContext context)
+    {
+        if (!totalDeduplicated.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.EndpointDiscriminator,
+            MeterTags.QueueName,
+            MeterTags.MessageType],
+            totalDeduplicated.Name);
+
+        totalDeduplicated.Add(1, tags);
+    }
+
     public void RecordSuccessfulMessageHandlerTime(IInvokeHandlerContext context, TimeSpan elapsed)
     {
         if (!messageHandlerTime.Enabled)
@@ -268,6 +313,162 @@ class PipelineMetrics
         totalSentToErrorQueue.Add(1, tags);
     }
 
+    public ActiveMessageScope TrackMessageProcessing(PipelineMetricTags pipelineMetricTags, IncomingMessage message)
+    {
+        if (!activeMessages.Enabled)
+        {
+            return default;
+        }
+
+        var tags = DefaultMetricTags;
+        if (message.Headers.TryGetValue(Headers.EnclosedMessageTypes, out var enclosedMessageTypes))
+        {
+            tags.Add(MeterTags.EnclosedMessageTypes, enclosedMessageTypes);
+        }
+        pipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator,
+            MeterTags.EnclosedMessageTypes],
+            activeMessages.Name);
+
+        activeMessages.Add(1, tags);
+        return new ActiveMessageScope(activeMessages, tags);
+    }
+
+    public void RecordSagaFetchTime(IInvokeHandlerContext context, TimeSpan elapsed, string sagaType, Exception? error = null)
+    {
+        if (!sagaFetchTime.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, error != null ? "failure" : "success");
+        tags.Add(MeterTags.SagaType, sagaType);
+        if (error != null)
+        {
+            tags.Add(MeterTags.ErrorType, error.GetType().FullName);
+        }
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator,
+            MeterTags.MessageType,
+            MeterTags.SagaType,
+            MeterTags.ErrorType],
+            sagaFetchTime.Name);
+        sagaFetchTime.Record(elapsed.TotalSeconds, tags);
+    }
+
+    public void RecordDeserializeTime(IIncomingPhysicalMessageContext context, TimeSpan elapsed, Exception? error = null)
+    {
+        if (!messageDeserializeTime.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        if (context.Message.Headers.TryGetValue(Headers.EnclosedMessageTypes, out var messageTypes))
+        {
+            tags.Add(MeterTags.EnclosedMessageTypes, messageTypes);
+        }
+        if (error != null)
+        {
+            tags.Add(MeterTags.ErrorType, error.GetType().FullName);
+        }
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, error != null ? "failure" : "success");
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator,
+            MeterTags.EnclosedMessageTypes,
+            MeterTags.ErrorType],
+            messageDeserializeTime.Name);
+
+        messageDeserializeTime.Record(elapsed.TotalSeconds, tags);
+    }
+
+    public void RecordSerializeTime(IOutgoingLogicalMessageContext context, TimeSpan elapsed, string? messageType, Exception? error = null)
+    {
+        if (!messageSerializeTime.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        if (messageType != null)
+        {
+            tags.Add(MeterTags.MessageType, messageType);
+        }
+        if (error != null)
+        {
+            tags.Add(MeterTags.ErrorType, error.GetType().FullName);
+        }
+        // Execution result is to be removed so we don't support overriding it by the user
+        tags.Add(MeterTags.ExecutionResult, error != null ? "failure" : "success");
+
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+                MeterTags.QueueName,
+                MeterTags.EndpointDiscriminator,
+                MeterTags.MessageType,
+                MeterTags.ErrorType],
+            messageSerializeTime.Name);
+
+        messageSerializeTime.Record(elapsed.TotalSeconds, tags);
+    }
+
+    public void RecordOutboxFetchTime(ITransportReceiveContext context, TimeSpan elapsed)
+    {
+        if (!outboxFetchTime.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator],
+            outboxFetchTime.Name);
+
+        outboxFetchTime.Record(elapsed.TotalSeconds, tags);
+    }
+
+    public void RecordOutboxStoreTime(ITransportReceiveContext context, TimeSpan elapsed)
+    {
+        if (!outboxStoreTime.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator],
+            outboxStoreTime.Name);
+
+        outboxStoreTime.Record(elapsed.TotalSeconds, tags);
+    }
+
+    public void RecordPersistenceTime(IIncomingLogicalMessageContext context, TimeSpan elapsed)
+    {
+        if (!persistenceTime.Enabled)
+        {
+            return;
+        }
+
+        var tags = DefaultMetricTags;
+        context.PipelineMetricTags.ApplyTags(ref tags, [
+            MeterTags.QueueName,
+            MeterTags.EndpointDiscriminator,
+            MeterTags.MessageType,
+            MeterTags.MessageHandlerTypes],
+            persistenceTime.Name);
+
+        persistenceTime.Record(elapsed.TotalSeconds, tags);
+    }
+
     public void EnvelopeUnwrappingSucceeded(MessageContext messageContext, IEnvelopeHandler type) => RecordEnvelopeUnwrapping(messageContext, type, true, null);
     public void EnvelopeUnwrappingFailed(MessageContext messageContext, IEnvelopeHandler type, Exception? exception) => RecordEnvelopeUnwrapping(messageContext, type, false, exception);
     void RecordEnvelopeUnwrapping(MessageContext messageContext, IEnvelopeHandler type, bool succeeded, Exception? exception)
@@ -295,9 +496,15 @@ class PipelineMetrics
         totalEnvelopeUnwrapping.Add(succeeded ? 0 : 1, tags);
     }
 
+    public readonly struct ActiveMessageScope(UpDownCounter<long>? counter, TagList tags) : IDisposable
+    {
+        public void Dispose() => counter?.Add(-1, tags);
+    }
+
     readonly Counter<long> totalProcessedSuccessfully;
     readonly Counter<long> totalFetched;
     readonly Counter<long> totalFailures;
+    readonly Counter<long> totalDeduplicated;
     readonly Histogram<double> messageHandlerTime;
     readonly Histogram<double> criticalTime;
     readonly Histogram<double> processingTime;
@@ -305,6 +512,13 @@ class PipelineMetrics
     readonly Counter<long> totalDelayedRetries;
     readonly Counter<long> totalSentToErrorQueue;
     readonly Counter<long> totalEnvelopeUnwrapping;
+    readonly UpDownCounter<long> activeMessages;
+    readonly Histogram<double> sagaFetchTime;
+    readonly Histogram<double> messageDeserializeTime;
+    readonly Histogram<double> messageSerializeTime;
+    readonly Histogram<double> outboxFetchTime;
+    readonly Histogram<double> outboxStoreTime;
+    readonly Histogram<double> persistenceTime;
 
     readonly TagList DefaultMetricTags;
 }

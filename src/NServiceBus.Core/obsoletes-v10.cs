@@ -668,6 +668,13 @@ namespace NServiceBus
     //   https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/
     // - The ActivitySources report version 1.0.0 instead of 0.1.0, so a consumer can tell the two tag and
     //   span-name sets apart.
+    // - The metrics are emitted from the "NServiceBus.Core" meter at version 1.0.0 instead of
+    //   "NServiceBus.Core.Pipeline.Incoming" at 0.4.0. The instruments also cover outgoing, saga, outbox and
+    //   persistence work, so the incoming-pipeline name was misleading. Anything selecting on the
+    //   instrumentation scope (Grafana dashboards, Prometheus recording rules, alerting) breaks at the
+    //   switch, which is why this is an opt-in rather than a straight rename. Only one meter is emitted at a
+    //   time: emitting both would double every series, so a MeterProvider must subscribe to the name that
+    //   matches the switch.
     // - The `nservicebus.event_types` tag on subscribe and unsubscribe spans and the
     //   `nservicebus.enclosed_message_types` tag on message spans are arrays of full type names instead of
     //   delimited strings. The OpenTelemetry naming rules ask for an array when an attribute holds several
@@ -675,8 +682,9 @@ namespace NServiceBus
     //
     // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
     // only the branch each check guards for the enabled case. ActivityFactory, ActivitySources, ContextPropagation,
-    // RoutingToDispatchConnector and TransportReceiveToPhysicalMessageConnector are the production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
-    // LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
+    // RoutingToDispatchConnector, TransportReceiveToPhysicalMessageConnector,
+    // PipelineMetrics and UsageReporter are the production call sites. Delete the pre-v11 default tests
+    // (ContextPropagationDefaultBehaviorTests, LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
     // the "Default_..." tests in HandlerActivitySourceTests) and the switch SetUp/TearDown pairs in the
     // remaining unit and acceptance tests, together with the OpenTelemetryV11Defaults attribute in the
     // obsoletes-v10.cs of NServiceBus.Core.Tests and NServiceBus.AcceptanceTests.
@@ -836,6 +844,14 @@ namespace NServiceBus
 
             activity?.SetStatus(ActivityStatusCode.Ok);
         }
+    }
+
+    // The pre-v11 meter scope. PipelineMetrics creates its instruments under this name and version while
+    // V11BehaviorSwitch.UseV11Behavior is off.
+    static class LegacyMeter
+    {
+        public const string Name = "NServiceBus.Core.Pipeline.Incoming";
+        public const string Version = "0.4.0";
     }
 
     // The pre-v11 "Start dispatching"/"Finished dispatching" events on the incoming span.

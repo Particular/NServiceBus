@@ -15,8 +15,11 @@ using NServiceBus.ServicePlatform;
 using NServiceBus.Testing;
 using NUnit.Framework;
 
-[TestFixture]
-public class UsageReporterTests
+// The fixture runs with the pre-v11 metrics and with the v11 metrics. In v11 remove the fixture parameter and the
+// switch calls together with the V11BehaviorSwitch block in NServiceBus.Core/obsoletes-v10.cs.
+[TestFixture(false)]
+[TestFixture(true)]
+public class UsageReporterTests(bool useV11Behavior)
 {
     FakeTimeProvider fakeTimeProvider;
     UsageReporterSettings settings;
@@ -31,6 +34,8 @@ public class UsageReporterTests
     [SetUp]
     public async Task Setup()
     {
+        SetV11Behavior(useV11Behavior);
+
         fakeTimeProvider = new();
         settings = new()
         {
@@ -53,6 +58,14 @@ public class UsageReporterTests
     {
         await usageReporter.PerformStop(null);
         usageReporter.Dispose();
+
+        SetV11Behavior(false);
+    }
+
+    static void SetV11Behavior(bool enabled)
+    {
+        AppContext.SetSwitch(V11BehaviorSwitch.UseV11BehaviorSwitchName, enabled);
+        V11BehaviorSwitch.ResetUseV11Behavior();
     }
 
     [Test]

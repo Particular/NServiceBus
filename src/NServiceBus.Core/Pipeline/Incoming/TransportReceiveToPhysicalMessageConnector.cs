@@ -35,7 +35,9 @@ partial class TransportReceiveToPhysicalMessageConnector(
         var messageId = context.Message.MessageId;
         var physicalMessageContext = this.CreateIncomingPhysicalMessageContext(context.Message, context);
 
+        var outboxFetchStart = Stopwatch.GetTimestamp();
         var deduplicationEntry = await outboxStorage.Get(messageId, context.Extensions, context.CancellationToken).ConfigureAwait(false);
+        pipelineMetrics.RecordOutboxFetchTime(context, Stopwatch.GetElapsedTime(outboxFetchStart));
         var pendingTransportOperations = new PendingTransportOperations();
         // Materialized once: PendingTransportOperations.Operations snapshots a ConcurrentStack on every access.
         Transport.TransportOperation[] operations;
@@ -54,7 +56,9 @@ partial class TransportReceiveToPhysicalMessageConnector(
                 operations = pendingTransportOperations.Operations;
 
                 var outboxMessage = new OutboxMessage(messageId, ConvertToOutboxOperations(operations));
+                var outboxStoreStart = Stopwatch.GetTimestamp();
                 await outboxStorage.Store(outboxMessage, outboxTransaction, context.Extensions, context.CancellationToken).ConfigureAwait(false);
+                pipelineMetrics.RecordOutboxStoreTime(context, Stopwatch.GetElapsedTime(outboxStoreStart));
 
                 context.Extensions.Remove<IOutboxTransaction>();
                 await outboxTransaction.Commit(context.CancellationToken).ConfigureAwait(false);
@@ -73,6 +77,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
             LogOutboxDuplicateDetectedForMessageMessageIdSkippingHandlerExecution(messageId);
             context.Extensions.TryGetIncomingPipelineActivity(out var activity);
             activity?.AddTag("nservicebus.outbox.deduplicate-message", true);
+            pipelineMetrics.RecordDeduplicatedMessage(context);
             ConvertToPendingOperations(deduplicationEntry, pendingTransportOperations);
             operations = pendingTransportOperations.Operations;
         }
