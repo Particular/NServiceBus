@@ -7,12 +7,11 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using Pipeline;
 
 /// <summary>
 /// A string object bag of context objects.
 /// </summary>
-public class ContextBag : IReadOnlyContextBag
+public partial class ContextBag : IReadOnlyContextBag
 {
     /// <summary>
     /// Initialized a new instance of <see cref="ContextBag" />.
@@ -297,8 +296,6 @@ public class ContextBag : IReadOnlyContextBag
         count = 0;
         stash?.Clear();
     }
-
-    internal Func<IBehaviorContext, Task> Invoker { get; set; }
 
     internal ContextBag? parentBag;
 
