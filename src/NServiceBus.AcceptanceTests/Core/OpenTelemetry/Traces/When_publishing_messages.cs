@@ -180,6 +180,69 @@ public class When_publishing_messages : OpenTelemetryAcceptanceTest
     }
 
     [Test]
+    [OpenTelemetryV11Defaults]
+    public async Task Should_include_event_type_in_span_name()
+    {
+        await Scenario.Define<Context>()
+            .WithEndpoint<PublisherForV11Naming>(b => b
+                .When(ctx => ctx.SomeEventSubscribed, s => s.Publish<ThisIsAnEvent>()))
+            .WithEndpoint<SubscriberForPublisherForV11Naming>(b => b.When((session, ctx) =>
+            {
+                if (ctx.HasNativePubSubSupport)
+                {
+                    ctx.SomeEventSubscribed = true;
+                }
+
+                return Task.CompletedTask;
+            }))
+            .Run();
+
+        var outgoingEventActivities = NServiceBusActivityListener.CompletedActivities.GetPublishEventActivities();
+        Assert.That(outgoingEventActivities, Has.Count.EqualTo(1));
+
+        var publishedMessage = outgoingEventActivities.Single();
+        Assert.That(publishedMessage.DisplayName, Is.EqualTo("publish ThisIsAnEvent"));
+    }
+
+    public class PublisherForV11Naming : EndpointConfigurationBuilder
+    {
+        public PublisherForV11Naming() =>
+            EndpointSetup<DefaultServer>(b =>
+            {
+                b.OnEndpointSubscribed<Context>((s, context) =>
+                {
+                    if (s.SubscriberEndpoint.Contains(Conventions.EndpointNamingConvention(typeof(SubscriberForPublisherForV11Naming))))
+                    {
+                        if (s.MessageType == typeof(ThisIsAnEvent).AssemblyQualifiedName)
+                        {
+                            context.SomeEventSubscribed = true;
+                        }
+                    }
+                });
+            });
+    }
+
+    public class SubscriberForPublisherForV11Naming : EndpointConfigurationBuilder
+    {
+        public SubscriberForPublisherForV11Naming() =>
+            EndpointSetup<DefaultServer>(c => { },
+                metadata =>
+                {
+                    metadata.RegisterPublisherFor<ThisIsAnEvent, PublisherForV11Naming>();
+                });
+
+        [Handler]
+        public class ThisHandlesSomethingHandler(Context testContext) : IHandleMessages<ThisIsAnEvent>
+        {
+            public Task Handle(ThisIsAnEvent @event, IMessageHandlerContext context)
+            {
+                testContext.MarkAsCompleted();
+                return Task.CompletedTask;
+            }
+        }
+    }
+
+    [Test]
     public async Task Should_create_child_on_receive_when_endpoint_defaults_to_child_span()
     {
         var context = await Scenario.Define<Context>()

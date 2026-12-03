@@ -13,6 +13,13 @@ using Transport;
 
 class RoutingToDispatchConnector : StageConnector<IRoutingContext, IDispatchContext>
 {
+    readonly IActivityFactory activityFactory;
+
+    public RoutingToDispatchConnector(IActivityFactory activityFactory)
+    {
+        this.activityFactory = activityFactory;
+    }
+
     public override Task Invoke(IRoutingContext context, Func<IDispatchContext, Task> stage)
     {
         var dispatchConsistency = DispatchConsistency.Default;
@@ -55,6 +62,17 @@ class RoutingToDispatchConnector : StageConnector<IRoutingContext, IDispatchCont
         if (context.Extensions.TryGetOutgoingPipelineActivity(out var activity))
         {
             ActivityDecorator.PromoteHeadersToTags(activity, outgoingMessage.Headers);
+
+            // Append the destination to the span name: {operation} {MessageType} to {destination}
+            // Only for send/reply (unicast); publish destination is already set at span creation.
+            if (V11BehaviorSwitch.UseV11Behavior // removed in v11, see obsoletes-v10.cs
+                && operations.Length == 1
+                && operations[0].AddressTag is UnicastAddressTag unicastTag
+                && outgoingMessage.Headers.TryGetValue(Headers.MessageIntent, out var intentString)
+                && intentString is nameof(MessageIntent.Send) or nameof(MessageIntent.Reply))
+            {
+                activity.DisplayName = $"{activity.DisplayName} to {unicastTag.Destination}";
+            }
         }
 
         if (dispatchConsistency == DispatchConsistency.Default && context.Extensions.TryGet<PendingTransportOperations>(out var pendingOperations))

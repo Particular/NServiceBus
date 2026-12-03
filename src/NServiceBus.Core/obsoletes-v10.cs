@@ -658,12 +658,14 @@ namespace NServiceBus
     // - When a transport SDK (Azure Service Bus, RabbitMQ, SQS, ...) has its own OpenTelemetry
     //   instrumentation, its ambient "receive" span becomes the parent of the incoming message span and
     //   the NServiceBus sender span is linked instead of being the parent. This changes trace shapes.
+    // - Span names follow the OTel messaging convention `{messaging.operation.name} {destination}`,
+    //   e.g. "process orders", "send Payment", "publish OrderPlaced", "immediate retry orders".
     // - The "Start dispatching"/"Finished dispatching" events are no longer added to the incoming span
     //   when outgoing messages are dispatched.
     //
     // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
-    // only the branch each check guards for the enabled case. ActivityFactory, ContextPropagation and
-    // TransportReceiveToPhysicalMessageConnector are the production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
+    // only the branch each check guards for the enabled case. ActivityFactory, ContextPropagation,
+    // RoutingToDispatchConnector and TransportReceiveToPhysicalMessageConnector are the production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
     // LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
     // the "Default_..." tests in HandlerActivitySourceTests) and the switch SetUp/TearDown pairs in the
     // remaining unit and acceptance tests, together with the OpenTelemetryV11Defaults attribute in the

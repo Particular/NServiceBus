@@ -3,6 +3,7 @@ namespace NServiceBus;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading.Tasks;
 using Extensibility;
 using MessageInterfaces;
@@ -78,7 +79,11 @@ class MessageOperations
 
         MergeDispatchProperties(publishContext, options.DispatchProperties);
 
-        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.OutgoingEventActivityName, ActivityDisplayNames.PublishEvent, publishContext);
+        var operationName = V11BehaviorSwitch.UseV11Behavior
+            ? $"{ActivityDisplayNames.PublishOperation} {messageType.Name}"
+            : ActivityDisplayNames.PublishEvent;
+
+        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.OutgoingEventActivityName, operationName, publishContext);
 
         await publishPipeline.Invoke(publishContext, activity).ConfigureAwait(false);
     }
@@ -97,7 +102,11 @@ class MessageOperations
 
         MergeDispatchProperties(subscribeContext, options.DispatchProperties);
 
-        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.SubscribeActivityName, ActivityDisplayNames.SubscribeEvent, context);
+        var operationName = V11BehaviorSwitch.UseV11Behavior
+            ? $"{ActivityDisplayNames.SubscribeOperation} {string.Join(' ', eventTypes.Select(x => x.Name))}"
+            : ActivityDisplayNames.SubscribeEvent;
+
+        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.SubscribeActivityName, operationName, context);
 
         await subscribePipeline.Invoke(subscribeContext, activity).ConfigureAwait(false);
     }
@@ -111,7 +120,11 @@ class MessageOperations
 
         MergeDispatchProperties(unsubscribeContext, options.DispatchProperties);
 
-        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.UnsubscribeActivityName, ActivityDisplayNames.UnsubscribeEvent, context);
+        var operationName = V11BehaviorSwitch.UseV11Behavior
+            ? $"{ActivityDisplayNames.UnsubscribeOperation} {eventType.Name}"
+            : ActivityDisplayNames.UnsubscribeEvent;
+
+        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.UnsubscribeActivityName, operationName, context);
 
         await unsubscribePipeline.Invoke(unsubscribeContext, activity).ConfigureAwait(false);
     }
@@ -157,7 +170,11 @@ class MessageOperations
 
         MergeDispatchProperties(outgoingContext, options.DispatchProperties);
 
-        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.OutgoingMessageActivityName, ActivityDisplayNames.SendMessage, outgoingContext);
+        var operationName = V11BehaviorSwitch.UseV11Behavior
+            ? $"{ActivityDisplayNames.SendOperation} {messageType.Name}"
+            : ActivityDisplayNames.SendMessage;
+
+        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.OutgoingMessageActivityName, operationName, outgoingContext);
 
         await sendPipeline.Invoke(outgoingContext, activity).ConfigureAwait(false);
     }
@@ -203,7 +220,11 @@ class MessageOperations
 
         MergeDispatchProperties(outgoingContext, options.DispatchProperties);
 
-        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.OutgoingMessageActivityName, ActivityDisplayNames.ReplyMessage, outgoingContext);
+        var operationName = V11BehaviorSwitch.UseV11Behavior
+            ? $"{ActivityDisplayNames.ReplyMessage} {messageType.Name}"
+            : ActivityDisplayNames.ReplyMessage;
+
+        using var activity = activityFactory.StartOutgoingPipelineActivity(ActivityNames.OutgoingMessageActivityName, operationName, outgoingContext);
 
         await replyPipeline.Invoke(outgoingContext, activity).ConfigureAwait(false);
     }

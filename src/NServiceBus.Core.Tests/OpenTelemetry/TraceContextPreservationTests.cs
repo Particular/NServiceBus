@@ -104,7 +104,7 @@ public class TraceContextPreservationTests
         ambientActivity.AddBaggage("ambient-key", "ambient-value");
         ambientActivity.Start();
 
-        var connector = new RoutingToDispatchConnector();
+        var connector = new RoutingToDispatchConnector(NoOpActivityFactory.Instance);
         TransportOperation transportOperation = null;
 
         await connector.Invoke(routingContext, dispatchContext =>
