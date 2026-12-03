@@ -6,7 +6,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Threading.Tasks;
+using System.Threading;
 using Extensibility;
 using Pipeline;
 using Transport;
@@ -259,7 +259,9 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         }
     }
 
-    public void RecordError(Activity? activity, Exception exception, ContextBag contextBag)
+#pragma warning disable PS0003
+    public void RecordError(Activity? activity, Exception exception, ContextBag contextBag, CancellationToken cancellationToken)
+#pragma warning restore PS0003
     {
         if (activity == null)
         {
@@ -269,6 +271,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         var isWrappingActivity = contextBag.TryRecordWrappingActivity(exception, activity);
 
         activity.SetStatus(ActivityStatusCode.Error, exception.Message);
+        activity.SetTag(ActivityTags.ErrorType, exception.GetType().FullName);
 
         // Legacy tags apply per-activity (each activity on the way up the pipeline gets its own),
         // unlike the exception event below which is deduped once per exception via ExceptionRecordedFlag.
@@ -278,7 +281,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
             LegacyExceptionTags.SetLegacyStatusTags(activity, exception);
         }
 
-        if (exception is TaskCanceledException)
+        if (exception.IsCausedBy(cancellationToken))
         {
             activity.SetTag(ActivityTags.CancelledTask, true);
         }
