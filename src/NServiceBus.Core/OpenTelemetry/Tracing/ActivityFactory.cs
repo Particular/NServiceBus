@@ -73,7 +73,13 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         activity.SetIdFormat(ActivityIdFormat.W3C);
         activity.AddTag(ActivityTags.NativeMessageId, nativeMessageId);
 
-        ActivityDecorator.PromoteHeadersToTags(activity, headers);
+        // IsAllDataRequested is false when a listener sampled this as PropagationData-only: it wants the
+        // activity to exist for context propagation but won't read anything beyond that, so skip the tag work.
+        // The trace state and baggage propagation after Start() is correctness, not enrichment, and runs regardless.
+        if (activity.IsAllDataRequested)
+        {
+            ActivityDecorator.PromoteHeadersToTags(activity, headers);
+        }
 
         // Start before reading the headers: Activity.Parent is only assigned by Start(), and the
         // baggage propagation below skips keys the parent chain already carries.
@@ -224,6 +230,13 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
 
     public void EnrichActivityWithRecoverabilityActionData(Activity activity, RecoverabilityAction recoverabilityAction, string receiveAddress)
     {
+        // Nothing below is read unless a listener asked for full data (IsAllDataRequested), so bail out early
+        // rather than building tags and DisplayName strings for an activity nobody will inspect.
+        if (!activity.IsAllDataRequested)
+        {
+            return;
+        }
+
         if (recoverabilityAction is ImmediateRetry)
         {
             activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.ImmediateRetry);
