@@ -116,8 +116,11 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         }
     }
 
+    // In v11 the snake_case name is the only one: delete Should_add_outbox_span_tag_when_deduplicating in
+    // obsoletes-v10.cs and the attribute on this one.
     [Test]
-    public async Task Should_add_outbox_span_tag_when_deduplicating()
+    [OpenTelemetryV11Defaults]
+    public async Task Should_add_snake_case_outbox_span_tag_when_deduplicating()
     {
         string messageId = Guid.NewGuid().ToString();
         fakeOutbox.ExistingMessage = new OutboxMessage(messageId, Array.Empty<NServiceBus.Outbox.TransportOperation>());
@@ -129,7 +132,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
 
         await Invoke(context);
 
-        Assert.That(pipelineActivity.TagObjects.ToImmutableDictionary()["nservicebus.outbox.deduplicate-message"], Is.EqualTo(true));
+        Assert.That(pipelineActivity.TagObjects.ToImmutableDictionary()["nservicebus.outbox.deduplicated_message"], Is.EqualTo(true));
     }
 
     [Test]
