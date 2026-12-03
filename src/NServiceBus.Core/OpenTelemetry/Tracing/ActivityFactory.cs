@@ -6,10 +6,12 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
+using Extensibility;
 using Pipeline;
 using Transport;
 
-sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
+sealed partial class ActivityFactory(InstrumentationOptions options) : IActivityFactory
 {
     public InstrumentationOptions Options { get; } = options;
 
@@ -210,6 +212,11 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             return activity;
         }
 
+        if (context.Extensions.TryGetWrappingActivityContext(context.Exception, out var wrappingActivityContext))
+        {
+            activity.AddLink(new ActivityLink(wrappingActivityContext));
+        }
+
         activity.DisplayName = ActivityDisplayNames.Recoverability;
 
         return activity;
@@ -249,6 +256,36 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
         {
             activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.Discard);
             activity.DisplayName = ActivityDisplayNames.DiscardOperation;
+        }
+    }
+
+    public void RecordError(Activity? activity, Exception exception, ContextBag contextBag)
+    {
+        if (activity == null)
+        {
+            return;
+        }
+
+        var isWrappingActivity = contextBag.TryRecordWrappingActivity(exception, activity);
+
+        activity.SetStatus(ActivityStatusCode.Error, exception.Message);
+
+        // Legacy tags apply per-activity (each activity on the way up the pipeline gets its own),
+        // unlike the exception event below which is deduped once per exception via ExceptionRecordedFlag.
+        // Only the "is this worth computing" part is guarded by IsAllDataRequested.
+        if (activity.IsAllDataRequested && !V11BehaviorSwitch.UseV11Behavior) // Removed in v11, see obsoletes-v10.cs
+        {
+            LegacyExceptionTags.SetLegacyStatusTags(activity, exception);
+        }
+
+        if (exception is TaskCanceledException)
+        {
+            activity.SetTag(ActivityTags.CancelledTask, true);
+        }
+
+        if (isWrappingActivity)
+        {
+            LegacyAddExceptionEvent(activity, exception); // Removed in v11, see obsoletes-v10.cs
         }
     }
 

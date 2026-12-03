@@ -11,6 +11,18 @@ public abstract class OpenTelemetryAcceptanceTest : NServiceBusAcceptanceTest
     [SetUp]
     public void Setup() => NServiceBusActivityListener = TestingActivityListener.SetupDiagnosticListener(CoreSource, HandlerSource, RecoverabilitySource);
 
+    protected void DisableTracing()
+    {
+        NServiceBusActivityListener.Dispose();
+        NServiceBusActivityListener = null;
+    }
+
+    protected void DisableHandlerTracing()
+    {
+        NServiceBusActivityListener.Dispose();
+        NServiceBusActivityListener = TestingActivityListener.SetupDiagnosticListener(CoreSource, RecoverabilitySource);
+    }
+
     [TearDown]
     public void Cleanup()
     {

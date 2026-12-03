@@ -51,12 +51,15 @@ class MainPipelineExecutor(
 
             try
             {
-                await receivePipeline.Invoke(transportReceiveContext, activity).ConfigureAwait(false);
+
+                await receivePipeline.Invoke(transportReceiveContext).ConfigureAwait(false);
+                LegacyStatus.SetOk(activity); // removed in v11, see obsoletes-v10.cs
             }
 #pragma warning disable PS0019 // Do not catch Exception without considering OperationCanceledException - enriching and rethrowing
             catch (Exception ex)
 #pragma warning restore PS0019 // Do not catch Exception without considering OperationCanceledException
             {
+                activityFactory.RecordError(activity, ex, transportReceiveContext.Extensions);
                 ex.Data["Message ID"] = message.MessageId;
 
                 if (message.NativeMessageId != message.MessageId)

@@ -630,6 +630,7 @@ namespace NServiceBus
     using System.Linq;
     using System.Threading.Tasks;
     using NServiceBus.Pipeline;
+    using NServiceBus.Settings;
 
     // =============================================================================
     // OPENTELEMETRY V11 BEHAVIOR OPT-IN. EVERYTHING IN THIS BLOCK IS REMOVED IN v11.
@@ -662,6 +663,9 @@ namespace NServiceBus
     //   e.g. "process orders", "send Payment", "publish OrderPlaced", "immediate retry orders".
     // - The "Start dispatching"/"Finished dispatching" events are no longer added to the incoming span
     //   when outgoing messages are dispatched.
+    // - The legacy `otel.status_code`/`otel.status_description` tags (redundant with Activity.Status) and
+    //   the deprecated `exception.escaped` exception event attribute are no longer set on failures.
+    //   https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/
     // - The ActivitySources report version 1.0.0 instead of 0.1.0, so a consumer can tell the two tag and
     //   span-name sets apart.
     // - The `nservicebus.event_types` tag on subscribe and unsubscribe spans and the
@@ -804,6 +808,19 @@ namespace NServiceBus
         }
     }
 
+    // The pre-v11 exception tagging. ActivityFactory.RecordError applies these while
+    // V11BehaviorSwitch.UseV11Behavior is off.
+    static class LegacyExceptionTags
+    {
+        public static void SetLegacyStatusTags(Activity activity, Exception exception)
+        {
+            activity.SetTag("otel.status_code", "ERROR");
+            activity.SetTag("otel.status_description", exception.Message);
+        }
+
+        public static TagList EscapedTagList { get; } = new() { { "exception.escaped", true } };
+    }
+
     // The pre-v11 success status. The pipeline calls this after a successful invocation while
     // V11BehaviorSwitch.UseV11Behavior is off. The OpenTelemetry trace API asks instrumentation libraries to leave
     // the status unset on success (https://opentelemetry.io/docs/specs/otel/trace/api/#set-status), so in v11
@@ -845,6 +862,61 @@ namespace NServiceBus
         // initializer in InstrumentationOptions.cs, and the empty partial declaration plus the constructor
         // call there can be removed.
         partial void ApplyPreV11Defaults() => PublishTraceMode = TraceMode.StartNew;
+
+        // The pre-v11 exception recording mode. In v10 the exception details are logged once and, in SpanAndLogs mode,
+        // also added as an exception event to the activity the exception was thrown in. In v11 they are only logged.
+        // In v11: delete this property, SetExceptionRecordingModeDefault, IsExceptionSignalOptIn, the opt-in constants,
+        // the ExceptionRecordingMode enum below, the `Defaults(InstrumentationOptions.SetExceptionRecordingModeDefault)`
+        // call in the OpenTelemetryFeature constructor, the ExceptionRecordingMode entry in the startup diagnostics,
+        // the ActivityFactory partial below and the `if (isWrappingActivity)` block in ActivityFactory.RecordError.
+        internal ExceptionRecordingMode ExceptionRecordingMode
+        {
+            get => V11BehaviorSwitch.UseV11Behavior ? ExceptionRecordingMode.Logs : field;
+            set;
+        } = ExceptionRecordingMode.SpanAndLogs;
+
+        internal static void SetExceptionRecordingModeDefault(SettingsHolder settings)
+        {
+            var options = settings.GetOrCreate<InstrumentationOptions>();
+            var optIn = settings.Get<SystemEnvironment>().GetEnvironmentVariable(ExceptionSignalOptInEnvironmentVariableKey);
+
+            if (IsExceptionSignalOptIn(optIn, LogsOptIn))
+            {
+                options.ExceptionRecordingMode = ExceptionRecordingMode.Logs;
+            }
+            else if (IsExceptionSignalOptIn(optIn, LogsAndSpanOptIn))
+            {
+                options.ExceptionRecordingMode = ExceptionRecordingMode.SpanAndLogs;
+            }
+        }
+
+        static bool IsExceptionSignalOptIn(string? value, string optIn) => string.Equals(value, optIn, StringComparison.OrdinalIgnoreCase);
+
+        internal static readonly string ExceptionSignalOptInEnvironmentVariableKey = "OTEL_SEMCONV_EXCEPTION_SIGNAL_OPT_IN";
+        const string LogsOptIn = "logs";
+        const string LogsAndSpanOptIn = "logs/dup";
+    }
+
+    enum ExceptionRecordingMode
+    {
+        Logs,
+        SpanAndLogs
+    }
+
+    partial class ActivityFactory
+    {
+        // The pre-v11 exception event. RecordError calls this for the wrapping activity only; the mode decides whether
+        // the event is added. See the InstrumentationOptions partial above for what to delete in v11.
+        void LegacyAddExceptionEvent(Activity activity, Exception exception)
+        {
+            // Building the exception event (stack trace) is wasted work when nothing downstream will read it.
+            if (Options.ExceptionRecordingMode == ExceptionRecordingMode.Logs || !activity.IsAllDataRequested)
+            {
+                return;
+            }
+
+            activity.AddException(exception, LegacyExceptionTags.EscapedTagList);
+        }
     }
 
 #nullable restore
