@@ -34,6 +34,28 @@ public class TransportParentSpanDefaultBehaviorTests
     }
 
     [Test]
+    public void Default_links_to_the_sender_without_its_trace_state()
+    {
+        var sendActivity = new Activity("send activity");
+        sendActivity.SetIdFormat(ActivityIdFormat.W3C);
+        sendActivity.Start();
+        sendActivity.Stop();
+
+        var messageHeaders = new Dictionary<string, string>
+        {
+            { Headers.NServiceBusDiagnosticsTraceParent, sendActivity.Id! },
+            { Headers.StartNewTrace, bool.TrueString },
+            { Headers.DiagnosticsTraceState, "vendor=value" }
+        };
+        var messageContext = new MessageContext(Guid.NewGuid().ToString(), messageHeaders, Array.Empty<byte>(), new TransportTransaction(), "receiver", new ContextBag());
+
+        var activity = activityFactory.StartIncomingPipelineActivity(messageContext);
+
+        Assert.That(activity, Is.Not.Null, "should create activity for receive pipeline");
+        Assert.That(activity.Links.Single().Context.TraceState, Is.Null);
+    }
+
+    [Test]
     public void Default_attaches_to_header_trace_when_even_id_ambient_activity_exists()
     {
         var sendActivity = new Activity("send activity");

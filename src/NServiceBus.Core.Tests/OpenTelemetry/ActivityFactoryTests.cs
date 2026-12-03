@@ -248,6 +248,48 @@ public class ActivityFactoryTests
         }
 
         [Test]
+        public void Should_carry_sender_trace_state_on_the_link_when_starting_new_trace()
+        {
+            var sendActivity = CreateCompletedActivity("send activity");
+
+            var messageHeaders = new Dictionary<string, string>
+            {
+                { Headers.NServiceBusDiagnosticsTraceParent, sendActivity.Id! },
+                { Headers.StartNewTrace, bool.TrueString },
+                { Headers.DiagnosticsTraceState, "vendor=value" }
+            };
+
+            var activity = activityFactory.StartIncomingPipelineActivity(CreateMessageContext(messageHeaders));
+
+            Assert.That(activity, Is.Not.Null, "should create activity for receive pipeline");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(activity.Links.Single().Context.TraceState, Is.EqualTo("vendor=value"), "the link carries the trace state of the sender");
+                Assert.That(activity.TraceStateString, Is.Null, "the new trace does not take the trace state of the sender");
+            }
+        }
+
+        [Test]
+        public void Should_carry_sender_trace_state_on_the_link_when_attached_to_ambient_activity()
+        {
+            var sendActivity = CreateCompletedActivity("send activity");
+
+            using var ambientActivity = new Activity("transport sdk receive activity");
+            ambientActivity.Start();
+
+            var messageHeaders = new Dictionary<string, string>
+            {
+                { Headers.NServiceBusDiagnosticsTraceParent, sendActivity.Id! },
+                { Headers.DiagnosticsTraceState, "vendor=value" }
+            };
+
+            var activity = activityFactory.StartIncomingPipelineActivity(CreateMessageContext(messageHeaders));
+
+            Assert.That(activity, Is.Not.Null, "should create activity for receive pipeline");
+            Assert.That(activity.Links.Single().Context.TraceState, Is.EqualTo("vendor=value"), "the link carries the trace state of the sender");
+        }
+
+        [Test]
         public void Should_return_started_activity()
         {
             var activity = activityFactory.StartIncomingPipelineActivity(CreateMessageContext());
