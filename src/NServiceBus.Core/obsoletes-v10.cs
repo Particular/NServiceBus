@@ -621,5 +621,68 @@ namespace NServiceBus.Unicast.Messages
     }
 }
 
+namespace NServiceBus
+{
+#nullable enable
+    using System;
+
+    // =============================================================================
+    // OPENTELEMETRY V11 BEHAVIOR OPT-IN. EVERYTHING IN THIS BLOCK IS REMOVED IN v11.
+    //
+    // Several OpenTelemetry behaviors become the one and only behavior in v11, with no
+    // option left to opt in or out. Until then an endpoint can adopt them as a whole on
+    // v10 through a single AppContext switch:
+    //
+    //   AppContext.SetSwitch("NServiceBus.Core.OpenTelemetry.UseV11Behavior", true);
+    //
+    // or in runtimeconfig.template.json / the project file:
+    //
+    //   <ItemGroup>
+    //     <RuntimeHostConfigurationOption Include="NServiceBus.Core.OpenTelemetry.UseV11Behavior" Value="true" />
+    //   </ItemGroup>
+    //
+    // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
+    // only the branch each check guards for the enabled case. Delete the switch SetUp/TearDown pairs in the
+    // remaining unit and acceptance tests, together with the OpenTelemetryV11Defaults attribute in the
+    // obsoletes-v10.cs of NServiceBus.Core.Tests and NServiceBus.AcceptanceTests.
+    // =============================================================================
+    static class V11BehaviorSwitch
+    {
+        enum SwitchState : byte
+        {
+            Unchecked = 0,
+            Enabled = 1,
+            Disabled = 2
+        }
+
+        static SwitchState cachedUseV11Behavior;
+
+        public const string UseV11BehaviorSwitchName = "NServiceBus.Core.OpenTelemetry.UseV11Behavior";
+
+        public static bool UseV11Behavior
+        {
+            get
+            {
+                var state = cachedUseV11Behavior;
+                if (state != SwitchState.Unchecked)
+                {
+                    return state == SwitchState.Enabled;
+                }
+
+                state = AppContext.TryGetSwitch(UseV11BehaviorSwitchName, out var isEnabled) && isEnabled
+                    ? SwitchState.Enabled
+                    : SwitchState.Disabled;
+                cachedUseV11Behavior = state;
+
+                return state == SwitchState.Enabled;
+            }
+        }
+
+        internal static void ResetUseV11Behavior() => cachedUseV11Behavior = SwitchState.Unchecked;
+    }
+
+#nullable restore
+}
+
 #pragma warning restore CS8632 // The annotation for nullable reference types should only be used in code within a '#nullable' annotations context.
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
