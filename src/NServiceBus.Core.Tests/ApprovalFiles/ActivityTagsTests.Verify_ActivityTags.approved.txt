@@ -38,6 +38,7 @@
     "HandlerSagaId => nservicebus.handler.saga_id",
     "EventTypes => nservicebus.event_types",
     "CancelledTask => nservicebus.cancelled",
+    "ErrorType => error.type",
     "RecoverabilityAction => nservicebus.recoverability_action"
   ],
   "ActivitySourceVersion": {
