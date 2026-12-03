@@ -15,9 +15,9 @@ using global::OpenTelemetry.Metrics;
 public class When_customizing_metric_tags : OpenTelemetryAcceptanceTest
 {
     const string TotalFetched = "nservicebus.messaging.fetches";
-    const string ProcessingTime = "nservicebus.messaging.processing_time";
+    const string MessageDeserializeTime = "nservicebus.messaging.deserialize_time";
     const string EndpointDiscriminatorTag = "nservicebus.discriminator";
-    const string MessageTypeTag = "nservicebus.message_type";
+    const string EnclosedMessageTypesTag = "nservicebus.enclosed_message_types";
     const string TenantTag = "acceptance.tenant_id";
     const string FriendlyMessageTypeName = "Order placed (friendly name)";
 
@@ -28,7 +28,7 @@ public class When_customizing_metric_tags : OpenTelemetryAcceptanceTest
 
         List<Metric> exportedMetrics = [];
         using var meterProvider = Sdk.CreateMeterProviderBuilder()
-            .AddMeter("NServiceBus.Core.Pipeline.Incoming")
+            .AddMeter(TestingMetricListener.NServiceBusMeterName)
             .AddView(TotalFetched, new MetricStreamConfiguration
             {
                 TagKeys = ["nservicebus.queue", "nservicebus.message_type", TenantTag]
@@ -53,7 +53,7 @@ public class When_customizing_metric_tags : OpenTelemetryAcceptanceTest
 
         metricsListener.AssertTagKeyExists(TotalFetched, EndpointDiscriminatorTag);
 
-        var overriddenValue = metricsListener.AssertTagKeyExists(ProcessingTime, MessageTypeTag);
+        var overriddenValue = metricsListener.AssertTagKeyExists(MessageDeserializeTime, EnclosedMessageTypesTag);
         Assert.That(overriddenValue, Is.EqualTo(FriendlyMessageTypeName));
     }
 
@@ -63,7 +63,7 @@ public class When_customizing_metric_tags : OpenTelemetryAcceptanceTest
     {
         public EndpointWithCustomTags() =>
             EndpointSetup<DefaultServer>(c => c.Pipeline.Register(
-                new CustomizeMetricTagsBehavior(), "Adds a tenant tag from a header and overrides the message type tag"));
+                new CustomizeMetricTagsBehavior(), "Adds a tenant tag from a header and overrides the enclosed message type tag"));
 
         [Handler]
         public class MyHandler(Context testContext) : IHandleMessages<MyMessage>
@@ -87,7 +87,7 @@ public class When_customizing_metric_tags : OpenTelemetryAcceptanceTest
                 tags.AddOrOverride(TenantTag, tenantId, TotalFetched);
             }
 
-            tags.AddOrOverride(MessageTypeTag, FriendlyMessageTypeName, ProcessingTime);
+            tags.AddOrOverride(EnclosedMessageTypesTag, FriendlyMessageTypeName, MessageDeserializeTime);
 
             return next();
         }

@@ -76,7 +76,7 @@ partial class ReceiveComponent
             );
         }, "Allows to abort processing the message");
 
-        pipelineSettings.Register("LoadHandlersConnector", sp => new LoadHandlersConnector(sp.GetRequiredService<MessageHandlerRegistry>(), hostingConfiguration.ActivityFactory), "Gets all the handlers to invoke from the MessageHandler registry based on the message type.");
+        pipelineSettings.Register("LoadHandlersConnector", sp => new LoadHandlersConnector(sp.GetRequiredService<MessageHandlerRegistry>(), hostingConfiguration.ActivityFactory, sp.GetRequiredService<PipelineMetrics>()), "Gets all the handlers to invoke from the MessageHandler registry based on the message type.");
 
         pipelineSettings.Register("InvokeHandlers", static sp => new InvokeHandlerTerminator(sp.GetRequiredService<PipelineMetrics>()), "Calls the IHandleMessages<T>.Handle(T)");
 
@@ -199,7 +199,7 @@ partial class ReceiveComponent
             pipelineComponent,
             messageOperations,
             activityFactory
-            );
+        );
 
         await mainPump.Initialize(
             configuration.PushRuntimeSettings,

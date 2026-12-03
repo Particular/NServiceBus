@@ -34,6 +34,9 @@ class MainPipelineExecutor(
 
             var metricTags = messageContext.MetricTags;
 
+            //This needs to happen after envelope unwrapping to ensure the proper value of the EnclosedMessageTypes header
+            using var activeMessageScope = pipelineMetrics.TrackMessageProcessing(metricTags, message);
+
             var transportReceiveContext = new TransportReceiveContext(
                 childScope.ServiceProvider,
                 messageOperations,

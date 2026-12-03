@@ -81,8 +81,11 @@ partial class UsageReporter(
 
         meterListener.Start();
 
+        // In v11 keep only the PipelineMetrics.MeterName branch, see obsoletes-v10.cs.
         static bool IsSuccessfulMessageProcessingEvent(Instrument instrument)
-            => instrument is { Meter.Name: PipelineMetrics.MeterName, Name: PipelineMetrics.TotalProcessedSuccessfully };
+            => V11BehaviorSwitch.UseV11Behavior
+                ? instrument is { Meter.Name: PipelineMetrics.MeterName, Name: PipelineMetrics.TotalProcessedSuccessfully }
+                : instrument is { Meter.Name: LegacyMeter.Name, Name: PipelineMetrics.TotalProcessedSuccessfully };
     }
 
     async Task PeriodicallyReportUsageAndSwallowExceptions(CancellationToken cancellationToken)
