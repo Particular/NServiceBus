@@ -71,8 +71,8 @@ partial class TransportReceiveToPhysicalMessageConnector(
         else
         {
             LogOutboxDuplicateDetectedForMessageMessageIdSkippingHandlerExecution(messageId);
-            context.Extensions.TryGetRecordingIncomingPipelineActivity(out var deduplicationActivity);
-            deduplicationActivity?.AddTag("nservicebus.outbox.deduplicate-message", true);
+            context.Extensions.TryGetIncomingPipelineActivity(out var activity);
+            activity?.AddTag("nservicebus.outbox.deduplicate-message", true);
             ConvertToPendingOperations(deduplicationEntry, pendingTransportOperations);
             operations = pendingTransportOperations.Operations;
         }
@@ -128,7 +128,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
     // directly and adds no state machine of its own.
     Task Dispatch(IBatchDispatchContext batchDispatchContext)
     {
-        if (batchDispatchContext.Extensions.TryGetRecordingIncomingPipelineActivity(out var activity))
+        if (batchDispatchContext.Extensions.TryGetIncomingPipelineActivity(out var activity))
         {
             return DispatchWithEvents(batchDispatchContext, activity);
         }

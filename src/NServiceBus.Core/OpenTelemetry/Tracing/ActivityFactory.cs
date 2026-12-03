@@ -2,6 +2,8 @@
 
 namespace NServiceBus;
 
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Pipeline;
 using Transport;
@@ -10,62 +12,52 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
 {
     public InstrumentationOptions Options { get; } = options;
 
-    public Activity? StartIncomingPipelineActivity(MessageContext context)
+    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId)
     {
         // CreateActivity is a no-op if there are no listeners but we are doing a fast path check
         // here nonetheless to avoid having to parse headers, access the extension bag, etc.
-        if (!ActivitySources.Main.HasListeners())
+        if (!activitySource.HasListeners())
         {
             return null;
         }
 
-        Activity? activity;
-        var incomingTraceParentExists = context.Headers.TryGetValue(Headers.DiagnosticsTraceParent, out var sendSpanId);
-        var activityContextCreatedFromIncomingTraceParent = ActivityContext.TryParse(sendSpanId, null, out var sendSpanContext);
-        var senderContextExists = incomingTraceParentExists && activityContextCreatedFromIncomingTraceParent;
+        var senderContextExists = TryParseSenderContext(headers, out ActivityContext senderContext);
         var startNewTrace = false;
 
-        if (context.Extensions.TryGet<Activity>(out var transportActivity)) // attach to transport span but link receive pipeline span to send pipeline span
-        {
-            ActivityLink[]? links = null;
-            if (incomingTraceParentExists && sendSpanId != transportActivity.Id)
-            {
-                if (activityContextCreatedFromIncomingTraceParent)
-                {
-                    links = [new ActivityLink(sendSpanContext)];
-                }
-            }
+        Activity? activity;
 
-            activity = ActivitySources.Main.CreateActivity(name: ActivityNames.IncomingMessageActivityName,
-                ActivityKind.Consumer, transportActivity.Context, links: links, idFormat: ActivityIdFormat.W3C);
-        }
-        else if (senderContextExists) // otherwise directly create child from logical send
+        if (senderContextExists) // create a child from a logical send
         {
-            startNewTrace = context.Headers.TryGetValue(Headers.StartNewTrace, out var shouldStartNewTrace)
-                            && shouldStartNewTrace?.Equals(bool.TrueString) is true;
+            startNewTrace = headers.TryGetValue(Headers.StartNewTrace, out var startNewTraceHeaderValue)
+                            && string.Equals(startNewTraceHeaderValue, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+
             if (startNewTrace)
             {
-                // create a new trace or root activity
-                ActivityLink[] links = [new ActivityLink(sendSpanContext)];
-                //null the current activity so that the new one is created as root https://github.com/dotnet/runtime/issues/65528#issuecomment-2613486896
+                // Create a brand-new trace and link the span to the NSB sender span.
+                // An activity without a parent context adopts Activity.Current as its parent when it
+                // starts, so Current has to be cleared. See: https://github.com/dotnet/runtime/issues/65528#issuecomment-2613486896
                 Activity.Current = null;
-                // CreateActivity instead of StartActivity: the activity is started below, and starting it twice makes Activity throw and swallow exceptions
-                activity = ActivitySources.Main.CreateActivity(name: ActivityNames.IncomingMessageActivityName, ActivityKind.Consumer, parentContext: default, tags: null, links: links, idFormat: ActivityIdFormat.W3C);
+                activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, parentContext: default, links: [new ActivityLink(senderContext)]);
+            }
+            else if (V11BehaviorSwitch.UseV11Behavior && Activity.Current != null) // remove the switch check in v11, see obsoletes-v10.cs
+            {
+                // A transport SDK receive span is ambient: make it the parent (an activity without
+                // a parent context adopts Activity.Current when it starts) and link to the NSB sender span.
+                activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, parentContext: default, links: [new ActivityLink(senderContext)]);
             }
             else
             {
-                // no new trace was requested, so start a child trace
-                ActivityContext.TryParse(sendSpanId, null, true, out var remoteParentActivityContext);
-                activity = ActivitySources.Main.CreateActivity(name: ActivityNames.IncomingMessageActivityName, ActivityKind.Consumer, remoteParentActivityContext);
+                // Create a span that is a child of the NSB sender span
+                activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, parentContext: senderContext);
             }
         }
-        else // otherwise start new trace
+        else
         {
             // No NServiceBus trace context on the message, so there is nothing for NServiceBus to
             // propagate from the headers: trace state and baggage are only meaningful together with
             // a trace parent. The span adopts Activity.Current as parent, if available, and inherits
             // whatever trace state and baggage that activity carries through the parent chain.
-            activity = ActivitySources.Main.CreateActivity(name: ActivityNames.IncomingMessageActivityName, ActivityKind.Consumer);
+            activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, parentContext: default);
         }
 
         if (activity is null)
@@ -73,13 +65,12 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             return null;
         }
 
-        activity.DisplayName = ActivityDisplayNames.ProcessMessage;
         // The id format can only be set on an activity that has not started yet. It is forced to W3C
         // so an ambient hierarchical activity does not leak its format into the trace headers.
         activity.SetIdFormat(ActivityIdFormat.W3C);
-        activity.AddTag(ActivityTags.NativeMessageId, context.NativeMessageId);
+        activity.AddTag(ActivityTags.NativeMessageId, nativeMessageId);
 
-        ActivityDecorator.PromoteHeadersToTags(activity, context.Headers);
+        ActivityDecorator.PromoteHeadersToTags(activity, headers);
 
         // Start before reading the headers: Activity.Parent is only assigned by Start(), and the
         // baggage propagation below skips keys the parent chain already carries.
@@ -92,13 +83,58 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             if (!startNewTrace)
             {
                 // Trace state belongs to the trace it was recorded in, so it is not carried into a new trace.
-                ContextPropagation.PropagateTraceStateFromHeaders(activity, context.Headers);
+                ContextPropagation.PropagateTraceStateFromHeaders(activity, headers);
             }
 
             // Baggage is always propagated, also when a transport SDK span is the parent: none of the
             // supported SDKs propagate baggage yet.
-            ContextPropagation.PropagateBaggageFromHeaders(activity, context.Headers);
+            ContextPropagation.PropagateBaggageFromHeaders(activity, headers);
         }
+
+        return activity;
+    }
+
+    static bool TryParseSenderContext(Dictionary<string, string> headers, out ActivityContext senderContext)
+    {
+        senderContext = default;
+
+        // The NServiceBus-specific header takes precedence because a transport SDK may have
+        // overwritten the W3C header with its own context.
+        if (headers.TryGetValue(Headers.NServiceBusDiagnosticsTraceParent, out var senderSpanId))
+        {
+            if (ActivityContext.TryParse(senderSpanId, null, isRemote: true, out senderContext))
+            {
+                return true;
+            }
+        }
+
+        // The W3C header is the fallback, so messages from endpoints on older versions,
+        // which only write that one, still continue the trace.
+        if (headers.TryGetValue(Headers.DiagnosticsTraceParent, out senderSpanId))
+        {
+            if (ActivityContext.TryParse(senderSpanId, null, isRemote: true, out senderContext))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public Activity? StartIncomingPipelineActivity(MessageContext context)
+    {
+        var activity = StartActivityFromIncomingMessage(
+            ActivitySources.Main,
+            ActivityNames.IncomingMessageActivityName,
+            context.Headers,
+            context.NativeMessageId);
+
+        if (activity is null)
+        {
+            return activity;
+        }
+
+        activity.DisplayName = ActivityDisplayNames.ProcessMessage;
 
         return activity;
     }

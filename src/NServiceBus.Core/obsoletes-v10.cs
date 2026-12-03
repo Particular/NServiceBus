@@ -649,11 +649,14 @@ namespace NServiceBus
     //   (W3C baggage encoding) instead of LegacyContextPropagation below. The baggage wire format changes
     //   (W3C OWS encoding + whitespace trimming), which is breaking on rolling upgrades.
     //   https://github.com/Particular/NServiceBus/issues/7825
+    // - When a transport SDK (Azure Service Bus, RabbitMQ, SQS, ...) has its own OpenTelemetry
+    //   instrumentation, its ambient "receive" span becomes the parent of the incoming message span and
+    //   the NServiceBus sender span is linked instead of being the parent. This changes trace shapes.
     //
     // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
-    // only the branch each check guards for the enabled case. ContextPropagation is the production call site.
-    // Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests, LegacyContextPropagationTests)
-    // and the switch SetUp/TearDown pairs in the
+    // only the branch each check guards for the enabled case. ActivityFactory and ContextPropagation are the
+    // production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
+    // LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests) and the switch SetUp/TearDown pairs in the
     // remaining unit and acceptance tests, together with the OpenTelemetryV11Defaults attribute in the
     // obsoletes-v10.cs of NServiceBus.Core.Tests and NServiceBus.AcceptanceTests.
     // =============================================================================
