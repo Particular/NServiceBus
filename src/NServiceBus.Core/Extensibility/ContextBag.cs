@@ -75,6 +75,29 @@ public partial class ContextBag : IReadOnlyContextBag
         return false;
     }
 
+    internal bool TryGetLocal<T>(string key, [NotNullWhen(true)] out T? result)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            ref var slot = ref slots[i];
+
+            if (StringComparer.Ordinal.Equals(key, slot.Key))
+            {
+                result = (T)slot.Value!;
+                return true;
+            }
+        }
+
+        if (stash?.TryGetValue(key, out var value) == true)
+        {
+            result = (T)value;
+            return true;
+        }
+
+        result = default;
+        return false;
+    }
+
     /// <inheritdoc />
     public T Get<T>(string key)
     {
