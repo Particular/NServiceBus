@@ -98,11 +98,15 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
     {
         senderContext = default;
 
+        var senderTraceState = V11BehaviorSwitch.UseV11Behavior
+            ? headers.GetValueOrDefault(Headers.DiagnosticsTraceState)
+            : null;
+
         // The NServiceBus-specific header takes precedence because a transport SDK may have
         // overwritten the W3C header with its own context.
         if (headers.TryGetValue(Headers.NServiceBusDiagnosticsTraceParent, out var senderSpanId))
         {
-            if (ActivityContext.TryParse(senderSpanId, null, isRemote: true, out senderContext))
+            if (ActivityContext.TryParse(senderSpanId, senderTraceState, isRemote: true, out senderContext))
             {
                 return true;
             }
@@ -112,7 +116,7 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
         // which only write that one, still continue the trace.
         if (headers.TryGetValue(Headers.DiagnosticsTraceParent, out senderSpanId))
         {
-            if (ActivityContext.TryParse(senderSpanId, null, isRemote: true, out senderContext))
+            if (ActivityContext.TryParse(senderSpanId, senderTraceState, isRemote: true, out senderContext))
             {
                 return true;
             }
