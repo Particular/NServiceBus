@@ -628,6 +628,8 @@ namespace NServiceBus
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Linq;
+    using System.Threading.Tasks;
+    using NServiceBus.Pipeline;
 
     // =============================================================================
     // OPENTELEMETRY V11 BEHAVIOR OPT-IN. EVERYTHING IN THIS BLOCK IS REMOVED IN v11.
@@ -652,10 +654,12 @@ namespace NServiceBus
     // - When a transport SDK (Azure Service Bus, RabbitMQ, SQS, ...) has its own OpenTelemetry
     //   instrumentation, its ambient "receive" span becomes the parent of the incoming message span and
     //   the NServiceBus sender span is linked instead of being the parent. This changes trace shapes.
+    // - The "Start dispatching"/"Finished dispatching" events are no longer added to the incoming span
+    //   when outgoing messages are dispatched.
     //
     // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
-    // only the branch each check guards for the enabled case. ActivityFactory and ContextPropagation are the
-    // production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
+    // only the branch each check guards for the enabled case. ActivityFactory, ContextPropagation and
+    // TransportReceiveToPhysicalMessageConnector are the production call sites. Delete the pre-v11 default tests (ContextPropagationDefaultBehaviorTests,
     // LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests) and the switch SetUp/TearDown pairs in the
     // remaining unit and acceptance tests, together with the OpenTelemetryV11Defaults attribute in the
     // obsoletes-v10.cs of NServiceBus.Core.Tests and NServiceBus.AcceptanceTests.
@@ -785,6 +789,32 @@ namespace NServiceBus
                 activity.AddBaggage(key, Uri.UnescapeDataString(value));
             }
         }
+    }
+
+    // The pre-v11 "Start dispatching"/"Finished dispatching" events on the incoming span.
+    // TransportReceiveToPhysicalMessageConnector dispatches through here while V11BehaviorSwitch.UseV11Behavior is off.
+    static class LegacyDispatchEvents
+    {
+        public static async Task DispatchWithEvents(TransportReceiveToPhysicalMessageConnector connector, IBatchDispatchContext batchDispatchContext, Activity activity)
+        {
+            activity.AddEvent(new(StartDispatching, tags: new() { { MessageCount, batchDispatchContext.Operations.Count } }));
+            await connector.Fork(batchDispatchContext).ConfigureAwait(false);
+            activity.AddEvent(new(FinishedDispatching));
+        }
+
+        const string StartDispatching = "Start dispatching";
+        const string FinishedDispatching = "Finished dispatching";
+        const string MessageCount = "message-count";
+    }
+
+    public partial class InstrumentationOptions
+    {
+        // Publishes start a new linked trace by default in v10 for backward compatibility. This one keeps a
+        // public option (PublishTraceMode) in v11 and is therefore not governed by V11BehaviorSwitch. In v11,
+        // delete this method: PublishTraceMode then defaults to TraceMode.ContinueExisting through its
+        // initializer in InstrumentationOptions.cs, and the empty partial declaration plus the constructor
+        // call there can be removed.
+        partial void ApplyPreV11Defaults() => PublishTraceMode = TraceMode.StartNew;
     }
 
 #nullable restore

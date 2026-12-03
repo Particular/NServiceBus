@@ -124,23 +124,17 @@ partial class TransportReceiveToPhysicalMessageConnector(
 
     // Both paths dispatch through here so the event instrumentation lives in one place. The activity is resolved
     // from the batch dispatch context; child context bags read through to their parent, so this sees the same
-    // activity as the root receive context. When there is no recording activity this returns the Fork task
-    // directly and adds no state machine of its own.
+    // activity as the root receive context. When the events are off (the pre-v11 default) this returns the Fork
+    // task directly and adds no state machine of its own.
     Task Dispatch(IBatchDispatchContext batchDispatchContext)
     {
-        if (batchDispatchContext.Extensions.TryGetIncomingPipelineActivity(out var activity))
+        if (!V11BehaviorSwitch.UseV11Behavior && // removed in v11 together with the events, see obsoletes-v10.cs
+            batchDispatchContext.Extensions.TryGetIncomingPipelineActivity(out var activity))
         {
-            return DispatchWithEvents(batchDispatchContext, activity);
+            return LegacyDispatchEvents.DispatchWithEvents(this, batchDispatchContext, activity);
         }
 
         return this.Fork(batchDispatchContext);
-    }
-
-    async Task DispatchWithEvents(IBatchDispatchContext batchDispatchContext, Activity activity)
-    {
-        activity.AddEvent(new("Start dispatching", tags: new() { { "message-count", batchDispatchContext.Operations.Count } }));
-        await this.Fork(batchDispatchContext).ConfigureAwait(false);
-        activity.AddEvent(new("Finished dispatching"));
     }
 
     static void ConvertToPendingOperations(OutboxMessage deduplicationEntry, PendingTransportOperations pendingTransportOperations)

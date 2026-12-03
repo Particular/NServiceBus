@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 
 namespace NServiceBus;
 
@@ -35,20 +35,10 @@ class AttachSenderRelatedInfoOnMessageBehavior : IBehavior<IRoutingContext, IRou
                 {
                     var timeDelay = dispatchProperties.DelayDeliveryWith.Delay;
                     message.Headers[Headers.DeliverAt] = DateTimeOffsetHelper.ToWireFormattedString(utcNow.Add(timeDelay));
-                    // The trace context was already propagated in the outgoing pipeline.
-                    if (message.Headers.ContainsKey(Headers.DiagnosticsTraceParent))
-                    {
-                        message.Headers[Headers.StartNewTrace] = bool.TrueString;
-                    }
                 }
                 else if (dispatchProperties.DoNotDeliverBefore != null)
                 {
                     message.Headers[Headers.DeliverAt] = DateTimeOffsetHelper.ToWireFormattedString(dispatchProperties.DoNotDeliverBefore.At);
-                    // The trace context was already propagated in the outgoing pipeline.
-                    if (message.Headers.ContainsKey(Headers.DiagnosticsTraceParent))
-                    {
-                        message.Headers[Headers.StartNewTrace] = bool.TrueString;
-                    }
                 }
             }
         }
