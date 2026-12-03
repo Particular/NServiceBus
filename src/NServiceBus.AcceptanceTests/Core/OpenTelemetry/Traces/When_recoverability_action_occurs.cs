@@ -4,6 +4,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using AcceptanceTesting;
+using AcceptanceTesting.Customization;
 using EndpointTemplates;
 using NUnit.Framework;
 
@@ -48,6 +49,25 @@ public class When_recoverability_action_occurs : OpenTelemetryAcceptanceTest
             Assert.That(moveToError.DisplayName, Does.StartWith("move to "));
             Assert.That(discard.DisplayName, Is.EqualTo("discard"));
         }
+    }
+
+    [Test]
+    [OpenTelemetryV11Defaults]
+    public async Task Should_include_destination_in_display_name()
+    {
+        await Scenario.Define<Context>()
+            .WithEndpoint<RecoverabilityEndpoint>(b => b
+                .CustomConfig(c => c.Recoverability().Immediate(i => i.NumberOfRetries(1)).Delayed(i => i.NumberOfRetries(0)))
+                .DoNotFailOnErrorMessages()
+                .When(s => s.SendLocal(new FailingMessage())))
+            .Done(_ => ActionTags().Contains("move_to_error"))
+            .Run();
+
+        var immediateRetry = NServiceBusActivityListener.CompletedActivities.GetRecoverabilityActivities()
+            .First(a => (string)a.GetTagItem(ActivityTagName) == "immediate_retry");
+
+        var endpointName = Conventions.EndpointNamingConvention(typeof(RecoverabilityEndpoint));
+        Assert.That(immediateRetry.DisplayName, Is.EqualTo($"immediate retry {endpointName}"));
     }
 
     string[] ActionTags() =>

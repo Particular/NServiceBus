@@ -80,5 +80,22 @@ public class When_processing_incoming_message : OpenTelemetryAcceptanceTest
         }
     }
 
+    [Test]
+    [OpenTelemetryV11Defaults]
+    public async Task Should_include_receive_address_in_span_name()
+    {
+        await Scenario.Define<Context>()
+            .WithEndpoint<ReceivingEndpoint>(e => e
+                .When(s => s.SendLocal(new IncomingMessage())))
+            .Run();
+
+        var incomingMessageActivities = NServiceBusActivityListener.CompletedActivities.GetReceiveMessageActivities();
+        Assert.That(incomingMessageActivities, Has.Count.EqualTo(1));
+
+        var incomingActivity = incomingMessageActivities.Single();
+        Assert.That(incomingActivity.DisplayName, Does.StartWith("process "));
+        Assert.That(incomingActivity.DisplayName, Is.Not.EqualTo("process message"));
+    }
+
     public class IncomingMessage : IMessage;
 }

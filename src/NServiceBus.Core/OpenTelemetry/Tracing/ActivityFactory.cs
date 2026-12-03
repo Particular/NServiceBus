@@ -3,6 +3,7 @@
 namespace NServiceBus;
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Pipeline;
@@ -138,7 +139,11 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             return activity;
         }
 
-        activity.DisplayName = ActivityDisplayNames.ProcessMessage;
+        // An endpoint has a handful of receive addresses (main, instance-specific, satellites), so the name is
+        // built once per address instead of once per message. Remove the switch check in v11, see obsoletes-v10.cs.
+        activity.DisplayName = V11BehaviorSwitch.UseV11Behavior
+            ? processDisplayNames.GetOrAdd(context.ReceiveAddress, static address => $"{ActivityDisplayNames.ProcessOperation} {address}")
+            : ActivityDisplayNames.ProcessMessage;
 
         return activity;
     }
@@ -151,6 +156,11 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             return activity;
         }
 
+        return StartOutgoingPipelineActivity(activity, displayName, outgoingContext);
+    }
+
+    static Activity StartOutgoingPipelineActivity(Activity activity, string displayName, IBehaviorContext outgoingContext)
+    {
         activity.SetIdFormat(ActivityIdFormat.W3C);
         activity.DisplayName = displayName;
         activity.Start();
@@ -211,16 +221,29 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
         {
             activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.ImmediateRetry);
             activity.DisplayName = ActivityDisplayNames.ImmediateRetryOperation;
+
+            if (V11BehaviorSwitch.UseV11Behavior)
+            {
+                activity.DisplayName += $" {receiveAddress}";
+            }
         }
         else if (recoverabilityAction is DelayedRetry)
         {
             activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.DelayedRetry);
             activity.DisplayName = ActivityDisplayNames.DelayedRetryOperation;
+
+            if (V11BehaviorSwitch.UseV11Behavior)
+            {
+                activity.DisplayName += $" {receiveAddress}";
+            }
         }
-        else if (recoverabilityAction is MoveToError)
+        else if (recoverabilityAction is MoveToError moveToError)
         {
             activity.AddTag(ActivityTags.RecoverabilityAction, ActivityTagValues.MoveToError);
-            activity.DisplayName = ActivityDisplayNames.MoveToError;
+
+            activity.DisplayName = V11BehaviorSwitch.UseV11Behavior
+                ? $"{ActivityDisplayNames.MoveToErrorOperation} {moveToError.ErrorQueue}"
+                : ActivityDisplayNames.MoveToError;
         }
         else if (recoverabilityAction is Discard)
         {
@@ -228,4 +251,6 @@ sealed class ActivityFactory(InstrumentationOptions options) : IActivityFactory
             activity.DisplayName = ActivityDisplayNames.DiscardOperation;
         }
     }
+
+    readonly ConcurrentDictionary<string, string> processDisplayNames = new();
 }
