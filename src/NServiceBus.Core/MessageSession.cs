@@ -41,10 +41,19 @@ class MessageSession : IMessageSession
         messageOperations = operations;
         pipelineCache = cache;
         endpointStoppingToken = cancellationToken;
-        initializedTaskCompletionSource.SetResult();
+        initializedTaskCompletionSource.TrySetResult();
     }
 
-    internal void MarkUnavailable(string reason) => unavailableReason = reason;
+    internal void MarkUnavailable(string reason)
+    {
+        unavailableReason = reason;
+
+        // Releases operations still waiting for an initialization that will not happen.
+        if (initializedTaskCompletionSource.TrySetException(new InvalidOperationException(reason)))
+        {
+            _ = initializedTaskCompletionSource.Task.Exception;
+        }
+    }
 
     void ThrowIfUnavailable()
     {
@@ -69,10 +78,17 @@ class MessageSession : IMessageSession
         }
 
         // CS8774: the compiler cannot prove the fields are non-null after the await, but
-        // Initialize() always assigns all three fields before calling SetResult(), so any
+        // Initialize() always assigns all three fields before calling TrySetResult(), so any
         // continuation that resumes here is guaranteed to see them as non-null.
 #pragma warning disable CS8774 // Member must have a non-null value when exiting.
-        await initializedTaskCompletionSource.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await initializedTaskCompletionSource.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (unavailableReason is not null)
+        {
+        }
+
         ThrowIfUnavailable();
     }
 #pragma warning restore CS8774 // Member must have a non-null value when exiting.
