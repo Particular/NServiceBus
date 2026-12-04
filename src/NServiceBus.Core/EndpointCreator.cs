@@ -97,10 +97,12 @@ class EndpointCreator
             }
         });
 
-        // Register slot cleanup as IAsyncDisposable right after AddLogging so that MS DI's
-        // reverse-order disposal unregisters the slot BEFORE ILoggerFactory is disposed.
-        // This ensures no thread routes logs through a disposed factory during shutdown.
-        globalServices.AddSingleton<IAsyncDisposable>(new SlotUnregisterer(endpointLogSlot));
+        // Creating the logger factory first makes MS DI dispose it after the unregisterer, so the slot is gone before the factory.
+        services.AddSingleton(sp =>
+        {
+            _ = sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
+            return new SlotUnregisterer(endpointLogSlot);
+        });
 
         var featureSettings = settings.Get<FeatureComponent.Settings>();
 
