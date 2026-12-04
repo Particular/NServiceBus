@@ -52,7 +52,6 @@ partial class StartableEndpoint(
 #pragma warning restore PS0019
         {
             lifecycle = Lifecycle.ShutdownInitiated;
-            messageSession.MarkUnavailable("The endpoint failed to set up, so it cannot send, publish, or subscribe.");
             await ShutdownTransport(cancellationToken).ConfigureAwait(false);
             throw;
         }
