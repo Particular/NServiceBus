@@ -44,9 +44,21 @@ class MessageSession : IMessageSession
         initializedTaskCompletionSource.SetResult();
     }
 
+    internal void MarkUnavailable(string reason) => unavailableReason = reason;
+
+    void ThrowIfUnavailable()
+    {
+        if (unavailableReason is not null)
+        {
+            throw new InvalidOperationException(unavailableReason);
+        }
+    }
+
     [MemberNotNull(nameof(serviceProvider), nameof(messageOperations), nameof(pipelineCache), nameof(endpointStoppingToken))]
     async ValueTask WaitUntilInitialized(CancellationToken cancellationToken)
     {
+        ThrowIfUnavailable();
+
         if (Initialized)
         {
             return;
@@ -57,6 +69,7 @@ class MessageSession : IMessageSession
         // continuation that resumes here is guaranteed to see them as non-null.
 #pragma warning disable CS8774 // Member must have a non-null value when exiting.
         await initializedTaskCompletionSource.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        ThrowIfUnavailable();
     }
 #pragma warning restore CS8774 // Member must have a non-null value when exiting.
 
@@ -218,6 +231,7 @@ class MessageSession : IMessageSession
     MessageOperations? messageOperations;
     IPipelineCache? pipelineCache;
     CancellationToken endpointStoppingToken;
+    volatile string? unavailableReason;
     readonly TaskCompletionSource initializedTaskCompletionSource;
     internal const string SubscribeAllFlagKey = "NServiceBus.SubscribeAllFlag";
 }

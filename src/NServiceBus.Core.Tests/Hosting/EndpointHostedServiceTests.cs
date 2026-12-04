@@ -66,6 +66,26 @@ public class EndpointHostedServiceTests
     }
 
     [Test]
+    public async Task Should_stop_endpoint_only_when_host_stops_when_installers_continue()
+    {
+        var lifecycle = new RecordingEndpointLifecycle();
+        var hostedService = new EndpointHostedService(lifecycle, new InstallersOptions { Enabled = true, ShutdownBehavior = InstallersShutdownBehavior.Continue });
+
+        await hostedService.StartingAsync().ConfigureAwait(false);
+        await hostedService.StartAsync().ConfigureAwait(false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lifecycle.StartCalls, Is.Zero);
+            Assert.That(lifecycle.StopCalls, Is.Zero, "Should keep the transport while the host continues");
+        }
+
+        await hostedService.StopAsync().ConfigureAwait(false);
+
+        Assert.That(lifecycle.StopCalls, Is.EqualTo(1), "Should shut down the transport when the host stops");
+    }
+
+    [Test]
     public async Task Should_forward_stop_to_lifecycle_when_installers_enabled()
     {
         var lifecycle = new RecordingEndpointLifecycle();
