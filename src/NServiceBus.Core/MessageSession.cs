@@ -46,11 +46,15 @@ class MessageSession : IMessageSession
 
     void ThrowIfUnavailable()
     {
-        if (unavailableReason is not null)
+        var reason = unavailableReason;
+        if (reason is not null)
         {
-            throw new InvalidOperationException(unavailableReason);
+            ThrowUnavailable(reason);
         }
     }
+
+    [DoesNotReturn]
+    static void ThrowUnavailable(string reason) => throw new InvalidOperationException(reason);
 
     [MemberNotNull(nameof(serviceProvider), nameof(messageOperations), nameof(pipelineCache), nameof(endpointStoppingToken))]
     async ValueTask WaitUntilInitialized(CancellationToken cancellationToken)
