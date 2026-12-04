@@ -427,14 +427,14 @@ public class DictionaryPoolTests
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var foreign = new Dictionary<string, string> { ["a"] = "1" };
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
 
-        var deferred = pool.TryDefer(foreign, ref head);
+        var deferred = head.TryDefer(foreign);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deferred, Is.False);
-            Assert.That(head, Is.Null);
+            Assert.That(head.IsEmpty, Is.True);
         }
     }
 
@@ -443,12 +443,12 @@ public class DictionaryPoolTests
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var dict = pool.Rent();
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
 
-        var first = pool.TryDefer(dict, ref head);
-        var second = pool.TryDefer(dict, ref head);
+        var first = head.TryDefer(dict);
+        var second = head.TryDefer(dict);
 
-        pool.ReturnDeferred(ref head);
+        head.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
@@ -464,9 +464,9 @@ public class DictionaryPoolTests
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var dict = pool.Rent();
         pool.Return(dict);
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
 
-        Assert.That(pool.TryDefer(dict, ref head), Is.False);
+        Assert.That(head.TryDefer(dict), Is.False);
     }
 
     [Test]
@@ -475,8 +475,8 @@ public class DictionaryPoolTests
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var dict = pool.Rent();
         dict["a"] = "1";
-        Dictionary<string, string>? head = null;
-        _ = pool.TryDefer(dict, ref head);
+        var head = new DeferredReturnList<string, string>(pool);
+        _ = head.TryDefer(dict);
 
         pool.Return(dict);
 
@@ -489,22 +489,22 @@ public class DictionaryPoolTests
     }
 
     [Test]
-    public void ReturnDeferred_clears_and_pools_every_deferred_dictionary()
+    public void ReturnAll_clears_and_pools_every_deferred_dictionary()
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var first = pool.Rent();
         var second = pool.Rent();
         first["a"] = "1";
         second["b"] = "2";
-        Dictionary<string, string>? head = null;
-        _ = pool.TryDefer(first, ref head);
-        _ = pool.TryDefer(second, ref head);
+        var head = new DeferredReturnList<string, string>(pool);
+        _ = head.TryDefer(first);
+        _ = head.TryDefer(second);
 
-        pool.ReturnDeferred(ref head);
+        head.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(head, Is.Null);
+            Assert.That(head.IsEmpty, Is.True);
             Assert.That(pool.Count, Is.EqualTo(2));
             Assert.That(first, Is.Empty);
             Assert.That(second, Is.Empty);
@@ -515,13 +515,13 @@ public class DictionaryPoolTests
     }
 
     [Test]
-    public void ReturnDeferred_makes_dictionary_returnable_again_after_rent()
+    public void ReturnAll_makes_dictionary_returnable_again_after_rent()
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var dict = pool.Rent();
-        Dictionary<string, string>? head = null;
-        _ = pool.TryDefer(dict, ref head);
-        pool.ReturnDeferred(ref head);
+        var head = new DeferredReturnList<string, string>(pool);
+        _ = head.TryDefer(dict);
+        head.ReturnAll();
 
         var reused = pool.Rent();
         reused["a"] = "1";
@@ -531,22 +531,22 @@ public class DictionaryPoolTests
     }
 
     [Test]
-    public void ReturnDeferred_respects_maxPoolSize()
+    public void ReturnAll_respects_maxPoolSize()
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 2);
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
         for (var i = 0; i < 5; i++)
         {
-            _ = pool.TryDefer(pool.Rent(), ref head);
+            _ = head.TryDefer(pool.Rent());
         }
 
-        pool.ReturnDeferred(ref head);
+        head.ReturnAll();
 
         Assert.That(pool.Count, Is.EqualTo(2));
     }
 
     [Test]
-    public void ReturnDeferred_trims_oversized_dictionaries()
+    public void ReturnAll_trims_oversized_dictionaries()
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4, maxRetainedCapacityPerItem: 4);
         var dict = pool.Rent();
@@ -556,10 +556,10 @@ public class DictionaryPoolTests
         }
 
         var capacityBefore = dict.Capacity;
-        Dictionary<string, string>? head = null;
-        _ = pool.TryDefer(dict, ref head);
+        var head = new DeferredReturnList<string, string>(pool);
+        _ = head.TryDefer(dict);
 
-        pool.ReturnDeferred(ref head);
+        head.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
@@ -569,24 +569,24 @@ public class DictionaryPoolTests
     }
 
     [Test]
-    public void ReturnDeferred_with_null_head_is_a_no_op()
+    public void ReturnAll_on_an_empty_list_is_a_no_op()
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
 
-        Assert.DoesNotThrow(() => pool.ReturnDeferred(ref head));
+        Assert.DoesNotThrow(() => head.ReturnAll());
         Assert.That(pool.Count, Is.Zero);
     }
 
     [Test]
-    public void ReturnDeferred_called_twice_pools_each_dictionary_once()
+    public void ReturnAll_called_twice_pools_each_dictionary_once()
     {
         var pool = new DictionaryPool<string, string>(maxPoolSize: 4);
-        Dictionary<string, string>? head = null;
-        _ = pool.TryDefer(pool.Rent(), ref head);
+        var head = new DeferredReturnList<string, string>(pool);
+        _ = head.TryDefer(pool.Rent());
 
-        pool.ReturnDeferred(ref head);
-        pool.ReturnDeferred(ref head);
+        head.ReturnAll();
+        head.ReturnAll();
 
         Assert.That(pool.Count, Is.EqualTo(1));
     }
@@ -605,13 +605,13 @@ public class DictionaryPoolTests
             rented.Add(dict);
         }
 
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
         var deferredCount = 0;
         var tasks = Enumerable.Range(0, threads).Select(t => Task.Factory.StartNew(() =>
         {
             for (var i = 0; i < perThread; i++)
             {
-                if (pool.TryDefer(rented[(t * perThread) + i], ref head))
+                if (head.TryDefer(rented[(t * perThread) + i]))
                 {
                     _ = System.Threading.Interlocked.Increment(ref deferredCount);
                 }
@@ -620,7 +620,7 @@ public class DictionaryPoolTests
 
         await Task.WhenAll(tasks);
 
-        pool.ReturnDeferred(ref head);
+        head.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
@@ -638,7 +638,7 @@ public class DictionaryPoolTests
         const int producers = 16;
         const int iterations = 200;
         var pool = new DictionaryPool<string, string>(maxPoolSize: producers * iterations);
-        var head = new DeferralHead();
+        var head = new DeferralHead(pool);
         var scheduler = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, maxConcurrencyLevel == -1 ? Environment.ProcessorCount : maxConcurrencyLevel).ConcurrentScheduler;
         // Reference identity: a dictionary may be held by at most one producer at a time.
         var held = new ConcurrentDictionary<Dictionary<string, string>, int>(ReferenceEqualityComparer.Instance);
@@ -674,7 +674,7 @@ public class DictionaryPoolTests
                 await Task.Yield();
 
                 _ = held.TryRemove(dict, out _);
-                if (pool.TryDefer(dict, ref head.Value))
+                if (head.List.TryDefer(dict))
                 {
                     _ = Interlocked.Increment(ref deferred);
                 }
@@ -691,7 +691,7 @@ public class DictionaryPoolTests
         {
             while (Volatile.Read(ref producersDone) < producers)
             {
-                pool.ReturnDeferred(ref head.Value);
+                head.List.ReturnAll();
                 await Task.Yield();
             }
         }
@@ -700,22 +700,22 @@ public class DictionaryPoolTests
         tasks.Add(Run(Drain));
         await Task.WhenAll(tasks);
 
-        pool.ReturnDeferred(ref head.Value);
+        head.List.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(violations, Is.Empty, string.Join(Environment.NewLine, violations));
             Assert.That(deferred, Is.EqualTo(producers * iterations));
-            Assert.That(head.Value, Is.Null, "The final drain must leave the chain empty.");
+            Assert.That(head.List.IsEmpty, Is.True, "The final drain must leave the chain empty.");
             // Every deferral ended as exactly one pool entry, minus the entries rented out again during the run.
             Assert.That(pool.Count, Is.EqualTo(deferred - reused));
             Assert.That(seen.Keys, Has.All.Empty);
         }
     }
 
-    sealed class DeferralHead
+    sealed class DeferralHead(DictionaryPool<string, string> pool)
     {
-        public Dictionary<string, string>? Value;
+        public DeferredReturnList<string, string> List = new(pool);
     }
 
     [Test]
@@ -746,16 +746,16 @@ public class DictionaryPoolTests
         var otherPool = new DictionaryPool<string, string>(maxPoolSize: 4);
         var rentedFromOtherPool = otherPool.Rent();
         rentedFromOtherPool["a"] = "1";
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(pool);
 
-        var deferred = pool.TryDefer(rentedFromOtherPool, ref head);
+        var deferred = head.TryDefer(rentedFromOtherPool);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deferred, Is.False);
-            Assert.That(head, Is.Null);
+            Assert.That(head.IsEmpty, Is.True);
             Assert.That(rentedFromOtherPool, Does.ContainKey("a"));
-            Assert.That(otherPool.TryDefer(rentedFromOtherPool, ref head), Is.True, "The owning pool must still accept the dictionary.");
+            Assert.That(new DeferredReturnList<string, string>(otherPool).TryDefer(rentedFromOtherPool), Is.True, "The owning pool must still accept the dictionary.");
         }
     }
 
@@ -765,15 +765,15 @@ public class DictionaryPoolTests
         var sharedLike = new HeaderPool(maxPoolSize: 4);
         var dict = sharedLike.Rent();
         dict["a"] = "1";
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(HeaderPool.AlwaysAllocate);
 
-        var deferred = HeaderPool.AlwaysAllocate.TryDefer(dict, ref head);
-        HeaderPool.AlwaysAllocate.ReturnDeferred(ref head);
+        var deferred = head.TryDefer(dict);
+        head.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deferred, Is.False, "An always-allocating pool must not park dictionaries it did not rent out.");
-            Assert.That(head, Is.Null);
+            Assert.That(head.IsEmpty, Is.True);
             Assert.That(dict, Does.ContainKey("a"));
         }
     }
@@ -783,15 +783,15 @@ public class DictionaryPoolTests
     {
         var dict = HeaderPool.AlwaysAllocate.Rent();
         dict["a"] = "1";
-        Dictionary<string, string>? head = null;
+        var head = new DeferredReturnList<string, string>(HeaderPool.AlwaysAllocate);
 
-        var deferred = HeaderPool.AlwaysAllocate.TryDefer(dict, ref head);
-        HeaderPool.AlwaysAllocate.ReturnDeferred(ref head);
+        var deferred = head.TryDefer(dict);
+        head.ReturnAll();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deferred, Is.False);
-            Assert.That(head, Is.Null);
+            Assert.That(head.IsEmpty, Is.True);
             Assert.That(dict, Does.ContainKey("a"));
         }
     }
