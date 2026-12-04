@@ -23,7 +23,7 @@ sealed class EndpointHostedService(IEndpointLifecycle endpointLifecycle, Install
     {
         if (installersOptions?.Enabled ?? false)
         {
-            // A host that continues after installers keeps the transport until it stops; otherwise the host is already stopping.
+            // With StopApplication the host stops right after startup, so only a host that continues keeps the transport until it stops.
             if (installersOptions.ShutdownBehavior == InstallersShutdownBehavior.StopApplication)
             {
                 await endpointLifecycle.Stop(cancellationToken).ConfigureAwait(false);
