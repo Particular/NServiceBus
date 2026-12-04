@@ -3,7 +3,12 @@
 namespace NServiceBus.Core.Tests.Host;
 
 using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using NServiceBus;
 using NUnit.Framework;
 
@@ -100,11 +105,55 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
         Assert.That(ex!.Message, Does.Contain("When multiple endpoints are registered, each endpoint must disable assembly scanning (cfg.AssemblyScanner().Disable = true) and explicitly register its handlers and sagas using the corresponding registrations methods like AddHandler<T>(), AddSaga<T>() etc. The following endpoints have assembly scanning enabled: 'Billing'."));
     }
 
-    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false)
+    [Test]
+    public async Task Should_unregister_endpoint_log_slots_when_service_provider_is_disposed()
+    {
+        var storageDirectory = Path.Combine(Path.GetTempPath(), $"{nameof(ServiceCollectionExtensions_AddEndpoint_Tests)}-{Guid.NewGuid():N}");
+        var services = new ServiceCollection();
+        var salesConfig = CreateConfig("Sales", storageDirectory: storageDirectory);
+        var billingConfig = CreateConfig("Billing", storageDirectory: storageDirectory);
+        services.AddNServiceBusEndpoint(salesConfig, "Sales");
+        services.AddNServiceBusEndpoint(billingConfig, "Billing");
+        var salesSlot = salesConfig.Settings.Get<HostingComponent.Settings>().GetOrCreateEndpointLogSlot();
+        var billingSlot = billingConfig.Settings.Get<HostingComponent.Settings>().GetOrCreateEndpointLogSlot();
+
+        try
+        {
+            var serviceProvider = services.BuildServiceProvider();
+            var hostedServices = serviceProvider.GetServices<IHostedService>().Cast<IHostedLifecycleService>().ToArray();
+            foreach (var hostedService in hostedServices)
+            {
+                await hostedService.StartingAsync(CancellationToken.None);
+                await hostedService.StartAsync(CancellationToken.None);
+            }
+
+            foreach (var hostedService in hostedServices)
+            {
+                await hostedService.StopAsync(CancellationToken.None);
+            }
+
+            await serviceProvider.DisposeAsync();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(salesSlot.IsFactoryRegistered, Is.False);
+                Assert.That(billingSlot.IsFactoryRegistered, Is.False);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(storageDirectory))
+            {
+                Directory.Delete(storageDirectory, true);
+            }
+        }
+    }
+
+    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null)
     {
         var config = new EndpointConfiguration(endpointName);
         config.UseSerialization<SystemJsonSerializer>();
-        config.UseTransport(new LearningTransport());
+        config.UseTransport(storageDirectory is null ? new LearningTransport() : new LearningTransport { StorageDirectory = storageDirectory });
         config.AssemblyScanner().Disable = !assemblyScanningEnabled;
         return config;
     }
