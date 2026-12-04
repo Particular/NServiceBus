@@ -49,7 +49,7 @@ public class When_sending_from_a_hosted_service_in_installer_mode : NServiceBusA
         fakeTransport.AssertDidNotStartReceivers();
     }
 
-    static Task RunInstallerHost(FakeTransport fakeTransport, InstallersShutdownBehavior shutdownBehavior, SendResult result)
+    static Task<InstallerTestContext> RunInstallerHost(FakeTransport fakeTransport, InstallersShutdownBehavior shutdownBehavior, SendResult result)
     {
         var endpointConfiguration = InstallerTestHelpers.CreateEndpointConfiguration(fakeTransport, "EndpointSendingInInstallerMode");
 
@@ -73,7 +73,7 @@ public class When_sending_from_a_hosted_service_in_installer_mode : NServiceBusA
 
     class SendingHostedService(IMessageSession messageSession, FakeTransport fakeTransport, SendResult result) : IHostedService
     {
-        public async Task StartAsync(CancellationToken cancellationToken)
+        public async Task StartAsync(CancellationToken cancellationToken = default)
         {
             result.TransportShutDownAtSendTime = fakeTransport.StartupSequence.Contains(TransportShutdown);
 
@@ -87,7 +87,7 @@ public class When_sending_from_a_hosted_service_in_installer_mode : NServiceBusA
             }
         }
 
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     public class SomeMessage : IMessage;
