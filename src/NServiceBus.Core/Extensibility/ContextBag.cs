@@ -7,12 +7,11 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using Pipeline;
 
 /// <summary>
 /// A string object bag of context objects.
 /// </summary>
-public class ContextBag : IReadOnlyContextBag
+public partial class ContextBag : IReadOnlyContextBag
 {
     /// <summary>
     /// Initialized a new instance of <see cref="ContextBag" />.
@@ -70,6 +69,37 @@ public class ContextBag : IReadOnlyContextBag
         if (parentBag != null)
         {
             return parentBag.TryGet(key, out result);
+        }
+
+        result = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Tries to retrieve the value from this bag only, without the walk up the parent chain.
+    /// Use it on a bag that is known to hold the value, such as the root, to read a frequently accessed value at a cost that does not grow with the depth of the context chain.
+    /// </summary>
+    /// <typeparam name="T">The type to retrieve.</typeparam>
+    /// <param name="key">The key of the value being looked up.</param>
+    /// <param name="result">The value stored on this bag.</param>
+    /// <returns><code>true</code> if this bag holds the value, otherwise <code>false</code>.</returns>
+    internal bool TryGetLocal<T>(string key, [NotNullWhen(true)] out T? result)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            ref var slot = ref slots[i];
+
+            if (StringComparer.Ordinal.Equals(key, slot.Key))
+            {
+                result = (T)slot.Value!;
+                return true;
+            }
+        }
+
+        if (stash?.TryGetValue(key, out var value) == true)
+        {
+            result = (T)value;
+            return true;
         }
 
         result = default;
@@ -297,8 +327,6 @@ public class ContextBag : IReadOnlyContextBag
         count = 0;
         stash?.Clear();
     }
-
-    internal Func<IBehaviorContext, Task> Invoker { get; set; }
 
     internal ContextBag? parentBag;
 

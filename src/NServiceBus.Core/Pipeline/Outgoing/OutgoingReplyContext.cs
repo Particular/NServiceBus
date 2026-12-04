@@ -19,7 +19,7 @@ class OutgoingReplyContext : OutgoingContext, IOutgoingReplyContext
         Message = message;
 
         Merge(extensions);
-        Set(ExtendableOptions.OperationPropertiesKey, extensions);
+        OperationProperties = extensions;
     }
 
     public OutgoingLogicalMessage Message { get; }
