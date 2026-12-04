@@ -4,7 +4,7 @@ using System;
 using Extensibility;
 using Pipeline;
 
-class SubscribeContext : BehaviorContext, ISubscribeContext, IOperationPropertiesOwner
+class SubscribeContext : BehaviorContext, ISubscribeContext
 {
     public SubscribeContext(IBehaviorContext parentContext, Type[] eventTypes, ContextBag extensions)
         : base(parentContext)

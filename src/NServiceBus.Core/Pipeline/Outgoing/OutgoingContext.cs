@@ -10,14 +10,14 @@ using System.Threading.Tasks;
 using Extensibility;
 using Pipeline;
 
-abstract class OutgoingContext : BehaviorContext, IOutgoingContext, IOperationPropertiesOwner
+abstract class OutgoingContext : BehaviorContext, IOutgoingContext
 {
     protected OutgoingContext(string messageId, Dictionary<string, string> headers, IBehaviorContext parentContext)
         : base(parentContext)
     {
         Headers = headers;
         MessageId = messageId;
-        OperationProperties = (parentContext as IOperationPropertiesOwner)?.OperationProperties;
+        OperationProperties = (parentContext as OutgoingContext)?.OperationProperties;
     }
 
     public ContextBag? OperationProperties { get; protected set; }
