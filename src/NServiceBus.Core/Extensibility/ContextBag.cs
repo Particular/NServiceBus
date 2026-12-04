@@ -192,6 +192,49 @@ public class ContextBag : IReadOnlyContextBag
     }
 
     /// <summary>
+    /// Gets the requested extension from the context bag at the root of the context chain, a new one will be created there if needed.
+    /// The root is read directly, so the cost does not grow with the depth of the context chain. Use it for state that belongs to the whole chain and is read often.
+    ///
+    /// The same care as for <see cref="SetOnRoot{T}" /> applies, the value is shared with all pipeline forks that are created off the root context.
+    /// </summary>
+    internal T GetOrCreateOnRoot<T>() where T : class, new()
+    {
+        var key = typeof(T).FullName!;
+
+        if (root.TryGetLocal(key, out T? value))
+        {
+            return value;
+        }
+
+        var newInstance = new T();
+        root.Set(key, newInstance);
+        return newInstance;
+    }
+
+    bool TryGetLocal<T>(string key, [NotNullWhen(true)] out T? result)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            ref var slot = ref slots[i];
+
+            if (StringComparer.Ordinal.Equals(key, slot.Key))
+            {
+                result = (T)slot.Value!;
+                return true;
+            }
+        }
+
+        if (stash?.TryGetValue(key, out var value) == true)
+        {
+            result = (T)value;
+            return true;
+        }
+
+        result = default;
+        return false;
+    }
+
+    /// <summary>
     /// Sets a value on the context bag at the root of the context chain.
     /// This can enable sharing context across the main and the recoverability pipeline or across forks without an existing value holder present in the shared context hierarchy
     ///
