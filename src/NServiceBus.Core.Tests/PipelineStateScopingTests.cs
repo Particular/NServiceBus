@@ -86,6 +86,22 @@ public class PipelineStateScopingTests
     }
 
     [Test]
+    public void Operation_properties_of_a_context_that_is_not_the_class_of_core_are_its_extensions()
+    {
+        var context = new TestableOutgoingLogicalMessageContext();
+        context.Extensions.Set("state", "value");
+
+        var operationProperties = context.GetOperationProperties();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operationProperties, Is.SameAs(context.Extensions));
+            Assert.That(operationProperties.TryGet("state", out string? value), Is.True);
+            Assert.That(value, Is.EqualTo("value"));
+        }
+    }
+
+    [Test]
     public void Skip_serialization_does_not_leak_into_a_nested_send_that_reuses_the_message_id()
     {
         var outerSend = new OutgoingSendContext(Message(), "same-id", [], new ContextBag(), new FakeRootContext());
