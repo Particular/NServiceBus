@@ -119,6 +119,19 @@ public class MessageSessionTests
     }
 
     [Test]
+    public void Should_release_operations_waiting_for_initialization_when_marked_unavailable()
+    {
+        var session = new MessageSession(loggingSlot: new EndpointLogSlot("Test", null));
+        var sendTask = session.Send(new object(), new SendOptions());
+
+        Assert.That(sendTask.IsCompleted, Is.False);
+
+        session.MarkUnavailable("The endpoint is gone.");
+
+        Assert.That(async () => await sendTask.WaitAsync(TimeSpan.FromSeconds(5)), Throws.InvalidOperationException.With.Message.EqualTo("The endpoint is gone."));
+    }
+
+    [Test]
     public void Should_not_wait_for_initialization_when_marked_unavailable()
     {
         var session = new MessageSession(loggingSlot: new EndpointLogSlot("Test", null));
