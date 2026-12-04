@@ -99,4 +99,32 @@ public class MessageSessionTests
 
         Assert.That(messageOperations.SendPipeline.LastContext, Is.Not.Null);
     }
+
+    [Test]
+    public void Should_throw_with_reason_when_marked_unavailable()
+    {
+        var messageOperations = new TestableMessageOperations();
+        var session = new MessageSession(loggingSlot: new EndpointLogSlot("Test", null));
+        session.Initialize(new ThrowingServiceProvider(), messageOperations, new ThrowingPipelineCache(), CancellationToken.None);
+
+        session.MarkUnavailable("The endpoint is gone.");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(async () => await session.Send(new object(), new SendOptions()), Throws.InvalidOperationException.With.Message.EqualTo("The endpoint is gone."));
+            Assert.That(async () => await session.Publish(new object(), new PublishOptions()), Throws.InvalidOperationException.With.Message.EqualTo("The endpoint is gone."));
+            Assert.That(async () => await session.Subscribe(typeof(object), new SubscribeOptions()), Throws.InvalidOperationException.With.Message.EqualTo("The endpoint is gone."));
+            Assert.That(messageOperations.SendPipeline.LastContext, Is.Null);
+        }
+    }
+
+    [Test]
+    public void Should_not_wait_for_initialization_when_marked_unavailable()
+    {
+        var session = new MessageSession(loggingSlot: new EndpointLogSlot("Test", null));
+
+        session.MarkUnavailable("The endpoint is gone.");
+
+        Assert.That(async () => await session.Send(new object(), new SendOptions()).WaitAsync(TimeSpan.FromSeconds(5)), Throws.InvalidOperationException.With.Message.EqualTo("The endpoint is gone."));
+    }
 }
