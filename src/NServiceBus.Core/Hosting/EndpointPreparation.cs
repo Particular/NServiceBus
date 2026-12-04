@@ -24,7 +24,7 @@ static class EndpointPreparation
         // MS DI only disposes factory-registered singletons it has created.
         _ = serviceProvider.GetRequiredService<SlotUnregisterer>();
 
-        using var slotScope = LogManager.BeginSlotScope(creationStrategy.EndpointLogSlot);
+        using var __ = LogManager.BeginSlotScope(creationStrategy.EndpointLogSlot);
         var endpoint = creationStrategy.CreateStartableEndpoint(serviceProvider);
         await endpoint.RunInstallers(cancellationToken).ConfigureAwait(false);
         await endpoint.Setup(cancellationToken).ConfigureAwait(false);
