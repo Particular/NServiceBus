@@ -10,6 +10,12 @@ AVOID defining a struct unless the type has all of the following characteristics
 In all other cases, you should define your types as classes.
 -------------------------------------------------- REMEMBER --------------------------------------------------
 
+NServiceBus.DeferredReturnList`2 violates the following rules:
+   - The following fields are reference types, which are potentially mutable:
+      - Field <pool>P of type NServiceBus.Utils.DictionaryPool`2[TKey,TValue] is a reference type.
+      - Field head of type NServiceBus.Utils.DictionaryPool`2+Pooled[TKey,TValue] is a reference type.
+   - The size cannot be determined because there are fields that are reference types.
+
 NServiceBus.Extensibility.ContextBag+Slot violates the following rules:
    - The following fields are public, so the type is not immutable:
       - Field Key of type System.String is public.

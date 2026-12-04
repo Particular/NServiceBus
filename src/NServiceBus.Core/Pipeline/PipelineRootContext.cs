@@ -13,7 +13,7 @@ class PipelineRootContext : BehaviorContext
     public PipelineRootContext(IServiceProvider builder, MessageOperations messageOperations, IPipelineCache pipelineCache, HeaderPool headerPool, CancellationToken cancellationToken, ContextBag? parentContext = null)
         : base(parentContext, cancellationToken)
     {
-        this.headerPool = headerPool;
+        deferredHeaders = new DeferredReturnList<string, string>(headerPool);
         Set(messageOperations);
         Set(builder);
         Set(pipelineCache);
@@ -32,14 +32,14 @@ class PipelineRootContext : BehaviorContext
         return null;
     }
 
-    internal void DeferHeaderReturn(Dictionary<string, string> headers) => headerPool.TryDefer(headers, ref deferredHeaders);
+    internal void DeferHeaderReturn(Dictionary<string, string> headers) => deferredHeaders.TryDefer(headers);
 
-    internal void ReturnDeferredHeaders() => headerPool.ReturnDeferred(ref deferredHeaders);
+    internal void ReturnDeferredHeaders() => deferredHeaders.ReturnAll();
 
     internal HeaderReturnScope TrackHeaderReturns() => new(this);
 
-    readonly HeaderPool headerPool;
-    Dictionary<string, string>? deferredHeaders;
+    // Mutable struct: keep it in this non-readonly field and never copy it.
+    DeferredReturnList<string, string> deferredHeaders;
 
     // Marks where the invocation that owns the deferred headers ends; disposing returns them to the pool.
     internal readonly struct HeaderReturnScope(PipelineRootContext root) : IDisposable

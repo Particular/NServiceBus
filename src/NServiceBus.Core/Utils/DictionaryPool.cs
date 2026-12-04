@@ -148,8 +148,8 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
     /// The pool only retains instances it handed out itself. Returning a dictionary
     /// that was not rented from this pool, or returning the same instance twice,
     /// is a no-op: the instance is not pooled, not cleared, and simply left to the
-    /// garbage collector. A dictionary parked with <c>TryDefer</c> is owned by the
-    /// deferral list and is ignored the same way.
+    /// garbage collector. A dictionary claimed by a <see cref="DeferredReturnList{TKey, TValue}"/> is owned by
+    /// that list and is ignored the same way.
     /// </para>
     /// <para>
     /// Not returning a rented dictionary will NOT result in any memory leaks:
@@ -172,51 +172,20 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
     }
 
     /// <summary>
-    /// Parks a rented dictionary on the lock-free list rooted at <paramref name="head"/> so it can be
-    /// returned later with <see cref="ReturnDeferred"/>. Only a rented instance of this pool can be
-    /// deferred; foreign, already returned, and already deferred instances are rejected. While deferred,
-    /// <see cref="Return"/> ignores the instance and its contents stay intact.
+    /// Claims a rented dictionary of this pool for a <see cref="DeferredReturnList{TKey, TValue}"/>. Foreign,
+    /// already returned and already deferred instances are rejected. While claimed, <see cref="Return"/>
+    /// ignores the instance and its contents stay intact.
     /// </summary>
-    internal bool TryDefer(Dictionary<TKey, TValue> dictionary, ref Dictionary<TKey, TValue>? head)
-    {
-        ArgumentNullException.ThrowIfNull(dictionary);
-
-        if (dictionary is not Pooled pooled || pooled.Owner != this || !pooled.TryMarkAsDeferred())
-        {
-            return false;
-        }
-
-        Pooled? current;
-        do
-        {
-            current = (Pooled?)Volatile.Read(ref head);
-            pooled.next = current;
-        } while (!ReferenceEquals(Interlocked.CompareExchange(ref head, pooled, current), current));
-
-        if (DictionaryPoolEventSource.Log.IsEnabled(EventLevel.Verbose, EventKeywords.None))
-        {
-            DictionaryPoolEventSource.Log.DictionaryDeferred(PoolId, pooled.Count);
-        }
-
-        return true;
-    }
+    internal Pooled? TryClaimForDeferral(Dictionary<TKey, TValue> dictionary) =>
+        dictionary is Pooled pooled && pooled.Owner == this && pooled.TryMarkAsDeferred() ? pooled : null;
 
     /// <summary>
-    /// Takes every dictionary parked on <paramref name="head"/> and returns it to the pool.
-    /// Safe to call with an empty list and safe to call more than once.
+    /// Clears and pools a dictionary that was claimed with <see cref="TryClaimForDeferral"/> and is no longer on a list.
     /// </summary>
-    internal void ReturnDeferred(ref Dictionary<TKey, TValue>? head)
+    internal void ReturnClaimed(Pooled pooled)
     {
-        var node = (Pooled?)Interlocked.Exchange(ref head, null);
-
-        while (node is not null)
-        {
-            var following = node.next;
-            node.next = null;
-            node.MarkDeferredAsInPool();
-            Pool(node, clearDictionary: true);
-            node = following;
-        }
+        pooled.MarkDeferredAsInPool();
+        Pool(pooled, clearDictionary: true);
     }
 
     void Pool(Pooled pooled, bool clearDictionary)
@@ -270,21 +239,28 @@ public class DictionaryPool<TKey, TValue> where TKey : notnull
 
     /// <summary>
     /// A dictionary created by a pool. <see cref="Owner"/> is the ownership marker:
-    /// <see cref="Return(Dictionary{TKey, TValue}, bool)"/> and <see cref="TryDefer"/> only accept instances this
+    /// <see cref="Return(Dictionary{TKey, TValue}, bool)"/> and <see cref="TryClaimForDeferral"/> only accept instances this
     /// pool created itself, so a dictionary rented from another pool of the same key and value types is ignored,
     /// and the state tracked inside it guards against returning the same instance twice.
     /// </summary>
-    sealed class Pooled(DictionaryPool<TKey, TValue> owner) : Dictionary<TKey, TValue>
+    /// <remarks>
+    /// Lifecycle: <c>RentedOut</c> (held by a caller) goes to <c>InPool</c> (on the pool's stack) through
+    /// <see cref="Return(Dictionary{TKey, TValue}, bool)"/>, or to <c>Deferred</c> (linked into a
+    /// <see cref="DeferredReturnList{TKey, TValue}"/>, owned by that list) through <see cref="TryClaimForDeferral"/>,
+    /// and from there to <c>InPool</c> when the list is drained. <see cref="Rent"/> sets it back to <c>RentedOut</c>.
+    /// </remarks>
+    internal sealed class Pooled(DictionaryPool<TKey, TValue> owner) : Dictionary<TKey, TValue>
     {
         internal DictionaryPool<TKey, TValue> Owner { get; } = owner;
+
+        /// <summary>The next node of the <see cref="DeferredReturnList{TKey, TValue}"/> this dictionary is linked into, if any.</summary>
+        internal Pooled? NextDeferred { get; set; }
 
         const int RentedOut = 0;
         const int InPool = 1;
         const int Deferred = 2;
 
         int state = RentedOut;
-
-        internal Pooled? next;
 
         internal bool TryMarkInPool() => Interlocked.CompareExchange(ref state, InPool, RentedOut) == RentedOut;
 
