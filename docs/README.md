@@ -20,10 +20,14 @@ NServiceBus is the core library of the Particular Service Platform, producing th
 
 This section points to sources that explain why the repository is designed the way it is. Each entry says which question it answers. How-to material stays in the pages linked under Start here.
 
+- [Unwrap envelopes in Core before the incoming pipeline](decisions/2025-10-01-unwrap-envelopes-in-core-before-the-incoming-pipeline.md) — why envelope handlers run in Core between the transport and the incoming pipeline, rather than in each transport, in a pipeline behavior, or in a translation endpoint
+
 ## For downstream components
 
-These pages describe what core expects from, and guarantees to, transports, persisters, and serializers. Downstream repositories link to this section from their own `docs/README.md`, so add each new contract page here.
+These pages describe what core expects from, and guarantees to, transports, persisters, serializers, envelope handlers, and native integrations. Downstream repositories link to this section from their own `docs/README.md`, so add each new contract page here.
 
+- [Enclosed message types](enclosed-message-types.md) — what format `NServiceBus.EnclosedMessageTypes` has, and how core resolves its entries to message types with and without dynamic type loading
+- [Envelope handlers](envelope-handlers.md) — what core guarantees to an `IEnvelopeHandler` about order, fallback, the body buffer's lifetime, and which receivers unwrap, and what recoverability and audit see of an unwrapped message
 - [Infrastructure setup](infrastructure-setup.md) — what `HostSettings.SetupInfrastructure` and `sendingAddresses` contain, why sending addresses and error queues bypass `ToTransportAddress`, which native resources a transport creates when installers are enabled, how the publish/subscribe topology divides into event topics and subscriptions, what subscribing and unsubscribing create and delete, and why subscribers create event topics
 - [Logging](logging.md) — why components can rely on a `Microsoft.Extensions.Logging.ILoggerFactory` being registered for every endpoint, and where that guarantee does not hold
 - [Message dispatchers](message-dispatchers.md) — what core expects from an `IMessageDispatcher` for batching, dispatch consistency, delivery properties, and replayed operations
