@@ -157,6 +157,7 @@ partial class StartableEndpoint(
             }
 
             lifecycle = Lifecycle.ShutdownInitiated;
+            messageSession.MarkUnavailable(NotStartedReason);
 
             using var _ = LogManager.BeginSlotScope(hostingComponent.Config.EndpointLogSlot);
             await ShutdownTransport(cancellationToken).ConfigureAwait(false);
@@ -236,6 +237,8 @@ partial class StartableEndpoint(
     Lifecycle lifecycle = Lifecycle.NotStarted;
     readonly SemaphoreSlim startSemaphore = new(1, 1);
     ILogger logger = null!;
+
+    internal const string NotStartedReason = "The endpoint was shut down without being started, so it cannot send, publish, or subscribe. This happens when the host only runs installers, for example through AddNServiceBusInstallers(). Register services that send messages only when the host does not run installers.";
 
     // ShutdownInitiated stays set when Shutdown fails.
     enum Lifecycle

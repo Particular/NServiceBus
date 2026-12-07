@@ -15,6 +15,7 @@ public enum InstallersShutdownBehavior
 
     /// <summary>
     /// No automatic shutdown; the application continues running after installers complete.
+    /// The endpoints do not process messages, but they can send and publish until the host stops.
     /// </summary>
     Continue
 }
