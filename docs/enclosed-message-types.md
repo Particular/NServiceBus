@@ -1,0 +1,45 @@
+# The NServiceBus.EnclosedMessageTypes header
+
+`NServiceBus.EnclosedMessageTypes` tells a receiving endpoint which type to deserialize the body into, and through that type, which message handlers to invoke. This page describes the format Core writes and how Core resolves the header, for [envelope handlers](envelope-handlers.md) and native integrations that set it on messages that NServiceBus did not send. For the user-facing description, see [Message type detection](https://docs.particular.net/nservicebus/messaging/message-type-detection).
+
+## What Core writes
+
+When Core serializes an outgoing message, it sets the header to the assembly-qualified name of the message type, followed by the assembly-qualified names of the base types and interfaces of that type that are message types. The names are separated by `;` with no spaces, the message type comes first, and each name appears once:
+
+```text
+MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null;MyMessages.IOrderEvent, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+```
+
+`MessageMetadata` builds the value once per message type, and `SerializeMessageConnector` writes it.
+
+## How Core reads the header
+
+`DeserializeMessageConnector` reads the header for every incoming message that has a body and is not a control message:
+
+1. It splits the value on `;` and trims each entry.
+2. It skips entries that contain `__impl`, which NServiceBus 3 wrote for generated proxy types.
+3. It resolves each remaining entry as described in [How Core resolves an entry](#how-core-resolves-an-entry) and drops entries that do not resolve. Empty or whitespace-only entries fail deserialization with `MessageDeserializationException`, even when another entry resolves or type inference is enabled. Do not emit empty entries, including a trailing `;`.
+4. It caches the resolved list for each distinct header value for the lifetime of the endpoint. The cache has no size limit, so keep per-message data out of the header.
+5. It passes the resolved types, in header order, to the deserializer selected by `NServiceBus.ContentType`.
+
+When the header is missing or no entry resolves, Core throws if message type inference is disabled. Otherwise Core logs a warning when no entry resolves, except for published events, and the deserializer has to infer the type from the body. Core's System.Text.Json serializer cannot infer it and throws. Either failure becomes a `MessageDeserializationException`, which is unrecoverable by default, so the message goes to the error queue without retries.
+
+## How Core resolves an entry
+
+`MessageMetadataRegistry.GetMessageMetadata(string)` resolves an entry in this order, and caches the result for each entry, including entries that do not resolve:
+
+1. An entry that equals the assembly-qualified name of a registered message type resolves to that type.
+2. Core loads the type by name with `Type.GetType`, but only when dynamic type loading is enabled and strict registered-only mode is off. Dynamic type loading is enabled unless `DisableDynamicTypeLoading()` is called. Strict registered-only mode is on when assembly scanning is disabled and the application runs without dynamic code support or sets the `NServiceBus.EnableStrictRegisteredOnlyMessageMetadata` switch, which the NServiceBus build targets set for trimmed and Native AOT publishing. A loaded type resolves only if it matches the message conventions. Core then registers it together with its hierarchy.
+3. When Core does not load the type by name, or loading finds no type, Core removes the assembly part and compares the full name with the full names of registered message types. A registered type with the same full name matches, even when it is in a different assembly or version.
+
+Writers can rely on these results:
+
+- With dynamic type loading enabled and strict mode off, an assembly-qualified name resolves when the assembly can be loaded and the type matches the message conventions, even if nothing registered the type.
+- With dynamic type loading disabled, or in strict registered-only mode, only registered types resolve. A message type is registered when the endpoint has a message handler for it, when assembly scanning finds it, or when code registers it with `AddMessageType<TMessage>()` or `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`.
+- A full name without an assembly part resolves only to a registered type. `Type.GetType` searches only Core and the core library for a name without an assembly.
+
+## Base types and interfaces
+
+Core finds message handlers from the deserialized type and invokes every handler whose message type is assignable from it. A writer only needs the concrete type in the header when the receiver can resolve and deserialize it. Include base types or interfaces that receivers can deserialize as fallbacks when those receivers do not know the concrete type.
+
+Put the concrete type first, and add other types only from its hierarchy. Core's System.Text.Json serializer deserializes the body into the first type, skips each later type that the current type derives from or implements, and deserializes the body again into any other type as a separate message.
