@@ -8,7 +8,7 @@ Core runs the envelope handlers for every message that the main receiver and the
 
 The envelope handlers run again for each processing attempt, so an immediate retry, a delayed retry, and a retry from the error queue all unwrap the message again.
 
-Core starts the incoming pipeline activity before it runs the envelope handlers, from the transport context and the transport headers. Its parent, links, trace state, baggage, and promoted tags such as `nservicebus.message_id` come from those inputs, not from the unwrapped headers.
+Core starts the incoming pipeline activity from the transport context and the transport headers before it runs the envelope handlers. Trace context inside the envelope, such as `traceparent`, `tracestate`, or baggage, does not reach the activity, even when an envelope handler copies it into the returned headers. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the transport headers.
 
 ## Order and fallback
 
