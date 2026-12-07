@@ -35,7 +35,7 @@ When the header is missing or no entry resolves, Core throws if message type inf
 Writers can rely on these results:
 
 - With dynamic type loading enabled and strict mode off, an assembly-qualified name resolves when the assembly can be loaded and the type matches the message conventions, even if nothing registered the type.
-- With dynamic type loading disabled, or in strict registered-only mode, only registered types resolve. A message type is registered when the endpoint has a handler for it, when assembly scanning finds it, or when code registers it with `AddMessageType<TMessage>()` or `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`.
+- With dynamic type loading disabled, or in strict registered-only mode, only registered types resolve. A message type is registered when the endpoint has a message handler for it, when assembly scanning finds it, or when code registers it with `AddMessageType<TMessage>()` or `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`.
 - A full name without an assembly part resolves only to a registered type. `Type.GetType` searches only Core and the core library for a name without an assembly.
 
 ## Base types and interfaces

@@ -2,30 +2,30 @@
 
 An `IEnvelopeHandler` turns a message that arrives in an envelope format into the headers and body that the incoming pipeline reads. This page describes what Core guarantees to a handler and what it expects from one. For registration and an example, see [Envelope handlers](https://docs.particular.net/nservicebus/messaging/envelope-handlers). [Unwrap envelopes in Core before the incoming pipeline](decisions/2025-10-01-unwrap-envelopes-in-core-before-the-incoming-pipeline.md) records why unwrapping runs in Core.
 
-## When handlers run
+## When envelope handlers run
 
-Core runs the handlers for every message that the main receiver and the instance-specific receiver hand over, after the transport calls `OnMessage` and before the incoming pipeline starts. Satellite receivers do not run them. A send-only endpoint creates no handlers.
+Core runs the envelope handlers for every message that the main receiver and the instance-specific receiver hand over, after the transport calls `OnMessage` and before the incoming pipeline starts. Satellite receivers do not run them. A send-only endpoint creates no envelope handlers.
 
-The handlers run again for each processing attempt, so an immediate retry, a delayed retry, and a retry from the error queue all unwrap the message again.
+The envelope handlers run again for each processing attempt, so an immediate retry, a delayed retry, and a retry from the error queue all unwrap the message again.
 
-Core starts the incoming pipeline activity before it runs the handlers, from the transport context and the transport headers. Its parent, links, trace state, baggage, and promoted tags such as `nservicebus.message_id` come from those inputs, not from the unwrapped headers.
+Core starts the incoming pipeline activity before it runs the envelope handlers, from the transport context and the transport headers. Its parent, links, trace state, baggage, and promoted tags such as `nservicebus.message_id` come from those inputs, not from the unwrapped headers.
 
 ## Order and fallback
 
-1. Core calls the handlers in the order the features registered them. Registering the same handler type twice keeps the first registration.
-2. The first handler that returns a headers dictionary wins. Core does not call the handlers after it.
-3. When a handler returns `null`, Core tries the next handler.
-4. When a handler throws, Core logs a warning with the exception and tries the next handler. The exception does not fail the message.
-5. When no handler returns headers, Core processes the message as the transport received it: the transport headers, body, and native message ID.
+1. Core calls the envelope handlers in the order the features registered them. Registering the same envelope handler type twice keeps the first registration.
+2. The first envelope handler that returns a headers dictionary wins. Core does not call the envelope handlers after it.
+3. When an envelope handler returns `null`, Core tries the next envelope handler.
+4. When an envelope handler throws, Core logs a warning with the exception and tries the next envelope handler. The exception does not fail the message.
+5. When no envelope handler returns headers, Core processes the message as the transport received it: the transport headers, body, and native message ID.
 
-A handler that recognizes its format but finds the message invalid can throw or return `null`. Either way the message continues as a regular NServiceBus message, which usually fails deserialization. `MessageDeserializationException` is unrecoverable by default, so the message then goes to the error queue without retries.
+An envelope handler that recognizes its format but finds the message invalid can throw or return `null`. Either way the message continues as a regular NServiceBus message, which usually fails deserialization. `MessageDeserializationException` is unrecoverable by default, so the message then goes to the error queue without retries.
 
 ## Inputs
 
-- `nativeMessageId`: the native message ID from the transport. Core keeps it as the incoming message's native ID whether or not a handler unwraps the message.
-- `incomingHeaders`: the transport's header dictionary. Core passes the same instance to every handler and uses it as the message headers when no handler unwraps the message. Do not modify it.
+- `nativeMessageId`: the native message ID from the transport. Core keeps it as the incoming message's native ID whether or not an envelope handler unwraps the message.
+- `incomingHeaders`: the transport's header dictionary. Core passes the same instance to every envelope handler and uses it as the message headers when no envelope handler unwraps the message. Do not modify it.
 - `incomingBody`: the body as the transport received it. The span is valid only during the call.
-- `extensions`: the `ContextBag` that the transport passed in `MessageContext`. The pipeline contexts for the message are children of this bag, so behaviors can read a value that a handler sets in it.
+- `extensions`: the `ContextBag` that the transport passed in `MessageContext`. The pipeline contexts for the message are children of this bag, so behaviors can read a value that an envelope handler sets in it.
 - `bodyWriter`: see [The body buffer](#the-body-buffer).
 
 ## The returned headers
@@ -40,18 +40,18 @@ Core keeps the transport's `ReceiveProperties` on the unwrapped message.
 
 ## The body buffer
 
-The handler writes the unwrapped body to `bodyWriter`. Core creates one writer per message and shares it among the handlers:
+The envelope handler writes the unwrapped body to `bodyWriter`. Core creates one writer per message and shares it among the envelope handlers:
 
-- The writer rents memory from `ArrayPool<byte>.Shared` the first time a handler writes to it. A message that no handler writes to rents nothing.
-- Core clears the writer before it calls the next handler, so data from a handler that returned `null` or threw does not reach the next one.
+- The writer rents memory from `ArrayPool<byte>.Shared` the first time an envelope handler writes to it. A message that no envelope handler writes to rents nothing.
+- Core clears the writer before it calls the next envelope handler, so data from an envelope handler that returned `null` or threw does not reach the next one.
 - Core returns the memory to the pool when message processing ends: after the incoming pipeline and the `ReceivePipelineCompleted` notification complete, or when the pipeline throws. The unwrapped `IncomingMessage.Body` is valid only until then. Code that keeps the body longer, such as background work started from a message handler, has to copy it.
 - When a handler returns headers without writing a body, the message has an empty body. Core skips deserialization for an empty body, so no message handler runs.
 
-## Handler instances
+## Envelope handler instances
 
-Core creates each registered handler once per endpoint, when the endpoint starts its receivers, and keeps it for the lifetime of the endpoint. It creates the handler through constructor injection from the endpoint's service provider, not from the message scope, so do not depend on scoped services.
+Core creates each registered envelope handler once per endpoint, when the endpoint starts its receivers, and keeps it for the lifetime of the endpoint. It creates the envelope handler through constructor injection from the endpoint's service provider, not from the message scope, so do not depend on scoped services.
 
-The main and instance-specific receivers share the same instance and call it concurrently for different messages. A handler must be thread-safe.
+The main and instance-specific receivers share the same instance and call it concurrently for different messages. An envelope handler must be thread-safe.
 
 `UnwrapEnvelope` is synchronous and receives no cancellation token. It runs on the receive path for every message, so keep it to parsing and avoid I/O.
 
@@ -61,5 +61,5 @@ The main and instance-specific receivers share the same instance and call it con
 - Audit sends the unwrapped headers and body. If a behavior replaced the body with `UpdateMessage`, audit sends the unwrapped body from before that change.
 - Recoverability works on the message as the transport received it. The transport builds the `ErrorContext` from the native message, so delayed retries and the error queue copy carry the envelope with the recoverability headers added. See [Recoverability](recoverability.md).
 - Recoverability reads the message ID from the transport headers: `NServiceBus.MessageId` when present, otherwise the native message ID. When the envelope carries its ID only inside the envelope, recoverability log entries, `MessageFaulted` notifications, and the error queue copy use a different ID than the pipeline. An exception from the pipeline carries the unwrapped ID in `Exception.Data["Message ID"]` and, when it differs, the native ID in `Exception.Data["Transport message ID"]`.
-- A custom recoverability policy sees the transport headers, not the unwrapped headers. For example, `NServiceBus.EnclosedMessageTypes` is missing when only the handler set it.
+- A custom recoverability policy sees the transport headers, not the unwrapped headers. For example, `NServiceBus.EnclosedMessageTypes` is missing when only the envelope handler set it.
 - Components that do not run the Core incoming pipeline, such as the Messaging Bridge and ServiceControl, do not run envelope handlers.
