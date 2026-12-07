@@ -563,4 +563,43 @@ public class ContextBagTests
 
         Assert.That(target.Get<string>("key1"), Is.EqualTo("value1"));
     }
+
+    [Test]
+    public void GetOrCreateOnRoot_should_create_the_value_on_the_root_context()
+    {
+        var root = new ContextBag();
+        var intermediate = new ContextBag(root);
+        var context = new ContextBag(intermediate);
+        var fork = new ContextBag(root);
+
+        var created = context.GetOrCreateOnRoot<RootState>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.Get<RootState>(), Is.SameAs(created));
+            Assert.That(intermediate.GetOrCreateOnRoot<RootState>(), Is.SameAs(created));
+            Assert.That(fork.GetOrCreateOnRoot<RootState>(), Is.SameAs(created));
+            Assert.That(context.Get<RootState>(), Is.SameAs(created));
+        }
+    }
+
+    [Test]
+    public void GetOrCreateOnRoot_should_not_use_a_value_of_a_context_below_the_root()
+    {
+        var root = new ContextBag();
+        var intermediate = new ContextBag(root);
+        var context = new ContextBag(intermediate);
+        var onIntermediate = new RootState();
+        intermediate.Set(onIntermediate);
+
+        var created = context.GetOrCreateOnRoot<RootState>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(created, Is.Not.SameAs(onIntermediate));
+            Assert.That(root.Get<RootState>(), Is.SameAs(created));
+        }
+    }
+
+    class RootState;
 }
