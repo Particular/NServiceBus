@@ -18,7 +18,7 @@ Core starts the incoming pipeline activity from the transport context and the tr
 4. When an envelope handler throws, Core logs a warning with the exception and tries the next envelope handler. The exception does not fail the message.
 5. When no envelope handler returns headers, Core processes the message as the transport received it: the transport headers, body, and native message ID.
 
-An envelope handler that recognizes its format but finds the message invalid can throw or return `null`. Either way the message continues as a regular NServiceBus message, which usually fails deserialization. `MessageDeserializationException` is unrecoverable by default, so the message then goes to the error queue without retries.
+An envelope handler should return `null` when it cannot unwrap a message, including a message in its format that is invalid. If it throws, Core logs a warning and tries the next envelope handler, and the exception does not fail the message by itself. Either way the message continues as a regular NServiceBus message, which usually fails deserialization. `MessageDeserializationException` is unrecoverable by default, so the message then goes to the error queue without retries.
 
 ## Inputs
 
