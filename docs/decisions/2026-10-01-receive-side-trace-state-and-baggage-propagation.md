@@ -64,11 +64,14 @@ Verified against the SDK sources on 2026-09-30:
 | Azure.Messaging.ServiceBus (`Azure.Core` `MessagingClientDiagnostics`) | no, only `Diagnostic-Id`, `traceparent`, `tracestate` | no |
 | RabbitMQ.Client 7 (`RabbitMQActivitySource`) | yes, with `DistributedContextPropagator.Current.Inject`. It overwrites existing keys. | no, `DefaultContextExtractor` reads trace id and state only |
 | AWS SDK for SQS | no tracing in the SDK. The OpenTelemetry contrib instrumentation uses `Baggage.Current`. That store is separate from `Activity.Baggage`. | same |
+| NServiceBus.Transport.IBMMQ (own `ActivitySources`, checked 2026-12-02) | no, the transport writes no trace headers | no, the receive span takes no parent from the message |
 | SQL Server, MSMQ, Azure Storage Queues, Learning transport | no SDK tracing | no SDK tracing |
 
-No supported SDK delivers baggage end to end. The one SDK that writes baggage does not read it. The header
-that NServiceBus reads is always a superset of what an SDK receive span can carry. RabbitMQ basic headers
-and Azure Service Bus application properties map one to one to NServiceBus headers.
+No supported SDK delivers baggage end to end. The one SDK that writes baggage does not read it. The header that
+NServiceBus reads is always a superset of what an SDK receive span can carry. RabbitMQ basic headers and Azure
+Service Bus application properties map one to one to NServiceBus headers. The IBM MQ transport has its own spans
+but no propagation. Core owns the trace context there with nothing to compete with, and the receive span is still
+available as the ambient parent, because Core finds the transport activity in the `MessageContext` extensions.
 
 ### Constraints of the DistributedContextPropagator path
 
