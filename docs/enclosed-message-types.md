@@ -18,7 +18,7 @@ MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyT
 
 1. It splits the value on `;` and trims each entry.
 2. It skips entries that contain `__impl`, which NServiceBus 3 wrote for generated proxy types.
-3. It resolves each remaining entry as described in [How Core resolves an entry](#how-core-resolves-an-entry) and drops entries that do not resolve.
+3. It resolves each remaining entry as described in [How Core resolves an entry](#how-core-resolves-an-entry) and drops entries that do not resolve. Empty or whitespace-only entries fail deserialization with `MessageDeserializationException`, even when another entry resolves or type inference is enabled. Do not emit empty entries, including a trailing `;`.
 4. It caches the resolved list for each distinct header value for the lifetime of the endpoint. The cache has no size limit, so keep per-message data out of the header.
 5. It passes the resolved types, in header order, to the deserializer selected by `NServiceBus.ContentType`.
 
@@ -40,6 +40,6 @@ Writers can rely on these results:
 
 ## Base types and interfaces
 
-Core finds message handlers from the deserialized type and invokes every handler whose message type is assignable from it. Handlers for the base types and interfaces of the resolved type therefore run, and a writer only needs to put the concrete type in the header.
+Core finds message handlers from the deserialized type and invokes every handler whose message type is assignable from it. A writer only needs the concrete type in the header when the receiver can resolve and deserialize it. Include base types or interfaces that receivers can deserialize as fallbacks when those receivers do not know the concrete type.
 
 Put the concrete type first, and add other types only from its hierarchy. Core's System.Text.Json serializer deserializes the body into the first type, skips each later type that the current type derives from or implements, and deserializes the body again into any other type as a separate message.

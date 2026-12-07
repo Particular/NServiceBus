@@ -8,7 +8,7 @@ Core runs the handlers for every message that the main receiver and the instance
 
 The handlers run again for each processing attempt, so an immediate retry, a delayed retry, and a retry from the error queue all unwrap the message again.
 
-Core starts the incoming pipeline activity before it runs the handlers. The activity's parent comes from the `traceparent` transport header, so a `traceparent` in the unwrapped headers does not change it.
+Core starts the incoming pipeline activity before it runs the handlers, using the transport context and headers. A `traceparent` in the unwrapped headers does not change the activity's parent or links.
 
 ## Order and fallback
 
