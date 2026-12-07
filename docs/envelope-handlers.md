@@ -6,7 +6,7 @@ An `IEnvelopeHandler` turns a message that arrives in an envelope format into th
 
 Core runs the envelope handlers for every message that the main receiver and the instance-specific receiver hand over, after the transport calls `OnMessage` and before the incoming pipeline starts. Satellite receivers do not run them. A send-only endpoint creates no envelope handlers.
 
-Every retry calls `OnMessage` again and unwraps the message again. A retried message carries headers that ServiceControl adds to the transport headers, such as `ServiceControl.Retry.UniqueMessageId`. Copy them into the returned headers, or ServiceControl cannot detect that a retry succeeded.
+Every retry calls `OnMessage` again and unwraps the message again. A message retried from ServiceControl carries `ServiceControl.Retry.UniqueMessageId` and `ServiceControl.Retry.AcknowledgementQueue` in its transport headers. Core reads them from the returned headers to acknowledge the retry, so an envelope handler that drops them leaves the message marked as failed in ServiceControl. See [The returned headers](#the-returned-headers).
 
 Core starts the incoming pipeline activity from the transport context and the transport headers before it runs the envelope handlers. Trace context inside the envelope, such as `traceparent`, `tracestate`, or baggage, does not reach the activity, even when an envelope handler copies it into the returned headers. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the transport headers.
 
@@ -31,7 +31,7 @@ An envelope handler that recognizes its format but finds the message invalid can
 ## The returned headers
 
 - Return a new dictionary for each call. Core uses the dictionary as the incoming message's headers without copying it, and adds to it. For example, Core adds `NServiceBus.MessageId` when it is missing and sets `NServiceBus.ContentType` during deserialization.
-- The returned headers replace the transport headers. Copy any transport header that the pipeline needs into the dictionary.
+- The returned headers replace the transport headers. Start from a copy of the transport headers, then set the headers taken from the envelope, overwriting transport headers with the same name. Core and ServiceControl add headers to the transport headers that the pipeline reads, such as the headers on a message retried from ServiceControl.
 - Set `NServiceBus.MessageId`. When it is missing or empty, Core uses the native message ID. The pipeline, the outbox, and audit all use this ID.
 - Set `NServiceBus.EnclosedMessageTypes` unless the serializer can infer the message type from the body. [The NServiceBus.EnclosedMessageTypes header](enclosed-message-types.md) describes the format and how Core resolves it.
 - Set `NServiceBus.ContentType` when the body is not in the format of the endpoint's default serializer, so that Core selects the matching deserializer.
