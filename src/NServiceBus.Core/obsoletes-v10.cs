@@ -673,7 +673,7 @@ namespace NServiceBus
     // - The ActivitySources report version 1.0.0 instead of 0.1.0, so a consumer can tell the two tag and
     //   span-name sets apart.
     // - The metrics are emitted from the "NServiceBus.Core" meter at version 1.0.0 instead of
-    //   "NServiceBus.Core.Pipeline.Incoming" at 0.4.0. The instruments also cover outgoing, saga, outbox and
+    //   "NServiceBus.Core.Pipeline.Incoming" at 0.3.0. The instruments also cover outgoing, saga, outbox and
     //   persistence work, so the incoming-pipeline name was misleading. Anything selecting on the
     //   instrumentation scope (Grafana dashboards, Prometheus recording rules, alerting) breaks at the
     //   switch, which is why this is an opt-in rather than a straight rename. Only one meter is emitted at a
@@ -902,7 +902,7 @@ namespace NServiceBus
     static class LegacyMeter
     {
         public const string Name = "NServiceBus.Core.Pipeline.Incoming";
-        public const string Version = "0.4.0";
+        public const string Version = "0.3.0";
     }
 
     // The pre-v11 instruments: no units or bucket advice, the envelope counter under its old name, and the successes and

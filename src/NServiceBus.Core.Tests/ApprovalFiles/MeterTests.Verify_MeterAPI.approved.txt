@@ -1,7 +1,7 @@
 {
   "Note": "Changes to metrics API should result in an update to NServiceBusMeter version.",
   "MetricsSourceName": "NServiceBus.Core.Pipeline.Incoming",
-  "MetricsSourceVersion": "0.4.0",
+  "MetricsSourceVersion": "0.3.0",
   "Tags": [
     "error.type",
     "execution.result",
