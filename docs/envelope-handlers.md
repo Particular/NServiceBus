@@ -33,7 +33,7 @@ An envelope handler that recognizes its format but finds the message invalid can
 - Return a new dictionary for each call. Core uses the dictionary as the incoming message's headers without copying it, and adds to it. For example, Core adds `NServiceBus.MessageId` when it is missing and sets `NServiceBus.ContentType` during deserialization.
 - The returned headers replace the transport headers. Start from a copy of the transport headers, then set the headers taken from the envelope, overwriting transport headers with the same name. Core and ServiceControl add headers to the transport headers that the pipeline reads, such as the headers on a message retried from ServiceControl.
 - Set `NServiceBus.MessageId`. When it is missing or empty, Core uses the native message ID. The pipeline, the outbox, and audit all use this ID.
-- Set `NServiceBus.EnclosedMessageTypes` unless the serializer can infer the message type from the body. [The NServiceBus.EnclosedMessageTypes header](enclosed-message-types.md) describes the format and how Core resolves it.
+- Set `NServiceBus.EnclosedMessageTypes`. [The NServiceBus.EnclosedMessageTypes header](enclosed-message-types.md) describes the format and how Core resolves it.
 - Set `NServiceBus.ContentType` when the body is not in the format of the endpoint's default serializer, so that Core selects the matching deserializer.
 
 Core keeps the transport's `ReceiveProperties` on the unwrapped message.
