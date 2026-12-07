@@ -6,7 +6,7 @@ An `IEnvelopeHandler` turns a message that arrives in an envelope format into th
 
 Core runs the envelope handlers for every message that the main receiver and the instance-specific receiver hand over, after the transport calls `OnMessage` and before the incoming pipeline starts. Satellite receivers do not run them. A send-only endpoint creates no envelope handlers.
 
-The envelope handlers run again for each processing attempt, so an immediate retry, a delayed retry, and a retry from the error queue all unwrap the message again.
+Every retry calls `OnMessage` again and unwraps the message again. A retried message carries headers that ServiceControl adds to the transport headers, such as `ServiceControl.Retry.UniqueMessageId`. Copy them into the returned headers, or ServiceControl cannot detect that a retry succeeded.
 
 Core starts the incoming pipeline activity from the transport context and the transport headers before it runs the envelope handlers. Trace context inside the envelope, such as `traceparent`, `tracestate`, or baggage, does not reach the activity, even when an envelope handler copies it into the returned headers. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the transport headers.
 
