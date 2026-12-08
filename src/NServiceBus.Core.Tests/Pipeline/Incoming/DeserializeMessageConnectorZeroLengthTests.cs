@@ -112,10 +112,8 @@ public class DeserializeMessageConnectorZeroLengthTests
             allowMessageTypeInference,
             new PipelineMetrics(new TestMeterFactory(), "queue", "discriminator"));
 
-        var context = new TestableIncomingPhysicalMessageContext { Message = message };
+        var context = new TestableIncomingPhysicalMessageContext { Message = message, CancellationToken = cancellationToken };
         var handled = new List<object>();
-
-        cancellationToken.ThrowIfCancellationRequested();
 
         await connector.Invoke(context, logicalContext =>
         {
