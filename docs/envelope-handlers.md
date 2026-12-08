@@ -8,7 +8,7 @@ Core runs the envelope handlers for every message that the main receiver and the
 
 Every retry calls `OnMessage` again and unwraps the message again. A message retried from ServiceControl carries `ServiceControl.Retry.UniqueMessageId` and `ServiceControl.Retry.AcknowledgementQueue` in its transport headers. Core reads them from the returned headers to acknowledge the retry, so an envelope handler that drops them leaves the message marked as failed in ServiceControl. See [The returned headers](#the-returned-headers).
 
-Core starts the incoming pipeline activity from the transport context and the transport headers before it runs the envelope handlers. Trace context inside the envelope, such as `traceparent`, `tracestate`, or baggage, does not reach the activity, even when an envelope handler copies it into the returned headers. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the transport headers.
+Core starts the incoming pipeline activity after it runs the envelope handlers, from the unwrapped headers. Trace context that an envelope handler copies into the returned headers, such as `NServiceBus.TraceParent`, `traceparent`, `tracestate`, or baggage, becomes the context of the activity. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the unwrapped headers. The time spent in the envelope handlers is not part of the activity, and a span that an envelope handler starts is not a child of it.
 
 ## Order and fallback
 

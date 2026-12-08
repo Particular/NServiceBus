@@ -1,6 +1,7 @@
 ﻿namespace NServiceBus.Core.Tests.Recoverability;
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -304,7 +305,7 @@ public class RecoverabilityExecutorTests
     {
         readonly ActivityFactory inner = new(new InstrumentationOptions());
 
-        public Activity StartIncomingPipelineActivity(MessageContext context) => inner.StartIncomingPipelineActivity(context);
+        public Activity StartIncomingPipelineActivity(MessageContext context, Dictionary<string, string> headers) => inner.StartIncomingPipelineActivity(context, headers);
         public Activity StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext) => inner.StartOutgoingPipelineActivity(activityName, displayName, outgoingContext);
         public Activity StartHandlerActivity(MessageHandler messageHandler) => inner.StartHandlerActivity(messageHandler);
         public Activity StartRecoverabilityActivity(ErrorContext context) => inner.StartRecoverabilityActivity(context);

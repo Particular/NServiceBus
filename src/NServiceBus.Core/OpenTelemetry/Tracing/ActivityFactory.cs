@@ -134,12 +134,15 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         return false;
     }
 
-    public Activity? StartIncomingPipelineActivity(MessageContext context)
+    // For a message without an envelope, the transport headers are the message headers.
+    public Activity? StartIncomingPipelineActivity(MessageContext context) => StartIncomingPipelineActivity(context, context.Headers);
+
+    public Activity? StartIncomingPipelineActivity(MessageContext context, Dictionary<string, string> headers)
     {
         var activity = StartActivityFromIncomingMessage(
             ActivitySources.Main,
             ActivityNames.IncomingMessageActivityName,
-            context.Headers,
+            headers,
             context.NativeMessageId);
 
         if (activity is null)
