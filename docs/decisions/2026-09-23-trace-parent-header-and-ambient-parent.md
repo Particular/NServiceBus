@@ -44,8 +44,8 @@ Constraints:
 1. **A new header `NServiceBus.TraceParent`** (`Headers.NServiceBusDiagnosticsTraceParent`) carries the
    NServiceBus send or publish context in `traceparent` format. Senders write it on both propagation
    paths and keep writing the W3C `traceparent` too.
-2. **Receivers prefer the NServiceBus header** and fall back to `traceparent`. A present but unparsable
-   NServiceBus header does not fall back. The header is excluded from header-to-tag promotion, like the
+2. **Receivers prefer the NServiceBus header.** They fall back to `traceparent` when the NServiceBus header is absent or cannot be parsed.
+   The header is excluded from header-to-tag promotion, like the
    other diagnostics headers.
 3. **Under the v11 behavior, an ambient activity becomes the parent.** When the message has NServiceBus
    trace context, `Activity.Current` is set, and the message does not start a new trace, the incoming
@@ -59,7 +59,7 @@ Constraints:
 flowchart TD
     A[Incoming message] --> B{NServiceBus.TraceParent present?}
     B -- yes, parses --> C[Sender context]
-    B -- yes, invalid --> N[No sender context]
+    B -- yes, invalid --> D
     B -- no --> D{traceparent present and parses?}
     D -- yes --> C
     D -- no --> N
