@@ -25,13 +25,14 @@ class ReportUsageInformationToPlatform : Feature
                 var settings = new UsageReporterSettings
                 {
                     EndpointName = context.Settings.EndpointName(),
-                    BaseQueueAddress = context.Receiving.LocalQueueAddress.BaseAddress,
                     ReportingInterval = context.Settings.Get<TimeSpan>(ReportingIntervalSettingKey)
                 };
 
                 var logger = serviceProvider.GetRequiredService<ILogger<UsageReporter>>();
 
-                return new UsageReporter(servicePlatform.PrimaryInstance, settings, TimeProvider.System, logger);
+                var processedMessageCounter = serviceProvider.GetRequiredService<ProcessedMessageCounter>();
+
+                return new UsageReporter(servicePlatform.PrimaryInstance, settings, processedMessageCounter, TimeProvider.System, logger);
             }
         );
 

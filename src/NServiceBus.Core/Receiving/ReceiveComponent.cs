@@ -66,12 +66,15 @@ partial class ReceiveComponent
             return transport.Receivers[MainReceiverId].Subscriptions;
         });
 
+        hostingConfiguration.Services.AddSingleton<ProcessedMessageCounter>();
+
         pipelineSettings.Register("TransportReceiveToPhysicalMessageProcessingConnector", static b =>
         {
             var storage = b.GetService<IOutboxStorage>() ?? new NoOpOutboxStorage();
             return new TransportReceiveToPhysicalMessageConnector(
                 storage,
                 b.GetRequiredService<PipelineMetrics>(),
+                b.GetRequiredService<ProcessedMessageCounter>(),
                 b.GetRequiredService<ILogger<TransportReceiveToPhysicalMessageConnector>>()
             );
         }, "Allows to abort processing the message");
