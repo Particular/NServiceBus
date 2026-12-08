@@ -99,7 +99,7 @@ class DeserializeMessageConnector(
                     foreach (var messageTypeRange in keySpan.Split(EnclosedMessageTypeSeparator))
                     {
                         ReadOnlySpan<char> messageTypeSpan = keySpan[messageTypeRange].Trim();
-                        if (DoesTypeHaveImplAddedByVersion3(messageTypeSpan))
+                        if (messageTypeSpan.IsEmpty || DoesTypeHaveImplAddedByVersion3(messageTypeSpan))
                         {
                             continue;
                         }

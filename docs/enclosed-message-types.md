@@ -17,12 +17,12 @@ MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyT
 `DeserializeMessageConnector` reads the header for every incoming message that has a body and is not a control message:
 
 1. It splits the value on `;` and trims each entry.
-2. It skips entries that contain `__impl`, which NServiceBus 3 wrote for generated proxy types.
-3. It resolves each remaining entry as described in [How Core resolves an entry](#how-core-resolves-an-entry) and drops entries that do not resolve. Empty or whitespace-only entries fail deserialization with `MessageDeserializationException`, even when another entry resolves or type inference is enabled. Do not emit empty entries, including a trailing `;`.
+2. It skips empty entries, which a leading, trailing, or doubled `;` produces, and entries that contain `__impl`, which NServiceBus 3 wrote for generated proxy types.
+3. It resolves each remaining entry as described in [How Core resolves an entry](#how-core-resolves-an-entry) and drops entries that do not resolve.
 4. It caches the resolved list for each distinct header value for the lifetime of the endpoint. The cache has no size limit, so keep per-message data out of the header.
 5. It passes the resolved types, in header order, to the deserializer selected by `NServiceBus.ContentType`.
 
-When the header is missing or no entry resolves, Core throws if message type inference is disabled. Otherwise Core logs a warning when no entry resolves, except for published events, and the deserializer has to infer the type from the body. Core's System.Text.Json serializer cannot infer it and throws. Either failure becomes a `MessageDeserializationException`, which is unrecoverable by default, so the message goes to the error queue without retries.
+When the header is missing or no entry resolves, which includes a header that has only empty entries, Core throws if message type inference is disabled. Otherwise Core logs a warning when no entry resolves, except for published events, and the deserializer has to infer the type from the body. Core's System.Text.Json serializer cannot infer it and throws. Either failure becomes a `MessageDeserializationException`, which is unrecoverable by default, so the message goes to the error queue without retries.
 
 ## How Core resolves an entry
 
