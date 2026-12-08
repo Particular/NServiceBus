@@ -39,6 +39,6 @@ jobs:
         run: dotnet nuget push nugets\*.nupkg --api-key ${{ secrets.FEEDZIO_PUBLISH_API_KEY }} --source "${{ vars.PARTICULAR_TESTING_FEED_URL }}"
       - name: Attach artifacts to release
         if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
-        uses: Particular/deployment-workflows/.github/actions/create-draft-release-with-assets@1.0.0
+        uses: Particular/deployment-workflows/.github/actions/create-draft-release-with-assets@v1.0.0
         with:
           asset-paths: "nugets/"
