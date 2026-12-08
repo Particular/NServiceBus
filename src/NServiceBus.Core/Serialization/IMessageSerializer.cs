@@ -19,6 +19,8 @@ public interface IMessageSerializer
     /// <summary>
     /// Gets a value indicating whether the serializer can deserialize a message from an empty body.
     /// Some formats, such as protobuf, serialize a message whose fields all have default values to zero bytes.
+    /// When <c>true</c>, an empty body is deserialized like any other body, so a message whose type can't be determined
+    /// from the <c>NServiceBus.EnclosedMessageTypes</c> header fails, or is passed to the serializer without message types when type inference is enabled.
     /// When <c>false</c>, a message with an empty body is not passed to the serializer and isn't handled.
     /// </summary>
     bool SupportsZeroLengthMessages => false;
