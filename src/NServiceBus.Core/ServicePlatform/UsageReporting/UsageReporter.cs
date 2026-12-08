@@ -12,7 +12,7 @@ using NServiceBus.ServicePlatform;
 partial class UsageReporter(
     ServicePlatformChannel servicePlatformChannel,
     UsageReporterSettings settings,
-    ProcessedMessageCounter processedMessageCounter,
+    UsageReportingMessageCounter usageReportingMessageCounter,
     TimeProvider timeProvider,
     ILogger<UsageReporter> logger
 ) : FeatureStartupTask, IDisposable
@@ -80,7 +80,7 @@ partial class UsageReporter(
     {
         try
         {
-            var currentSnapshot = processedMessageCounter.Count;
+            var currentSnapshot = usageReportingMessageCounter.Count;
 
             // TODO: Send scope if we're able to determine it (i.e. vhost for RabbitMQ, Catalog/Schema for SQL)
             var message = new EndpointUsageReport

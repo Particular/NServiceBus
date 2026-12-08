@@ -30,9 +30,9 @@ class ReportUsageInformationToPlatform : Feature
 
                 var logger = serviceProvider.GetRequiredService<ILogger<UsageReporter>>();
 
-                var processedMessageCounter = serviceProvider.GetRequiredService<ProcessedMessageCounter>();
+                var usageReportingMessageCounter = serviceProvider.GetRequiredService<UsageReportingMessageCounter>();
 
-                return new UsageReporter(servicePlatform.PrimaryInstance, settings, processedMessageCounter, TimeProvider.System, logger);
+                return new UsageReporter(servicePlatform.PrimaryInstance, settings, usageReportingMessageCounter, TimeProvider.System, logger);
             }
         );
 

@@ -19,7 +19,7 @@ public class UsageReporterTests
     UsageReporterSettings settings;
     FakeServicePlatformChannel fakeChannel;
     FakeServicePlatformSender<EndpointUsageReport> fakeUsageReportSender;
-    ProcessedMessageCounter processedMessageCounter;
+    UsageReportingMessageCounter usageReportingMessageCounter;
     UsageReporter usageReporter;
 
     List<EndpointUsageReport> UsageReports => fakeUsageReportSender.SentMessages;
@@ -38,8 +38,8 @@ public class UsageReporterTests
         fakeUsageReportSender = new();
         fakeChannel = new(fakeUsageReportSender);
 
-        processedMessageCounter = new();
-        usageReporter = new(fakeChannel, settings, processedMessageCounter, fakeTimeProvider, NullLogger<UsageReporter>.Instance);
+        usageReportingMessageCounter = new();
+        usageReporter = new(fakeChannel, settings, usageReportingMessageCounter, fakeTimeProvider, NullLogger<UsageReporter>.Instance);
 
         await usageReporter.PerformStartup(null);
     }
@@ -99,7 +99,7 @@ public class UsageReporterTests
     {
         for (var i = 0; i < n; i++)
         {
-            processedMessageCounter.Increment();
+            usageReportingMessageCounter.Increment();
         }
     }
     Task GracefulShutdown(CancellationToken cancellationToken = default) => usageReporter.PerformStop(null, cancellationToken);

@@ -17,7 +17,7 @@ using TransportOperation = Outbox.TransportOperation;
 partial class TransportReceiveToPhysicalMessageConnector(
     IOutboxStorage outboxStorage,
     PipelineMetrics pipelineMetrics,
-    ProcessedMessageCounter processedMessageCounter,
+    UsageReportingMessageCounter usageReportingMessageCounter,
     ILogger<TransportReceiveToPhysicalMessageConnector> logger)
     : IStageForkConnector<ITransportReceiveContext, IIncomingPhysicalMessageContext, IBatchDispatchContext>
 {
@@ -94,7 +94,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         // A duplicate counts only when it still had operations to dispatch.
         if (operations.Length > 0 || deduplicationEntry == null)
         {
-            processedMessageCounter.Increment();
+            usageReportingMessageCounter.Increment();
             pipelineMetrics.RecordCriticalTimeAndTotalProcessed(context);
         }
     }
@@ -127,7 +127,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
             await Dispatch(batchDispatchContext).ConfigureAwait(false);
         }
 
-        processedMessageCounter.Increment();
+        usageReportingMessageCounter.Increment();
         pipelineMetrics.RecordCriticalTimeAndTotalProcessed(context);
     }
 

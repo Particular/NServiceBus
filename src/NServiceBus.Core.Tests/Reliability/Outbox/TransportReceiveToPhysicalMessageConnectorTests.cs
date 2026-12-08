@@ -193,7 +193,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     public async Task Should_still_dispatch_when_outbox_is_disabled()
     {
         var noOpBehavior = new TransportReceiveToPhysicalMessageConnector(
-            new NoOpOutboxStorage(), new PipelineMetrics(fakeMeterFactory, "queue", "disc"), new ProcessedMessageCounter(), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+            new NoOpOutboxStorage(), new PipelineMetrics(fakeMeterFactory, "queue", "disc"), new UsageReportingMessageCounter(), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
 
         var context = CreateContext(fakeBatchPipeline, "id");
 
@@ -229,7 +229,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     {
         await Invoke(CreateContext(fakeBatchPipeline, "id"));
 
-        Assert.That(processedMessageCounter.Count, Is.EqualTo(1));
+        Assert.That(usageReportingMessageCounter.Count, Is.EqualTo(1));
     }
 
     [Test]
@@ -239,7 +239,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
 
         await Invoke(CreateContext(fakeBatchPipeline, "id"));
 
-        Assert.That(processedMessageCounter.Count, Is.Zero);
+        Assert.That(usageReportingMessageCounter.Count, Is.Zero);
     }
 
     [Test]
@@ -250,7 +250,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
 
         await Invoke(CreateContext(fakeBatchPipeline, "id"));
 
-        Assert.That(processedMessageCounter.Count, Is.EqualTo(1));
+        Assert.That(usageReportingMessageCounter.Count, Is.EqualTo(1));
     }
 
     [Test]
@@ -258,13 +258,13 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     {
         Assert.ThrowsAsync<InvalidOperationException>(() => Invoke(CreateContext(fakeBatchPipeline, "id"), _ => throw new InvalidOperationException()));
 
-        Assert.That(processedMessageCounter.Count, Is.Zero);
+        Assert.That(usageReportingMessageCounter.Count, Is.Zero);
     }
 
     [Test]
     public async Task Should_count_processed_message_for_usage_reporting_when_outbox_is_disabled()
     {
-        var counter = new ProcessedMessageCounter();
+        var counter = new UsageReportingMessageCounter();
         var noOpBehavior = new TransportReceiveToPhysicalMessageConnector(
             new NoOpOutboxStorage(), new PipelineMetrics(fakeMeterFactory, "queue", "disc"), counter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
 
@@ -292,9 +292,9 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         fakeBatchPipeline = new FakeBatchPipeline();
         fakeMeterFactory = new TestMeterFactory();
 
-        processedMessageCounter = new ProcessedMessageCounter();
+        usageReportingMessageCounter = new UsageReportingMessageCounter();
 
-        behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), processedMessageCounter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+        behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), usageReportingMessageCounter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
     }
 
     [TearDown]
@@ -303,7 +303,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     Task Invoke(ITransportReceiveContext context, Func<IIncomingPhysicalMessageContext, Task>? next = null) => behavior.Invoke(context, next ?? (_ => Task.CompletedTask));
 
     TransportReceiveToPhysicalMessageConnector behavior;
-    ProcessedMessageCounter processedMessageCounter;
+    UsageReportingMessageCounter usageReportingMessageCounter;
 
     FakeBatchPipeline fakeBatchPipeline;
     FakeOutboxStorage fakeOutbox;
