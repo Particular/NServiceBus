@@ -6,7 +6,7 @@ A serializer implements `IMessageSerializer` and is created by a `SerializationD
 
 Core creates the main serializer and each additional deserializer once, when the endpoint starts:
 
-1. It merges the endpoint settings into the settings registered with the serializer and locks them. When a key is set in both, the endpoint value wins.
+1. It merges the endpoint settings into the settings registered with the serializer and locks them, so that the serializer can read endpoint settings such as `Conventions`. Core's XML serializer does. Store serializer options under keys that only the serializer uses. When endpoint code sets the same key, the endpoint value replaces the serializer's value.
 2. It calls `SerializationDefinition.Configure` with those settings.
 3. It calls the returned factory once with the endpoint's `IMessageMapper`.
 
