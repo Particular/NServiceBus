@@ -67,7 +67,7 @@ flowchart TD
     M --> Q{mode is StartNew?}
     Q -- yes --> T[StartNewTrace = True]
     Q -- no --> D{Delayed delivery?}
-    D -- no --> F[StartNewTrace = False]
+    D -- no --> F[No header: continue]
     D -- yes --> ST{Saga timeout?}
     ST -- yes --> A[SagaTimeoutTraceMode]
     ST -- no --> B[SendOperationTraceMode]
@@ -87,11 +87,10 @@ flowchart TD
   publisher, and the sampling decision of the publisher applies to every subscriber. The pull request
   records the new default and not the reason. Open: confirm the v11 default and record the rationale
   before v11 ships. A user keeps the v10 shape with `PublishTraceMode = TraceMode.StartNew`.
-- The header is written on every send and publish, also when it is `False`. A receiver treats an absent
-  header as "continue", on v10 and on `master`. #7917 writes the header only when it is `True`.
+- The header is written only when a new trace is requested, with the value `True` (#7917). An absent header means "continue", on v10 and on `master`. A header copied from an incoming message is removed.
 - A receiver on an older version honors the header, because the header predates these settings.
 - A `ContinueExistingTraceOnReceive()` on a delayed send is ignored without an error. Accepted for
-  backward compatibility. The method documentation says so.
+  backward compatibility. To continue the trace of delayed sends, set `DelayedDelivery.SendOperationTraceMode` to `ContinueExisting`. The method documentation does not mention this yet.
 - An error queue message always starts a new trace on retry. A ServiceControl retry is a new trace that
   links to the original sender span.
 - The setting names and the enum were renamed once during the work, from `TraceConnector`, `ChildSpan`,

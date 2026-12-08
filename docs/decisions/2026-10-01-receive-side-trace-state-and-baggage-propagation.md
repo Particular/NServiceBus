@@ -70,8 +70,8 @@ Verified against the SDK sources on 2026-09-30:
 No supported SDK delivers baggage end to end. The one SDK that writes baggage does not read it. The header that
 NServiceBus reads is always a superset of what an SDK receive span can carry. RabbitMQ basic headers and Azure
 Service Bus application properties map one to one to NServiceBus headers. The IBM MQ transport has its own spans
-but no propagation. Core owns the trace context there with nothing to compete with, and the receive span is still
-available as the ambient parent, because Core finds the transport activity in the `MessageContext` extensions.
+but no propagation. Core owns the trace context there with nothing to compete with.
+The receive span is the ambient parent only if it is `Activity.Current` when Core starts the incoming span. Core no longer reads a transport activity from the `MessageContext` extensions, see the ADR of 2026-09-23.
 
 ### Constraints of the DistributedContextPropagator path
 
