@@ -24,7 +24,9 @@ Before it calls `Deserialize`, Core sets `NServiceBus.ContentType` to the conten
 
 ## Serialize
 
-Core calls `Serialize` once for each outgoing message, except when a behavior called `SkipSerialization` on the outgoing logical message context. Core then sends an empty body without calling the serializer.
+Core calls `Serialize` once for each outgoing message, except when a behavior called `SkipSerialization` on the outgoing logical message context. Core then sends an empty body and sets neither `NServiceBus.ContentType` nor `NServiceBus.EnclosedMessageTypes`. For example, NServiceBus.Callbacks sends an `int` or enum reply as a header and marks it as a control message, so that the receiver does not deserialize it either.
+
+A behavior that skips serialization should also set `NServiceBus.ControlMessage` to `bool.TrueString`, so that a receiver whose serializer supports zero-length messages skips the message instead of failing on it. Other components also treat the message as a control message. For example, ServiceControl classifies it as a system message.
 
 Core sets `NServiceBus.ContentType` to the serializer's `ContentType` and sets `NServiceBus.EnclosedMessageTypes` itself. The serializer writes only the body.
 
