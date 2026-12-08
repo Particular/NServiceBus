@@ -17,6 +17,13 @@ public interface IMessageSerializer
     string ContentType { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the serializer can deserialize a message from an empty body.
+    /// Some formats, such as protobuf, serialize a message whose fields all have default values to zero bytes.
+    /// When <c>false</c>, a message with an empty body is not passed to the serializer and isn't handled.
+    /// </summary>
+    bool SupportsZeroLengthMessages => false;
+
+    /// <summary>
     /// Serializes the given set of messages into the given stream.
     /// </summary>
     /// <param name="message">Message to serialize.</param>

@@ -3,7 +3,6 @@ namespace NServiceBus.Core.Tests.Pipeline.Incoming;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MessageInterfaces.MessageMapper.Reflection;
@@ -100,16 +99,13 @@ public class DeserializeMessageConnectorZeroLengthTests
 
     static async Task<List<object>> Receive(FakeSerializer mainSerializer, IncomingMessage message, FakeSerializer[] additionalDeserializers = null, bool allowMessageTypeInference = true, CancellationToken cancellationToken = default)
     {
-        // The flag comes from the serializer's SerializationDefinition, which these tests don't build.
-        static MessageDeserializer ToDeserializer(FakeSerializer serializer) => new(serializer, serializer.SupportsZeroLengthMessages);
-
         var registry = new MessageMetadataRegistry();
         registry.Initialize(new Conventions().IsMessageType, true);
         registry.RegisterMessageTypes([typeof(MyMessage)]);
 
         var messageMapper = new MessageMapper();
         var connector = new DeserializeMessageConnector(
-            new MessageDeserializerResolver(ToDeserializer(mainSerializer), (additionalDeserializers ?? []).Select(ToDeserializer)),
+            new MessageDeserializerResolver(mainSerializer, additionalDeserializers ?? []),
             new LogicalMessageFactory(registry, messageMapper),
             registry,
             messageMapper,
