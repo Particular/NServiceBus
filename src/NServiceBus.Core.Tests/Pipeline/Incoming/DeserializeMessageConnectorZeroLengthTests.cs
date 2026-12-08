@@ -47,32 +47,25 @@ public class DeserializeMessageConnectorZeroLengthTests
         }
     }
 
-    [Test]
-    public async Task Should_skip_empty_body_without_enclosed_message_types()
+    [TestCase(null)]
+    [TestCase("Some.Unknown.MessageType")]
+    public void Should_fail_empty_body_without_known_message_type_when_inference_is_disabled(string enclosedMessageTypes)
     {
         var serializer = new FakeSerializer("application/x-protobuf", supportsZeroLengthMessages: true);
 
-        var handled = await Receive(serializer, EmptyMessageWithHeaders(enclosedMessageTypes: null));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(serializer.DeserializeCalls, Is.Zero);
-            Assert.That(handled, Is.Empty);
-        }
+        Assert.ThrowsAsync<MessageDeserializationException>(() => Receive(serializer, EmptyMessageWithHeaders(enclosedMessageTypes), allowMessageTypeInference: false));
+        Assert.That(serializer.DeserializeCalls, Is.Zero);
     }
 
-    [Test]
-    public async Task Should_skip_empty_body_with_unknown_message_type()
+    [TestCase(null)]
+    [TestCase("Some.Unknown.MessageType")]
+    public async Task Should_pass_empty_body_without_known_message_type_to_serializer_when_inference_is_enabled(string enclosedMessageTypes)
     {
         var serializer = new FakeSerializer("application/x-protobuf", supportsZeroLengthMessages: true);
 
-        var handled = await Receive(serializer, EmptyMessageWithHeaders("Some.Unknown.MessageType"));
+        await Receive(serializer, EmptyMessageWithHeaders(enclosedMessageTypes), allowMessageTypeInference: true);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(serializer.DeserializeCalls, Is.Zero);
-            Assert.That(handled, Is.Empty);
-        }
+        Assert.That(serializer.DeserializeCalls, Is.EqualTo(1));
     }
 
     [Test]
@@ -105,7 +98,7 @@ public class DeserializeMessageConnectorZeroLengthTests
         return new IncomingMessage("messageId", headers, ReadOnlyMemory<byte>.Empty);
     }
 
-    static async Task<List<object>> Receive(FakeSerializer mainSerializer, IncomingMessage message, FakeSerializer[] additionalDeserializers = null, CancellationToken cancellationToken = default)
+    static async Task<List<object>> Receive(FakeSerializer mainSerializer, IncomingMessage message, FakeSerializer[] additionalDeserializers = null, bool allowMessageTypeInference = true, CancellationToken cancellationToken = default)
     {
         // The flag comes from the serializer's SerializationDefinition, which these tests don't build.
         static MessageDeserializer ToDeserializer(FakeSerializer serializer) => new(serializer, serializer.SupportsZeroLengthMessages);
@@ -120,7 +113,7 @@ public class DeserializeMessageConnectorZeroLengthTests
             new LogicalMessageFactory(registry, messageMapper),
             registry,
             messageMapper,
-            true,
+            allowMessageTypeInference,
             new PipelineMetrics(new TestMeterFactory(), "queue", "discriminator"));
 
         var context = new TestableIncomingPhysicalMessageContext { Message = message };
