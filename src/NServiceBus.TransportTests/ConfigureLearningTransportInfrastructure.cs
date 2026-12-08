@@ -24,7 +24,7 @@ class ConfigureLearningTransportInfrastructure : IConfigureTransportInfrastructu
             "mainReceiver",
             inputQueueName,
             transportDefinition.SupportsPublishSubscribe,
-            false,
+            true,
             errorQueueName);
 
         var transportInfrastructure = await transportDefinition.Initialize(
