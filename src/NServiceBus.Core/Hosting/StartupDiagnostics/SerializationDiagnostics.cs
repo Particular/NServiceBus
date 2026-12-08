@@ -16,6 +16,7 @@ sealed class MainSerializerDiagnostics
     public required string Type { get; init; }
     public required string Version { get; init; }
     public required string ContentType { get; init; }
+    public required bool SupportsZeroLengthMessages { get; init; }
 }
 
 sealed class AdditionalDeserializerDiagnostics
@@ -23,4 +24,5 @@ sealed class AdditionalDeserializerDiagnostics
     public required string Type { get; init; }
     public required string Version { get; init; }
     public required string ContentType { get; init; }
+    public required bool SupportsZeroLengthMessages { get; init; }
 }

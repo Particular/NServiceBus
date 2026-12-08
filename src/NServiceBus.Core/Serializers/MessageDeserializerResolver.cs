@@ -2,38 +2,39 @@
 
 using System;
 using System.Collections.Generic;
-using Serialization;
 
 class MessageDeserializerResolver
 {
-    public MessageDeserializerResolver(IMessageSerializer mainSerializer, IEnumerable<IMessageSerializer> additionalDeserializers)
+    public MessageDeserializerResolver(MessageDeserializer mainDeserializer, IEnumerable<MessageDeserializer> additionalDeserializers)
     {
-        this.mainSerializer = mainSerializer;
+        this.mainDeserializer = mainDeserializer;
 
         foreach (var additionalDeserializer in additionalDeserializers)
         {
-            if (serializersMap.ContainsKey(additionalDeserializer.ContentType))
+            var contentType = additionalDeserializer.Serializer.ContentType;
+
+            if (deserializersMap.ContainsKey(contentType))
             {
-                throw new Exception($"Multiple deserializers are registered for content-type '{additionalDeserializer.ContentType}'. Remove ambiguous deserializers.");
+                throw new Exception($"Multiple deserializers are registered for content-type '{contentType}'. Remove ambiguous deserializers.");
             }
 
-            serializersMap.Add(additionalDeserializer.ContentType, additionalDeserializer);
+            deserializersMap.Add(contentType, additionalDeserializer);
         }
     }
 
-    public IMessageSerializer Resolve(Dictionary<string, string> headers)
+    public MessageDeserializer Resolve(Dictionary<string, string> headers)
     {
         if (headers.TryGetValue(Headers.ContentType, out var contentType))
         {
-            if (contentType != null && serializersMap.TryGetValue(contentType, out var serializer))
+            if (contentType != null && deserializersMap.TryGetValue(contentType, out var deserializer))
             {
-                return serializer;
+                return deserializer;
             }
         }
 
-        return mainSerializer;
+        return mainDeserializer;
     }
 
-    readonly IMessageSerializer mainSerializer;
-    readonly Dictionary<string, IMessageSerializer> serializersMap = [];
+    readonly MessageDeserializer mainDeserializer;
+    readonly Dictionary<string, MessageDeserializer> deserializersMap = [];
 }

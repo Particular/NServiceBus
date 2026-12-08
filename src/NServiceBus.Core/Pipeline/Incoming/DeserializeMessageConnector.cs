@@ -81,7 +81,9 @@ class DeserializeMessageConnector(
             return [];
         }
 
-        if (physicalMessage.Body.Length == 0)
+        var hasEmptyBody = physicalMessage.Body.IsEmpty;
+
+        if (hasEmptyBody && !physicalMessage.Headers.ContainsKey(Headers.EnclosedMessageTypes))
         {
             log.Debug("Received a message without body. Skipping deserialization.");
             return [];
@@ -115,6 +117,12 @@ class DeserializeMessageConnector(
                     return types;
                 }, messageMetadataRegistry);
 
+            if (hasEmptyBody && messageTypes.Count == 0)
+            {
+                log.Debug("Received a message without body and with an unknown message type. Skipping deserialization.");
+                return [];
+            }
+
             if (messageTypes.Count == 0 && allowContentTypeInference && physicalMessage.GetMessageIntent() != MessageIntent.Publish)
             {
                 log.WarnFormat("Could not determine message type from message header '{0}'. MessageId: {1}", enclosedMessageTypesValue, physicalMessage.MessageId);
@@ -126,7 +134,14 @@ class DeserializeMessageConnector(
             throw new Exception($"Could not determine the message type from the '{Headers.EnclosedMessageTypes}' header and message type inference from the message body has been disabled. Ensure the header is set or enable message type inference.");
         }
 
-        var messageSerializer = deserializerResolver.Resolve(physicalMessage.Headers);
+        var messageDeserializer = deserializerResolver.Resolve(physicalMessage.Headers);
+        var messageSerializer = messageDeserializer.Serializer;
+
+        if (hasEmptyBody && !messageDeserializer.SupportsZeroLengthMessages)
+        {
+            log.Debug("Received a message without body. Skipping deserialization because the serializer doesn't support zero-length messages.");
+            return [];
+        }
 
         mapper.Initialize(messageTypes);
 

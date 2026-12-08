@@ -13,12 +13,12 @@ public class MessageDeserializerResolverTests
     [TestCase(ContentTypes.Json)]
     public void RetrievesSerializerByContentType(string contentType)
     {
-        var expectedResolver = new FakeSerializer(contentType);
-        var resolver = new MessageDeserializerResolver(new FakeSerializer("default"), new IMessageSerializer[]
+        var expectedResolver = Deserializer(contentType);
+        var resolver = new MessageDeserializerResolver(Deserializer("default"), new MessageDeserializer[]
         {
-            new FakeSerializer("some/content/type"),
+            Deserializer("some/content/type"),
             expectedResolver,
-            new FakeSerializer("another/content/type")
+            Deserializer("another/content/type")
         });
 
         var headers = new Dictionary<string, string>
@@ -32,10 +32,10 @@ public class MessageDeserializerResolverTests
     [Test]
     public void UnknownContentTypeFallsBackToDefaultSerialization()
     {
-        var mainSerializer = new FakeSerializer(ContentTypes.Xml);
-        var resolver = new MessageDeserializerResolver(mainSerializer, new IMessageSerializer[]
+        var mainSerializer = Deserializer(ContentTypes.Xml);
+        var resolver = new MessageDeserializerResolver(mainSerializer, new MessageDeserializer[]
         {
-            new FakeSerializer(ContentTypes.Json)
+            Deserializer(ContentTypes.Json)
         });
 
         var headers = new Dictionary<string, string>
@@ -50,10 +50,10 @@ public class MessageDeserializerResolverTests
     [Test]
     public void NoContentTypeFallsBackToDefaultSerialization()
     {
-        var mainSerializer = new FakeSerializer(ContentTypes.Xml);
-        var resolver = new MessageDeserializerResolver(mainSerializer, new IMessageSerializer[]
+        var mainSerializer = Deserializer(ContentTypes.Xml);
+        var resolver = new MessageDeserializerResolver(mainSerializer, new MessageDeserializer[]
         {
-            new FakeSerializer(ContentTypes.Json)
+            Deserializer(ContentTypes.Json)
         });
 
         var serializer = resolver.Resolve([]);
@@ -65,10 +65,10 @@ public class MessageDeserializerResolverTests
     [TestCase("")]
     public void EmptyContentTypeFallsBackToDefaultSerialization(string headerValue)
     {
-        var mainSerializer = new FakeSerializer(ContentTypes.Xml);
-        var resolver = new MessageDeserializerResolver(mainSerializer, new IMessageSerializer[]
+        var mainSerializer = Deserializer(ContentTypes.Xml);
+        var resolver = new MessageDeserializerResolver(mainSerializer, new MessageDeserializer[]
         {
-            new FakeSerializer(ContentTypes.Json)
+            Deserializer(ContentTypes.Json)
         });
 
         var serializer = resolver.Resolve(new Dictionary<string, string>()
@@ -82,15 +82,17 @@ public class MessageDeserializerResolverTests
     [Test]
     public void MultipleDeserializersWithSameContentTypeShouldThrowException()
     {
-        var deserializer1 = new FakeSerializer("my/content/type");
-        var deserializer2 = new FakeSerializer("my/content/type");
+        var deserializer1 = Deserializer("my/content/type");
+        var deserializer2 = Deserializer("my/content/type");
 
-        Assert.That(() => new MessageDeserializerResolver(new FakeSerializer("xml"), new IMessageSerializer[]
+        Assert.That(() => new MessageDeserializerResolver(Deserializer("xml"), new MessageDeserializer[]
         {
             deserializer1,
             deserializer2
-        }), Throws.Exception.TypeOf<Exception>().And.Message.Contains($"Multiple deserializers are registered for content-type '{deserializer1.ContentType}'. Remove ambiguous deserializers."));
+        }), Throws.Exception.TypeOf<Exception>().And.Message.Contains($"Multiple deserializers are registered for content-type '{deserializer1.Serializer.ContentType}'. Remove ambiguous deserializers."));
     }
+
+    static MessageDeserializer Deserializer(string contentType) => new(new FakeSerializer(contentType), false);
 
     class FakeSerializer : IMessageSerializer
     {
