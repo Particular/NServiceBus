@@ -35,8 +35,7 @@
     <RemoveSourceFileFromPackage Include="TransportTestsShippedSourceFilesApproval.cs" />
     <RemoveSourceFileFromPackage Include="TransportTestPolicy.cs" />
     <RemoveSourceFileFromPackage Include="TransportTestsConfiguration.cs" />
-    <!-- Cover the CreateSender helpers on the learning transport without adding shared tests that every transport must pass -->
-    <RemoveSourceFileFromPackage Include="When_dispatching_delayed_retry_from_a_sender.cs" />
+    <!-- Covers the CreateSender helpers on the learning transport without adding a shared test that every transport must pass -->
     <RemoveSourceFileFromPackage Include="When_sending_before_the_receiver_starts.cs" />
   </ItemGroup>
 
