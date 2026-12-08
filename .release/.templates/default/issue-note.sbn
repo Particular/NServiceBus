@@ -1,0 +1,1 @@
+- [__#{{ issue.public_number }}__]({{ issue.html_url }}) {{ issue.title }}
