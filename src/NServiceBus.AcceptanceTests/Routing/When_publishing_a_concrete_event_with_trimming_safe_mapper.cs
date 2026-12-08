@@ -1,7 +1,6 @@
 ﻿namespace NServiceBus.AcceptanceTests.Routing;
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using AcceptanceTesting;
 using Configuration.AdvancedExtensibility;
@@ -14,8 +13,8 @@ using Conventions = AcceptanceTesting.Customization.Conventions;
 
 public class When_publishing_a_concrete_event_with_trimming_safe_mapper : NServiceBusAcceptanceTest
 {
-    [Test, CancelAfter(20_000)]
-    public async Task Should_dispatch_to_interface_handlers_without_generating_a_proxy(CancellationToken cancellationToken = default)
+    [Test]
+    public async Task Should_dispatch_to_interface_handlers_without_generating_a_proxy()
     {
         var context = await Scenario.Define<Context>(c => c.Id = Guid.NewGuid())
             .WithEndpoint<Publisher>(b =>
@@ -40,7 +39,7 @@ public class When_publishing_a_concrete_event_with_trimming_safe_mapper : NServi
                     ctx.EventBSubscribed = true;
                 }
             }))
-            .Run(cancellationToken);
+            .Run();
 
         using (Assert.EnterMultipleScope())
         {

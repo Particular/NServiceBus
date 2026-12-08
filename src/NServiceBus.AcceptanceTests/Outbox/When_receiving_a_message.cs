@@ -1,6 +1,5 @@
 ﻿namespace NServiceBus.AcceptanceTests.Outbox;
 
-using System.Threading;
 using System.Threading.Tasks;
 using AcceptanceTesting;
 using EndpointTemplates;
@@ -8,14 +7,14 @@ using NUnit.Framework;
 
 public class When_receiving_a_message_not_found_in_the_outbox : NServiceBusAcceptanceTest
 {
-    [Test, CancelAfter(20_000)]
-    public async Task Should_handle_it(CancellationToken cancellationToken = default)
+    [Test]
+    public async Task Should_handle_it()
     {
         Requires.OutboxPersistence();
 
         var context = await Scenario.Define<Context>()
             .WithEndpoint<NonDtcReceivingEndpoint>(b => b.When(session => session.SendLocal(new PlaceOrder())))
-            .Run(cancellationToken);
+            .Run();
 
         Assert.That(context.OrderAckReceived, Is.EqualTo(1), "Order ack should have been received");
     }

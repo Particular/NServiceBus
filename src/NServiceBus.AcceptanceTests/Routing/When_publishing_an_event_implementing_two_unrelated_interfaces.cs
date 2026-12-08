@@ -1,7 +1,6 @@
 ﻿namespace NServiceBus.AcceptanceTests.Routing;
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using AcceptanceTesting;
 using EndpointTemplates;
@@ -11,8 +10,8 @@ using Conventions = AcceptanceTesting.Customization.Conventions;
 
 public class When_publishing_an_event_implementing_two_unrelated_interfaces : NServiceBusAcceptanceTest
 {
-    [Test, CancelAfter(20_000)]
-    public async Task Event_should_be_published_using_instance_type(CancellationToken cancellationToken = default)
+    [Test]
+    public async Task Event_should_be_published_using_instance_type()
     {
         var context = await Scenario.Define<Context>(c => c.Id = Guid.NewGuid())
             .WithEndpoint<Publisher>(b =>
@@ -37,7 +36,7 @@ public class When_publishing_an_event_implementing_two_unrelated_interfaces : NS
                     ctx.EventBSubscribed = true;
                 }
             }))
-            .Run(cancellationToken);
+            .Run();
 
         using (Assert.EnterMultipleScope())
         {

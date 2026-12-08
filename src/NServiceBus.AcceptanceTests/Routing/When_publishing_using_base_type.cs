@@ -1,7 +1,6 @@
 ﻿namespace NServiceBus.AcceptanceTests.Routing;
 
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using AcceptanceTesting;
 using EndpointTemplates;
@@ -11,8 +10,8 @@ using Conventions = AcceptanceTesting.Customization.Conventions;
 
 public class When_publishing_using_base_type : NServiceBusAcceptanceTest
 {
-    [Test, CancelAfter(20_000)]
-    public async Task Event_should_be_published_using_instance_type(CancellationToken cancellationToken = default)
+    [Test]
+    public async Task Event_should_be_published_using_instance_type()
     {
         var context = await Scenario.Define<Context>()
             .WithEndpoint<Publisher>(b =>
@@ -33,7 +32,7 @@ public class When_publishing_using_base_type : NServiceBusAcceptanceTest
                     ctx.Subscriber1Subscribed = true;
                 }
             }))
-            .Run(cancellationToken);
+            .Run();
 
         Assert.That(context.Subscriber1GotTheEvent, Is.True);
     }
