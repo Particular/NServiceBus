@@ -26,7 +26,6 @@ public abstract class NServiceBusTransportTest
     public void SetUp()
     {
         testId = Guid.NewGuid().ToString();
-        testName = FormatTestName(GetType());
 
         LogFactory.LogItems.Clear();
 
@@ -35,7 +34,6 @@ public abstract class NServiceBusTransportTest
         configurer = null;
         testCancellationTokenSource = Debugger.IsAttached ? new CancellationTokenSource() : new CancellationTokenSource(TestTimeout);
         receiver = null;
-        senders = [];
         registrations = [];
         CustomizeTransportDefinition = _ => { };
     }
@@ -45,10 +43,6 @@ public abstract class NServiceBusTransportTest
     {
         await StopPump();
         await (transportInfrastructure != null ? transportInfrastructure.Shutdown() : Task.CompletedTask);
-        foreach (var sender in senders)
-        {
-            await sender.Shutdown();
-        }
         await (configurer != null ? configurer.Cleanup() : Task.CompletedTask);
         foreach (var registration in registrations)
         {
@@ -78,6 +72,8 @@ public abstract class NServiceBusTransportTest
         onError = onError ?? throw new ArgumentNullException(nameof(onError));
 
         configurer = TransportTestsConfiguration.Current.CreateTransportConfiguration();
+
+        var testName = GetTestName();
 
         InputQueueName = configurer.GetInputQueueName(testName, transactionMode);
         ErrorQueueName = configurer.GetErrorQueueName(testName, transactionMode);
@@ -122,50 +118,6 @@ public abstract class NServiceBusTransportTest
                 context.Headers.Contains(TestIdHeaderName, testId) ? onError(context, token) : Task.FromResult(ErrorHandleResult.Handled),
             cancellationToken);
 
-        RestartTestTimeout();
-    }
-
-    /// <summary>
-    /// Initializes a send-only transport with installers enabled and the given sending addresses, the way core
-    /// registers the error and audit queues, and returns its dispatcher. <see cref="TearDown"/> shuts the transport down.
-    /// The transport definition comes from a separate <see cref="IConfigureTransportInfrastructure"/> instance,
-    /// on which only <see cref="IConfigureTransportInfrastructure.CreateTransportDefinition"/> is called.
-    /// </summary>
-    protected async Task<IMessageDispatcher> CreateSender(string[] sendingAddresses, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(sendingAddresses);
-
-        var hostSettings = new HostSettings(
-            $"{testName}Sender",
-            string.Empty,
-            new StartupDiagnosticEntries(),
-            (message, ex, _) =>
-            {
-                testCancellationTokenSource.Cancel();
-                Assert.Fail($"{message}{Environment.NewLine}{ex}");
-            },
-            true);
-
-        var transportDefinition = TransportTestsConfiguration.Current.CreateTransportConfiguration().CreateTransportDefinition();
-        CustomizeTransportDefinition(transportDefinition);
-
-        var sender = await transportDefinition.Initialize(hostSettings, [], sendingAddresses, cancellationToken);
-        senders.Add(sender);
-
-        RestartTestTimeout();
-
-        return sender.Dispatcher;
-    }
-
-    /// <summary>
-    /// Gets the input queue name that <see cref="Initialize"/> uses for the given transaction mode, so a test can
-    /// refer to the queue before the receiver exists.
-    /// </summary>
-    protected string GetInputQueueName(TransportTransactionMode transactionMode) =>
-        TransportTestsConfiguration.Current.CreateTransportConfiguration().GetInputQueueName(testName, transactionMode);
-
-    void RestartTestTimeout()
-    {
         if (!Debugger.IsAttached)
         {
             testCancellationTokenSource.CancelAfter(TestTimeout);
@@ -209,31 +161,8 @@ public abstract class NServiceBusTransportTest
         DispatchProperties dispatchProperties = null,
         DispatchConsistency dispatchConsistency = DispatchConsistency.Default,
         byte[] body = null,
-        CancellationToken cancellationToken = default) =>
-        SendMessage(transportInfrastructure.Dispatcher, addressTag, headers, transportTransaction, dispatchProperties, dispatchConsistency, body, cancellationToken);
-
-    /// <summary>
-    /// Sends a message through the given dispatcher, for example one returned by <see cref="CreateSender"/>.
-    /// </summary>
-    protected Task SendMessage(
-        IMessageDispatcher dispatcher,
-        string address,
-        Dictionary<string, string> headers = null,
-        CancellationToken cancellationToken = default) =>
-        SendMessage(dispatcher, new UnicastAddressTag(address), headers, null, null, DispatchConsistency.Default, null, cancellationToken);
-
-    Task SendMessage(
-        IMessageDispatcher dispatcher,
-        AddressTag addressTag,
-        Dictionary<string, string> headers,
-        TransportTransaction transportTransaction,
-        DispatchProperties dispatchProperties,
-        DispatchConsistency dispatchConsistency,
-        byte[] body,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(dispatcher);
-
         var messageId = Guid.NewGuid().ToString();
         var message = new OutgoingMessage(messageId, headers ?? [], body ?? []);
 
@@ -243,9 +172,8 @@ public abstract class NServiceBusTransportTest
 
         var transportOperation = new TransportOperation(message, addressTag, dispatchProperties, dispatchConsistency);
 
-        return dispatcher.Dispatch(new TransportOperations(transportOperation), transportTransaction, cancellationToken);
+        return transportInfrastructure.Dispatcher.Dispatch(new TransportOperations(transportOperation), transportTransaction, cancellationToken);
     }
-
     protected void OnTestTimeout(Action onTimeoutAction)
         => registrations.Add(testCancellationTokenSource.Token.Register(onTimeoutAction));
 
@@ -295,11 +223,6 @@ public abstract class NServiceBusTransportTest
             frame = new StackFrame(++index);
         }
 
-        return FormatTestName(type);
-    }
-
-    static string FormatTestName(Type type)
-    {
         var classCallingUs = type.FullName.Split('.').Last();
 
         var testName = classCallingUs.Split('+').First();
@@ -319,22 +242,20 @@ public abstract class NServiceBusTransportTest
     protected string ErrorQueueName;
     protected static readonly TransportTestLoggerFactory LogFactory;
     /// <summary>
-    /// The time a test has to complete. It starts when the test starts, and again each time <see cref="Initialize"/>,
-    /// <see cref="StartPump"/>, or <see cref="CreateSender"/> finishes setting up infrastructure, so the time a
-    /// transport needs to create queues and other resources does not count against the test.
+    /// The time a test has to complete. It starts when the test starts, and again when <see cref="Initialize"/> or
+    /// <see cref="StartPump"/> finishes setting up infrastructure, so the time a transport needs to create queues and
+    /// other resources does not count against the test.
     /// </summary>
     protected static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
     protected Action<TransportDefinition> CustomizeTransportDefinition;
     protected IMessageReceiver receiver;
 
     string testId;
-    string testName;
 
     CancellationTokenSource testCancellationTokenSource;
     IConfigureTransportInfrastructure configurer;
     List<CancellationTokenRegistration> registrations;
     TransportInfrastructure transportInfrastructure;
-    List<TransportInfrastructure> senders;
 
     const string TestIdHeaderName = "TransportTest.TestId";
 }
