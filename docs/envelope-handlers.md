@@ -45,7 +45,7 @@ The envelope handler writes the unwrapped body to `bodyWriter`. Core creates one
 - The writer rents memory from `ArrayPool<byte>.Shared` the first time an envelope handler writes to it. A message that no envelope handler writes to rents nothing.
 - Core clears the writer before it calls the next envelope handler, so data from an envelope handler that returned `null` or threw does not reach the next one.
 - Core returns the memory to the pool when message processing ends: after the incoming pipeline and the `ReceivePipelineCompleted` notification complete, or when the pipeline throws. The unwrapped `IncomingMessage.Body` is valid only until then. Code that keeps the body longer, such as background work started from a message handler, has to copy it.
-- When a handler returns headers without writing a body, the message has an empty body. Core skips deserialization for an empty body, so no message handler runs.
+- When a handler returns headers without writing a body, the message has an empty body. When the serializer that Core selects for the message sets `SerializationDefinition.SupportsZeroLengthMessages`, Core deserializes the empty body like any other body. Otherwise, Core skips deserialization and no message handler runs.
 
 ## Envelope handler instances
 
