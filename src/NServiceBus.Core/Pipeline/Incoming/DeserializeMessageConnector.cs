@@ -81,7 +81,9 @@ class DeserializeMessageConnector(
             return [];
         }
 
-        if (physicalMessage.Body.Length == 0)
+        var messageSerializer = deserializerResolver.Resolve(physicalMessage.Headers);
+
+        if (physicalMessage.Body.IsEmpty && !messageSerializer.SupportsZeroLengthMessages)
         {
             log.Debug("Received a message without body. Skipping deserialization.");
             return [];
@@ -99,7 +101,7 @@ class DeserializeMessageConnector(
                     foreach (var messageTypeRange in keySpan.Split(EnclosedMessageTypeSeparator))
                     {
                         ReadOnlySpan<char> messageTypeSpan = keySpan[messageTypeRange].Trim();
-                        if (DoesTypeHaveImplAddedByVersion3(messageTypeSpan))
+                        if (messageTypeSpan.IsEmpty || DoesTypeHaveImplAddedByVersion3(messageTypeSpan))
                         {
                             continue;
                         }
@@ -125,8 +127,6 @@ class DeserializeMessageConnector(
         {
             throw new Exception($"Could not determine the message type from the '{Headers.EnclosedMessageTypes}' header and message type inference from the message body has been disabled. Ensure the header is set or enable message type inference.");
         }
-
-        var messageSerializer = deserializerResolver.Resolve(physicalMessage.Headers);
 
         mapper.Initialize(messageTypes);
 

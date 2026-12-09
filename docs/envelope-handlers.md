@@ -8,7 +8,7 @@ Core runs the envelope handlers for every message that the main receiver and the
 
 Every retry calls `OnMessage` again and unwraps the message again. A message retried from ServiceControl carries `ServiceControl.Retry.UniqueMessageId` and `ServiceControl.Retry.AcknowledgementQueue` in its transport headers. Core reads them from the returned headers to acknowledge the retry, so an envelope handler that drops them leaves the message marked as failed in ServiceControl. See [The returned headers](#the-returned-headers).
 
-Core starts the incoming pipeline activity from the transport context and the transport headers before it runs the envelope handlers. Trace context inside the envelope, such as `traceparent`, `tracestate`, or baggage, does not reach the activity, even when an envelope handler copies it into the returned headers. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the transport headers.
+Core starts the incoming pipeline activity after it runs the envelope handlers, from the unwrapped headers. Trace context that an envelope handler copies into the returned headers, such as `NServiceBus.TraceParent`, `traceparent`, `tracestate`, or baggage, becomes the context of the activity. Tags that Core promotes from NServiceBus headers, such as `nservicebus.message_id`, also come from the unwrapped headers. The time spent in the envelope handlers is not part of the activity, and a span that an envelope handler starts is not a child of it.
 
 ## Order and fallback
 
@@ -45,7 +45,7 @@ The envelope handler writes the unwrapped body to `bodyWriter`. Core creates one
 - The writer rents memory from `ArrayPool<byte>.Shared` the first time an envelope handler writes to it. A message that no envelope handler writes to rents nothing.
 - Core clears the writer before it calls the next envelope handler, so data from an envelope handler that returned `null` or threw does not reach the next one.
 - Core returns the memory to the pool when message processing ends: after the incoming pipeline and the `ReceivePipelineCompleted` notification complete, or when the pipeline throws. The unwrapped `IncomingMessage.Body` is valid only until then. Code that keeps the body longer, such as background work started from a message handler, has to copy it.
-- When a handler returns headers without writing a body, the message has an empty body. Core skips deserialization for an empty body, so no message handler runs.
+- When a handler returns headers without writing a body, the message has an empty body. When the serializer that Core selects for the message sets `IMessageSerializer.SupportsZeroLengthMessages`, Core deserializes the empty body like any other body. Otherwise, Core skips deserialization and no message handler runs.
 
 ## Envelope handler instances
 

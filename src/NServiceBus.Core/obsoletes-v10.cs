@@ -684,20 +684,20 @@ namespace NServiceBus
     //   defaults (0, 5, 10, 25, ... 10000) that are meant for milliseconds. This changes the exported buckets.
     //   https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-advisory-parameters
     // - The counters declare count units ({message}, {retry} for the retry counters, {attempt} for envelope
-    //   unwrapping) instead of none.
+    //   unwrapping and processing attempts) instead of none.
+    //   https://opentelemetry.io/docs/specs/semconv/general/metrics/#instrument-units
     // - `nservicebus.envelope.unwrapped` becomes `nservicebus.envelope.unwrap_attempts` and counts every envelope handler
     //   invocation, with `error.type` on the failed ones, instead of adding 0 on success and 1 on failure.
     //   https://opentelemetry.io/docs/specs/semconv/general/recording-errors/#recording-errors-on-metrics
     // - `nservicebus.messaging.successes` and `nservicebus.messaging.failures` are replaced by
     //   `nservicebus.messaging.processing_attempts`, recorded once per attempt when the receive pipeline completes or
     //   fails, with `error.type` on the failed ones. Deduplicated outbox messages count as attempts without error.type,
-    //   and attempts canceled through the receive cancellation token (typically at shutdown) count with
-    //   `error.type` System.OperationCanceledException.
+    //   and attempts canceled through the receive cancellation token (typically at shutdown) count with the
+    //   type of the cancellation exception as `error.type`, e.g. System.Threading.Tasks.TaskCanceledException.
     // - `nservicebus.messaging.fetches` is no longer emitted: it counted the same attempts as
     //   `nservicebus.messaging.processing_attempts`, recorded at the same point, with fewer tags.
     // - Every counter records 0 once at endpoint start, with only the queue and discriminator tags, so it can be
     //   discovered in metrics backends before its first real measurement. Histograms are not seeded.
-    //   https://opentelemetry.io/docs/specs/semconv/general/metrics/#instrument-units
     // - The outbox deduplication span tag is named `nservicebus.outbox.deduplicated_message` instead of
     //   `nservicebus.outbox.deduplicate-message`, following the OpenTelemetry attribute naming rules
     //   (snake_case within a dot-delimited component, no hyphens).
@@ -887,7 +887,7 @@ namespace NServiceBus
     // V11BehaviorSwitch.UseV11Behavior is off.
     static class LegacyExecutionResultTag
     {
-        // The tag is going away, so a user cannot override it through IMetricsTags.
+        // Like any tag, a user can override it for one instrument through IMetricsTags.AddOrOverride.
         public static void Add(ref TagList tags, Exception? error = null)
         {
             if (!V11BehaviorSwitch.UseV11Behavior)

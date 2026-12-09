@@ -26,6 +26,7 @@ This section points to sources that explain why the repository is designed the w
 
 These pages describe what core expects from, and guarantees to, transports, persisters, serializers, envelope handlers, and native integrations. Downstream repositories link to this section from their own `docs/README.md`, so add each new contract page here.
 
+- [Acceptance test time limits](acceptance-test-time-limits.md) — how long the shared acceptance tests allow each scenario phase, including endpoint setup and shutdown, and why shipped tests do not use `[CancelAfter]`
 - [Enclosed message types](enclosed-message-types.md) — what format `NServiceBus.EnclosedMessageTypes` has, and how core resolves its entries to message types with and without dynamic type loading
 - [Envelope handlers](envelope-handlers.md) — what core guarantees to an `IEnvelopeHandler` about order, fallback, the body buffer's lifetime, and which receivers unwrap, and what recoverability and audit see of an unwrapped message
 - [Infrastructure setup](infrastructure-setup.md) — what `HostSettings.SetupInfrastructure` and `sendingAddresses` contain, why sending addresses and error queues bypass `ToTransportAddress`, which native resources a transport creates when installers are enabled, how the publish/subscribe topology divides into event topics and subscriptions, what subscribing and unsubscribing create and delete, and why subscribers create event topics
@@ -33,6 +34,7 @@ These pages describe what core expects from, and guarantees to, transports, pers
 - [Message dispatchers](message-dispatchers.md) — what core expects from an `IMessageDispatcher` for batching, dispatch consistency, delivery properties, and replayed operations
 - [Message receivers](message-receivers.md) — what core expects from an `IMessageReceiver` for concurrency, changing concurrency, stopping, cancellation, and long-running handlers, and what core calls when an endpoint does not reach the running state
 - [Recoverability](recoverability.md) — what core expects from a transport when `OnMessage` fails: building the `ErrorContext`, counting failures, acting on `ErrorHandleResult`, dispatching from `OnError`, and handling an `OnError` failure
+- [Serializers](serializers.md) — when Core creates and calls an `IMessageSerializer`, how it chooses one for an incoming message, which messages it does not deserialize, and what it expects from `Serialize` and `Deserialize`
 - [Trimming and Native AOT](trimming-and-aot.md) — what Core supports under trimming and Native AOT, how CI verifies it, and when downstream components should claim compatibility or only enable the analyzers
 
 ## Guidelines

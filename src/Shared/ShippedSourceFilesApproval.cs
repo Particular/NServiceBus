@@ -65,7 +65,7 @@ static class ShippedSourceFilesApproval
         return string.Join("\n", shippedFiles);
     }
 
-    static string FindProjectDirectory()
+    public static string FindProjectDirectory()
     {
         var directory = TestContext.CurrentContext.TestDirectory;
         while (directory != null)

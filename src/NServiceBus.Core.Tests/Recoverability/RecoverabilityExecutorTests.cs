@@ -304,7 +304,7 @@ public class RecoverabilityExecutorTests
     {
         readonly ActivityFactory inner = new(new InstrumentationOptions());
 
-        public Activity StartIncomingPipelineActivity(MessageContext context) => inner.StartIncomingPipelineActivity(context);
+        public Activity StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress) => inner.StartIncomingPipelineActivity(message, receiveAddress);
         public Activity StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext) => inner.StartOutgoingPipelineActivity(activityName, displayName, outgoingContext);
         public Activity StartHandlerActivity(MessageHandler messageHandler) => inner.StartHandlerActivity(messageHandler);
         public Activity StartRecoverabilityActivity(ErrorContext context) => inner.StartRecoverabilityActivity(context);

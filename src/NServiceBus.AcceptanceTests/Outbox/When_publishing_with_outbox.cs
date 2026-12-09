@@ -12,8 +12,8 @@ using NUnit.Framework;
 
 public class When_publishing_with_outbox : NServiceBusAcceptanceTest
 {
-    [Test, CancelAfter(10_000)]
-    public async Task Should_be_delivered_to_all_subscribers(CancellationToken cancellationToken = default)
+    [Test]
+    public async Task Should_be_delivered_to_all_subscribers()
     {
         Requires.OutboxPersistence();
 
@@ -52,7 +52,7 @@ public class When_publishing_with_outbox : NServiceBusAcceptanceTest
                     ctx.AddTrace("Subscriber2 has now asked to be subscribed to MyEvent");
                 }
             }))
-            .Run(cancellationToken);
+            .Run();
 
         using (Assert.EnterMultipleScope())
         {

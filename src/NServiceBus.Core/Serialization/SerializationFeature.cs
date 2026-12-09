@@ -43,7 +43,8 @@ sealed class SerializationFeature : Feature
             {
                 Type = deserializerType.FullName!,
                 Version = FileVersionRetriever.GetFileVersion(deserializerType),
-                ContentType = deserializer.ContentType
+                ContentType = deserializer.ContentType,
+                SupportsZeroLengthMessages = deserializer.SupportsZeroLengthMessages
             });
         }
 
@@ -66,7 +67,8 @@ sealed class SerializationFeature : Feature
             {
                 Type = mainSerializerAndDefinition.Item1.GetType().FullName!,
                 Version = FileVersionRetriever.GetFileVersion(mainSerializerAndDefinition.Item1.GetType()),
-                ContentType = mainSerializer.ContentType
+                ContentType = mainSerializer.ContentType,
+                SupportsZeroLengthMessages = mainSerializer.SupportsZeroLengthMessages
             },
             AdditionalDeserializers = additionalDeserializerDiagnostics,
             AllowMessageTypeInference = allowMessageTypeInference

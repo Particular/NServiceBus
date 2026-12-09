@@ -1,5 +1,7 @@
 namespace NServiceBus.AcceptanceTests;
 
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Particular.Approvals;
 
@@ -24,4 +26,17 @@ public class AcceptanceTestsShippedSourceFilesApproval : NServiceBusAcceptanceTe
 {
     [Test]
     public void ApproveShippedSourceFiles() => Approver.Verify(ShippedSourceFilesApproval.GetShippedFiles());
+
+    [Test]
+    public void ShippedTestsDoNotUseCancelAfter()
+    {
+        var projectDirectory = ShippedSourceFilesApproval.FindProjectDirectory();
+
+        var offenders = ShippedSourceFilesApproval.GetShippedFiles()
+            .Split('\n')
+            .Where(file => File.ReadAllText(Path.Combine(projectDirectory, file)).Contains("CancelAfter"))
+            .ToArray();
+
+        Assert.That(offenders, Is.Empty, "A [CancelAfter] budget includes endpoint setup and shutdown, which take longer on some transports. See docs/acceptance-test-time-limits.md.");
+    }
 }
