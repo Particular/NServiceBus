@@ -30,9 +30,7 @@ class MainPipelineExecutor(
             using var incomingMessageHandle = envelopeUnwrapper.UnwrapEnvelope(messageContext);
             IncomingMessage message = incomingMessageHandle;
 
-            // The span starts after unwrapping, so trace context and tags come from the message inside the envelope.
-            // Unwrapping is not part of the span. See 2025-10-01-unwrap-envelopes-in-core-before-the-incoming-pipeline.md
-            using var activity = activityFactory.StartIncomingPipelineActivity(messageContext, message.Headers);
+            using var activity = activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress);
 
             var metricTags = messageContext.MetricTags;
 

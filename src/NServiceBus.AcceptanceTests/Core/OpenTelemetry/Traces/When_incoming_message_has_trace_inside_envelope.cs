@@ -62,7 +62,6 @@ public class When_incoming_message_has_trace_inside_envelope : OpenTelemetryAcce
         }
     }
 
-    // Simulates an envelope format that carries the trace context inside the envelope, not as transport headers.
     class MoveTraceHeadersIntoEnvelopeBehavior : Behavior<IDispatchContext>
     {
         public override Task Invoke(IDispatchContext context, Func<Task> next)

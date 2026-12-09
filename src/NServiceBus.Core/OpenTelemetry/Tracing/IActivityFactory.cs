@@ -3,7 +3,6 @@
 namespace NServiceBus;
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using Extensibility;
@@ -12,8 +11,7 @@ using Transport;
 
 interface IActivityFactory
 {
-    // headers are the message headers after envelope unwrapping, see 2025-10-01-unwrap-envelopes-in-core-before-the-incoming-pipeline.md
-    Activity? StartIncomingPipelineActivity(MessageContext context, Dictionary<string, string> headers);
+    Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress);
     Activity? StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext);
     Activity? StartHandlerActivity(MessageHandler messageHandler);
     Activity? StartRecoverabilityActivity(ErrorContext context);
