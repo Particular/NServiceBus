@@ -134,13 +134,13 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         return false;
     }
 
-    public Activity? StartIncomingPipelineActivity(MessageContext context)
+    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress)
     {
         var activity = StartActivityFromIncomingMessage(
             ActivitySources.Main,
             ActivityNames.IncomingMessageActivityName,
-            context.Headers,
-            context.NativeMessageId);
+            message.Headers,
+            message.NativeMessageId);
 
         if (activity is null)
         {
@@ -150,7 +150,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         // An endpoint has a handful of receive addresses (main, instance-specific, satellites), so the name is
         // built once per address instead of once per message. Remove the switch check in v11, see obsoletes-v10.cs.
         activity.DisplayName = V11BehaviorSwitch.UseV11Behavior
-            ? processDisplayNames.GetOrAdd(context.ReceiveAddress, static address => $"{ActivityDisplayNames.ProcessOperation} {address}")
+            ? processDisplayNames.GetOrAdd(receiveAddress, static address => $"{ActivityDisplayNames.ProcessOperation} {address}")
             : ActivityDisplayNames.ProcessMessage;
 
         return activity;

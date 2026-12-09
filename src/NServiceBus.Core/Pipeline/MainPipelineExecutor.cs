@@ -24,13 +24,13 @@ class MainPipelineExecutor(
     {
         var pipelineStartedAt = DateTimeOffset.UtcNow;
 
-        using var activity = activityFactory.StartIncomingPipelineActivity(messageContext);
-
         var childScope = rootBuilder.CreateAsyncScope();
         await using (childScope.ConfigureAwait(false))
         {
             using var incomingMessageHandle = envelopeUnwrapper.UnwrapEnvelope(messageContext);
             IncomingMessage message = incomingMessageHandle;
+
+            using var activity = activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress);
 
             var metricTags = messageContext.MetricTags;
 
