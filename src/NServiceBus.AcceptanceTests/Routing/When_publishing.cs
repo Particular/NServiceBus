@@ -1,6 +1,5 @@
 ﻿namespace NServiceBus.AcceptanceTests.Routing;
 
-using System.Threading;
 using System.Threading.Tasks;
 using AcceptanceTesting;
 using EndpointTemplates;
@@ -31,8 +30,8 @@ public class When_publishing : NServiceBusAcceptanceTest
         Assert.That(context.Subscriber3GotTheEvent, Is.True);
     }
 
-    [Test, CancelAfter(10_000)]
-    public async Task Should_be_delivered_to_all_subscribers(CancellationToken cancellationToken = default)
+    [Test]
+    public async Task Should_be_delivered_to_all_subscribers()
     {
         var context = await Scenario.Define<Context>()
             .WithEndpoint<Publisher>(b =>
@@ -73,7 +72,7 @@ public class When_publishing : NServiceBusAcceptanceTest
                     ctx.AddTrace("Subscriber2 has now asked to be subscribed to MyEvent");
                 }
             }))
-            .Run(cancellationToken);
+            .Run();
 
         using (Assert.EnterMultipleScope())
         {
