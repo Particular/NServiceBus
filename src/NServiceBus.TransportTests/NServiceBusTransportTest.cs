@@ -117,6 +117,11 @@ public abstract class NServiceBusTransportTest
             (context, token) =>
                 context.Headers.Contains(TestIdHeaderName, testId) ? onError(context, token) : Task.FromResult(ErrorHandleResult.Handled),
             cancellationToken);
+
+        if (!Debugger.IsAttached)
+        {
+            testCancellationTokenSource.CancelAfter(TestTimeout);
+        }
     }
 
     protected async Task StopPump(CancellationToken cancellationToken = default)
@@ -236,6 +241,11 @@ public abstract class NServiceBusTransportTest
     protected string InputQueueName;
     protected string ErrorQueueName;
     protected static readonly TransportTestLoggerFactory LogFactory;
+    /// <summary>
+    /// The time a test has to complete. It starts when the test starts, and again when <see cref="Initialize"/> or
+    /// <see cref="StartPump"/> finishes setting up infrastructure, so the time a transport needs to create queues and
+    /// other resources does not count against the test.
+    /// </summary>
     protected static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
     protected Action<TransportDefinition> CustomizeTransportDefinition;
     protected IMessageReceiver receiver;
