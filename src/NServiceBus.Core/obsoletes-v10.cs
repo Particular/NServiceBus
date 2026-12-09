@@ -324,6 +324,42 @@ namespace NServiceBus
         [Obsolete("OpenTelemetry is now enabled by default. This method is no longer required. Will be removed in version 11.0.0.", true)]
         public static void EnableOpenTelemetry(this EndpointConfiguration endpointConfiguration) => throw new NotImplementedException();
     }
+
+    [ObsoleteMetadata(
+        Message = "Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext",
+        RemoveInVersion = "11",
+        TreatAsErrorFromVersion = "10")]
+    [Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+    public sealed class IncomingPipelineMetricTags
+    {
+        [ObsoleteMetadata(
+            Message = "Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext",
+            RemoveInVersion = "11",
+            TreatAsErrorFromVersion = "10")]
+        [Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public IncomingPipelineMetricTags() => throw new NotImplementedException();
+
+        [ObsoleteMetadata(
+            Message = "Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext",
+            RemoveInVersion = "11",
+            TreatAsErrorFromVersion = "10")]
+        [Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public void Add(string tagKey, object value) => throw new NotImplementedException();
+
+        [ObsoleteMetadata(
+            Message = "Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext",
+            RemoveInVersion = "11",
+            TreatAsErrorFromVersion = "10")]
+        [Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public void ApplyTag(ref System.Diagnostics.TagList tagList, string tagKey) => throw new NotImplementedException();
+
+        [ObsoleteMetadata(
+            Message = "Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext",
+            RemoveInVersion = "11",
+            TreatAsErrorFromVersion = "10")]
+        [Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension property on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public void ApplyTags(ref System.Diagnostics.TagList tagList, ReadOnlySpan<string> tagKeys) => throw new NotImplementedException();
+    }
 }
 
 namespace NServiceBus.DataBus

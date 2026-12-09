@@ -664,6 +664,23 @@ namespace NServiceBus
         public override NServiceBus.Transport.ErrorHandleResult ErrorHandleResult { get; }
         public override System.Collections.Generic.IReadOnlyCollection<NServiceBus.Pipeline.IRoutingContext> GetRoutingContexts(NServiceBus.Pipeline.IRecoverabilityActionContext context) { }
     }
+    [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
+        "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+    public sealed class IncomingPipelineMetricTags
+    {
+        [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
+            "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public IncomingPipelineMetricTags() { }
+        [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
+            "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public void Add(string tagKey, object value) { }
+        [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
+            "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public void ApplyTag(ref System.Diagnostics.TagList tagList, string tagKey) { }
+        [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
+            "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
+        public void ApplyTags(ref System.Diagnostics.TagList tagList, System.ReadOnlySpan<string> tagKeys) { }
+    }
     public static class InstallConfigExtensions
     {
         public static void AddInstaller<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicMethods | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TInstaller>(this NServiceBus.EndpointConfiguration config)
