@@ -9,6 +9,7 @@
 - [2026-10-26 exception recording](2026-10-26-exception-recording-mode.md) defines the `error.type` value on spans
 - [#8045](https://github.com/Particular/NServiceBus/pull/8045) seeds every counter with 0 at endpoint start
 - [OpenTelemetry: recording errors on metrics](https://opentelemetry.io/docs/specs/semconv/general/recording-errors/#recording-errors-on-metrics)
+- [2026-12-08 usage reporting does not depend on telemetry](2026-12-08-usage-reporting-does-not-depend-on-telemetry.md) keeps usage reporting off this counter
 
 ## Context
 
@@ -43,7 +44,7 @@ With the switch off, the three counters and `nservicebus.envelope.unwrapped` sta
 
 - Each attempt has one result, at one point. Success rate = attempts without `error.type` / all attempts.
 - Shutdown cancellations count as failed attempts. Each deployment can thus show a peak in the error rate. Accepted in #8044 so that canceled attempts stay visible. Mitigation: the documentation (docs.particular.net#8638) gives a PromQL filter. Since #8057 the filter needs at least two values, `System.OperationCanceledException` and `System.Threading.Tasks.TaskCanceledException`.
-- `UsageReporter` does not read this counter. An attempt without `error.type` includes every outbox duplicate, but usage reporting counts a duplicate only when it dispatches stored operations. Usage reporting thus reads the internal `UsageReportingMessageCounter`, with and without the switch ([#8091](https://github.com/Particular/NServiceBus/pull/8091)). Before [#8091](https://github.com/Particular/NServiceBus/pull/8091), `UsageReporter` read this counter under v11 and counted every duplicate.
+- An attempt without `error.type` includes every outbox duplicate, so this counter cannot give the billed usage. `UsageReporter` read it under the switch until #8091, and counted every duplicate. Usage reporting now has its own counter ([2026-12-08 usage reporting does not depend on telemetry](2026-12-08-usage-reporting-does-not-depend-on-telemetry.md)).
 - The comment block in `obsoletes-v10.cs` still says that a canceled attempt records `System.OperationCanceledException`. This is out of date since #8057; the code and `MainPipelineExecutorProcessingAttemptsTests` record the actual type.
 - The pre-v11 guard in `MainPipelineExecutor` has no effect with the switch on, because `totalFailures` is null. Two tests that run with the switch off protect it (commit 1f5e8cc19). Both are deleted in v11.
 - Envelope handlers that decline a message (return `null`) and handlers that unwrap it have the same series. Accepted: #8043 found no need for a tag that separates them.
