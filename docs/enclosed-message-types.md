@@ -14,7 +14,7 @@ MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyT
 
 ## How Core reads the header
 
-`DeserializeMessageConnector` reads the header for every incoming message that has a body and is not a control message:
+`DeserializeMessageConnector` reads the header for every incoming message that is not a control message. It skips a message with an empty body unless the deserializer selected by `NServiceBus.ContentType` sets `IMessageSerializer.SupportsZeroLengthMessages`. For the messages it does not skip:
 
 1. It splits the value on `;` and trims each entry.
 2. It skips empty entries, which a leading, trailing, or doubled `;` produces, and entries that contain `__impl`, which NServiceBus 3 wrote for generated proxy types.
