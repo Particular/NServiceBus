@@ -7,31 +7,35 @@
 - [#7974](https://github.com/Particular/NServiceBus/pull/7974) added `UsageReporter`, which read the metrics
 - [2026-10-16 v11 meter `NServiceBus.Core`](2026-10-16-v11-meter-nservicebus-core.md) changes the meter name under the switch
 - [2026-11-12 count processing attempts](2026-11-12-count-processing-attempts.md) replaces the successes counter under the switch
+- [2026-11-17 traces show the physical flow](2026-11-17-traces-follow-the-physical-flow.md) states that the telemetry describes physical activity
 
 ## Context
 
 Usage reporting sends the number of processed messages of an endpoint to ServiceControl. Customers are billed on this number.
 
+The OpenTelemetry instrumentation of NServiceBus describes the physical behavior: each receive, each processing attempt, each dispatch (ADR of 2026-11-17). Usage reporting counts logical processing: a business message that the endpoint processed to completion. The two numbers are different by design. One logical message can cause many physical attempts: immediate retries, delayed retries, ServiceControl retries, and outbox duplicates after a failure between the outbox commit and the dispatch. Customers must pay for the logical message one time, not for each attempt.
+
 [#7974](https://github.com/Particular/NServiceBus/pull/7974) counted the messages with a `MeterListener` on `nservicebus.messaging.successes` of the meter `NServiceBus.Core.Pipeline.Incoming`. No ADR or pull request discussion records this choice. The metrics existed and gave the count.
 
 Constraints:
 
+- **Telemetry is physical, usage is logical.** A count that follows the telemetry follows the physical attempts. Each change that makes the telemetry a better description of the physical behavior moves such a count away from the logical number.
 - **The v10 count is the reference.** `nservicebus.messaging.successes` counts a message that the receive pipeline processes successfully. It counts an outbox duplicate only when the duplicate dispatches stored operations. A duplicate without operations is not counted.
 - **The v11 metrics count other messages.** Under the switch `NServiceBus.Core.OpenTelemetry.UseV11Behavior`, the meter is `NServiceBus.Core` (ADR of 2026-10-16) and `nservicebus.messaging.processing_attempts` replaces `successes` (ADR of 2026-11-12). An attempt without `error.type` includes every outbox duplicate. A listener that follows the metrics thus increases the reported usage by the number of outbox duplicates when the user turns on the switch.
 - **Only one meter is emitted at a time** (ADR of 2026-10-16). Under the switch, the v10 instrument does not exist.
 - **A `MeterListener` sees every endpoint in the process.** `UsageReporter` had to filter measurements on the queue tag to count only its own endpoint.
-- **The metrics change for telemetry reasons.** Instrument names, tags and recording points follow the OpenTelemetry guidance. Each such change can change the billed number without anyone noticing.
+- **The metrics change for telemetry reasons.** Instrument names, tags and recording points follow the OpenTelemetry guidance and the physical-flow rule. Each such change can change the billed number without anyone noticing.
 
 ## Decision
 
-1. An internal `UsageReportingMessageCounter` counts the processed messages. `ReceiveComponent` registers one instance for each endpoint.
-2. `TransportReceiveToPhysicalMessageConnector` increments the counter next to each of the two calls that record a successfully processed message: one for endpoints without the outbox, one for endpoints with the outbox. With the outbox, a duplicate counts only when it dispatches stored operations. This is the v10 rule, with and without the switch.
+1. Usage reporting counts logical processing and does not use the telemetry. An internal `UsageReportingMessageCounter` counts the processed messages. `ReceiveComponent` registers one instance for each endpoint.
+2. `TransportReceiveToPhysicalMessageConnector` increments the counter next to each of the two calls that record a successfully processed message: one for endpoints without the outbox, one for endpoints with the outbox. With the outbox, a duplicate counts only when it dispatches stored operations. This is the v10 rule, with and without the switch. The count occurs after the dispatch. Thus an attempt that fails between the outbox commit and the dispatch does not count, and the duplicate that completes the dispatch counts. A duplicate of a message that was already dispatched does not count. With the outbox, each logical message thus counts one time. Without the outbox, a message that the transport delivers again after a successful processing is processed again and counts again. This is the same as in v10, because the endpoint really processes it again.
 3. `UsageReporter` reads the counter. It does not use a `MeterListener` and does not filter on the queue tag.
 
 ## Consequences
 
 - The reported usage is the same as in v10, with and without the switch. A change to the metrics, to the `MeterProvider` of the user, or to the switch does not change it.
-- Under the switch, the usage and the metrics can show different numbers: successful attempts minus usage = outbox duplicates without operations. Accepted: the metrics describe processing work, the usage describes billable messages. This ADR records the difference so that a support question about it has an answer.
+- Under the switch, the usage and the metrics can show different numbers: successful attempts minus usage = outbox duplicates without operations. Accepted: the metrics describe physical attempts, the usage describes logical processing. This ADR records the difference so that a support question about it has an answer.
 - The counter and the metrics are recorded side by side in the connector, and nothing forces them to stay in step. Mitigation: connector tests cover a processed message with and without the outbox, a failed message, and an outbox duplicate with and without operations.
 - A send-only endpoint that turns on usage reporting fails at start with a dependency injection error, because the counter is registered only for receiving endpoints. Before, `context.Receiving.LocalQueueAddress` failed with a message about send-only endpoints. Not resolved in #8091. A feature prerequisite that rejects send-only endpoints is the follow-up.
 - In v11, the `successes` instrument is deleted. Usage reporting is not affected.
