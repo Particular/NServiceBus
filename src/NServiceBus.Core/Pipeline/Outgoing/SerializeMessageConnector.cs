@@ -13,9 +13,10 @@ using Unicast.Messages;
 
 class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext, IOutgoingPhysicalMessageContext>
 {
-    public SerializeMessageConnector(IMessageSerializer messageSerializer, MessageMetadataRegistry messageMetadataRegistry, PipelineMetrics pipelineMetrics)
+    public SerializeMessageConnector(IMessageSerializer messageSerializer, MessageMetadataRegistry messageMetadataRegistry, PipelineMetrics pipelineMetrics, bool outgoingSerializersConfigured = false)
     {
         this.messageSerializer = messageSerializer;
+        this.outgoingSerializersConfigured = outgoingSerializersConfigured;
         this.messageMetadataRegistry = messageMetadataRegistry;
         this.pipelineMetrics = pipelineMetrics;
     }
@@ -35,7 +36,13 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
             return;
         }
 
-        context.Headers[Headers.ContentType] = messageSerializer.ContentType;
+        var serializer = messageSerializer;
+        if (outgoingSerializersConfigured && context.Extensions.TryGet<SelectedOutgoingSerializer>(out var selected) && selected.MessageId == context.MessageId)
+        {
+            serializer = selected.Serializer;
+        }
+
+        context.Headers[Headers.ContentType] = serializer.ContentType;
         var metadata = messageMetadataRegistry.GetMessageMetadata(context.Message.MessageType);
         context.Headers[Headers.EnclosedMessageTypes] = metadata.MessageHierarchySerialized;
 
@@ -44,7 +51,7 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
             var serializeStart = Stopwatch.GetTimestamp();
             try
             {
-                messageSerializer.Serialize(context.Message.Instance, ms);
+                serializer.Serialize(context.Message.Instance, ms);
                 pipelineMetrics.RecordSerializeTime(context, Stopwatch.GetElapsedTime(serializeStart), context.Message.MessageType?.FullName);
             }
 #pragma warning disable PS0019
@@ -64,6 +71,7 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
     readonly MessageMetadataRegistry messageMetadataRegistry;
     readonly IMessageSerializer messageSerializer;
     readonly PipelineMetrics pipelineMetrics;
+    readonly bool outgoingSerializersConfigured;
 
     static readonly ILog log = LogManager.GetLogger<SerializeMessageConnector>();
 }

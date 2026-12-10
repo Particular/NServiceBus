@@ -16,6 +16,7 @@ using Hosting.Helpers;
 [JsonSerializable(typeof(SerializationDiagnostics))]
 [JsonSerializable(typeof(MainSerializerDiagnostics))]
 [JsonSerializable(typeof(AdditionalDeserializerDiagnostics))]
+[JsonSerializable(typeof(OutgoingSerializerDiagnostics))]
 [JsonSerializable(typeof(FeatureDiagnosticData[]))]
 [JsonSerializable(typeof(InstallationDiagnostics))]
 [JsonSerializable(typeof(ReceivingDiagnostics))]

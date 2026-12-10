@@ -916,6 +916,13 @@ namespace NServiceBus
     {
         public static NServiceBus.Outbox.OutboxSettings EnableOutbox(this NServiceBus.EndpointConfiguration config) { }
     }
+    public static class OutgoingSerializationOptionExtensions
+    {
+        public static void UseSerializer<T>(this NServiceBus.PublishOptions options)
+            where T : NServiceBus.Serialization.SerializationDefinition { }
+        public static void UseSerializer<T>(this NServiceBus.SendOptions options)
+            where T : NServiceBus.Serialization.SerializationDefinition { }
+    }
     public class PendingTransportOperations
     {
         public PendingTransportOperations() { }
@@ -1215,6 +1222,8 @@ namespace NServiceBus
             where T : NServiceBus.Serialization.SerializationDefinition, new () { }
         public static NServiceBus.Serialization.SerializationExtensions<T> AddDeserializer<T>(this NServiceBus.EndpointConfiguration config, T serializationDefinition)
             where T : NServiceBus.Serialization.SerializationDefinition { }
+        public static NServiceBus.Serialization.OutgoingSerializationExtensions<T> AddOutgoingSerializer<T>(this NServiceBus.EndpointConfiguration config)
+            where T : NServiceBus.Serialization.SerializationDefinition, new () { }
         public static NServiceBus.Serialization.SerializationExtensions<T> UseSerialization<T>(this NServiceBus.EndpointConfiguration config)
             where T : NServiceBus.Serialization.SerializationDefinition, new () { }
         public static NServiceBus.Serialization.SerializationExtensions<T> UseSerialization<T>(this NServiceBus.EndpointConfiguration config, T serializationDefinition)
@@ -2635,6 +2644,13 @@ namespace NServiceBus.Serialization
         bool SupportsZeroLengthMessages { get; }
         object[] Deserialize(System.ReadOnlyMemory<byte> body, System.Collections.Generic.IList<System.Type>? messageTypes = null);
         void Serialize(object message, System.IO.Stream stream);
+    }
+    public class OutgoingSerializationExtensions<T> : NServiceBus.Serialization.SerializationExtensions<T>
+        where T : NServiceBus.Serialization.SerializationDefinition
+    {
+        public NServiceBus.Serialization.OutgoingSerializationExtensions<T> ForDestination(string destination) { }
+        public NServiceBus.Serialization.OutgoingSerializationExtensions<T> ForMessageType(System.Type messageType) { }
+        public NServiceBus.Serialization.OutgoingSerializationExtensions<T> ForMessageType<TMessage>() { }
     }
     public abstract class SerializationDefinition
     {

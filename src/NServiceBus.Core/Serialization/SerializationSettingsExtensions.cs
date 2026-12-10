@@ -12,6 +12,7 @@ static class SerializationSettingsExtensions
 {
     const string AdditionalSerializersSettingsKey = "AdditionalDeserializers";
     const string MainSerializerSettingsKey = "MainSerializer";
+    const string OutgoingSerializersSettingsKey = "OutgoingSerializers";
     static readonly ILog log = LogManager.GetLogger(nameof(SerializationSettingsExtensions));
 
     public static List<Tuple<SerializationDefinition, SettingsHolder>> GetAdditionalSerializers(this SettingsHolder settings)
@@ -32,6 +33,19 @@ static class SerializationSettingsExtensions
         }
         return [];
     }
+
+    public static List<OutgoingSerializerRegistration> GetOutgoingSerializers(this SettingsHolder settings)
+    {
+        if (!settings.TryGet(OutgoingSerializersSettingsKey, out List<OutgoingSerializerRegistration> outgoingSerializers))
+        {
+            outgoingSerializers = [];
+            settings.Set(OutgoingSerializersSettingsKey, outgoingSerializers);
+        }
+        return outgoingSerializers;
+    }
+
+    public static List<OutgoingSerializerRegistration> GetOutgoingSerializers(this IReadOnlySettings settings) =>
+        settings.TryGet(OutgoingSerializersSettingsKey, out List<OutgoingSerializerRegistration> outgoingSerializers) ? outgoingSerializers : [];
 
     public static void SetMainSerializer(this SettingsHolder settings, SerializationDefinition definition, SettingsHolder serializerSpecificSettings)
     {

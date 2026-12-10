@@ -4,7 +4,7 @@ A serializer implements `IMessageSerializer` and is created by a `SerializationD
 
 ## Creation and lifetime
 
-Core creates the main serializer and each additional deserializer once, when the endpoint starts:
+Core creates the main serializer, each additional deserializer, and each outgoing serializer once, when the endpoint starts. An outgoing serializer is also an additional deserializer, so Core creates one instance for both roles:
 
 1. It merges the endpoint settings into the settings registered with the serializer and locks them, so that the serializer can read endpoint settings such as `Conventions`. Core's XML serializer does. Store serializer options under keys that only the serializer uses. When endpoint code sets the same key, the endpoint value replaces the serializer's value.
 2. It calls `SerializationDefinition.Configure` with those settings.
@@ -16,7 +16,16 @@ Core keeps that instance for the lifetime of the endpoint and calls it concurren
 
 ## Choosing a serializer
 
-The main serializer serializes every outgoing message.
+For a send or publish, Core uses the first serializer that applies:
+
+1. The serializer chosen with `UseSerializer<T>()` on the `SendOptions` or `PublishOptions`.
+2. The outgoing serializer with a rule for the message type or one of its base types.
+3. For a send, the outgoing serializer with a rule for the destination. The rule matches the logical endpoint that routing resolved, including routes to this endpoint and to a specific instance. For a send to an explicit address, it matches the address.
+4. The main serializer.
+
+A publish has one body for all subscribers, so destination rules do not apply to it, even with message-driven publish/subscribe. Core logs a warning once per event type and subscriber when a destination rule matches a subscriber. Replies use the main serializer.
+
+Core does not check that a receiver has a deserializer for the content type it sends.
 
 For an incoming message, Core uses the additional deserializer whose `ContentType` equals the `NServiceBus.ContentType` header. The comparison is ordinal and case-sensitive. When the header is missing, empty, or matches no additional deserializer, Core uses the main serializer. Endpoint startup fails when two additional deserializers have the same `ContentType`.
 
