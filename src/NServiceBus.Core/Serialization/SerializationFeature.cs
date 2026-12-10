@@ -52,30 +52,32 @@ sealed class SerializationFeature : Feature
             });
         }
 
+        var outgoingConfiguration = settings.GetOutgoingSerialization();
+        OutgoingSerializerSelector? selector = null;
+        OutgoingSerializationDiagnostics? outgoingDiagnostics = null;
+        if (outgoingConfiguration is { IsConfigured: true })
+        {
+            foreach (var registration in outgoingConfiguration.Registrations)
+            {
+                registration.Serializer = createdSerializers[registration.DeserializerEntry];
+            }
+
+            selector = new OutgoingSerializerSelector(mainSerializer, additionalDeserializers, outgoingConfiguration, messageMetadataRegistry.GetAllMessages().Select(m => m.MessageType));
+
+            outgoingDiagnostics = new OutgoingSerializationDiagnostics
+            {
+                Serializers = [.. outgoingConfiguration.Registrations.Select(r => new OutgoingSerializerDiagnostics { Type = r.Definition.GetType().FullName!, ContentType = r.Serializer!.ContentType })],
+                DestinationRules = [.. outgoingConfiguration.DestinationRules.Select(r => new OutgoingSerializerRuleDiagnostics { Match = r.Destination, ContentType = r.Serializer.ResolveContentType() })],
+                MessageTypeRules = [.. outgoingConfiguration.MessageTypeRules.Select(r => new OutgoingSerializerRuleDiagnostics { Match = r.MessageType.FullName!, ContentType = r.Serializer.ResolveContentType() })]
+            };
+        }
+
         var allowMessageTypeInference = settings.IsMessageTypeInferenceEnabled();
         var resolver = new MessageDeserializerResolver(mainSerializer, additionalDeserializers);
         var logicalMessageFactory = new LogicalMessageFactory(messageMetadataRegistry, mapper);
         context.Pipeline.Register("DeserializeLogicalMessagesConnector", b => new DeserializeMessageConnector(resolver, logicalMessageFactory, messageMetadataRegistry, mapper, allowMessageTypeInference, b.GetRequiredService<PipelineMetrics>()), "Deserializes the physical message body into logical messages");
 
-        var outgoingRegistrations = settings.GetOutgoingSerializers();
-        List<OutgoingSerializerDiagnostics>? outgoingSerializerDiagnostics = null;
-        if (outgoingRegistrations.Count > 0)
-        {
-            var outgoingSerializers = outgoingRegistrations.Select(r => (r, createdSerializers[r.DeserializerEntry])).ToList();
-            var selector = new OutgoingSerializerSelector(mainSerializerAndDefinition.Item1.GetType(), mainSerializer, outgoingSerializers);
-            context.Pipeline.Register("SelectOutgoingSerializer", b => new SelectOutgoingSerializerBehavior(selector, b.GetRequiredService<ILogger<SelectOutgoingSerializerBehavior>>()), "Chooses the serializer for a send or publish by operation, message type, and destination");
-
-            outgoingSerializerDiagnostics = [.. outgoingSerializers.Select(o => new OutgoingSerializerDiagnostics
-            {
-                Type = o.r.Definition.GetType().FullName!,
-                ContentType = o.Item2.ContentType,
-                Destinations = o.r.Destinations,
-                MessageTypes = [.. o.r.MessageTypes.Select(t => t.FullName!)]
-            })];
-        }
-
-        var outgoingSerializersConfigured = outgoingRegistrations.Count > 0;
-        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), outgoingSerializersConfigured), "Converts a logical message into a physical message");
+        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, selector == null ? null : b.GetRequiredService<ILogger<SerializeMessageConnector>>()), "Converts a logical message into a physical message");
 
         context.Services.AddSingleton(mapper);
         context.Services.AddSingleton<IMessageCreator>(mapper);
@@ -94,7 +96,7 @@ sealed class SerializationFeature : Feature
                 SupportsZeroLengthMessages = mainSerializer.SupportsZeroLengthMessages
             },
             AdditionalDeserializers = additionalDeserializerDiagnostics,
-            OutgoingSerializers = outgoingSerializerDiagnostics,
+            OutgoingSerialization = outgoingDiagnostics,
             AllowMessageTypeInference = allowMessageTypeInference
         }, StartupDiagnosticsJsonContext.Default.SerializationDiagnostics);
     }

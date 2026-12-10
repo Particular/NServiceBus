@@ -4,30 +4,31 @@ namespace NServiceBus;
 
 using System;
 using Extensibility;
-using Serialization;
 
 /// <summary>
-/// Chooses the serializer for one send or publish.
+/// Chooses the serializer for one send, publish, or reply.
 /// </summary>
 public static class OutgoingSerializationOptionExtensions
 {
     /// <summary>
-    /// Serializes this send with <typeparamref name="T"/>, overriding destination and message type rules.
-    /// <typeparamref name="T"/> must be the main serializer or added with <c>AddOutgoingSerializer</c>.
+    /// Serializes this send with the serializer that has <paramref name="contentType"/>, overriding destination and message type rules.
     /// </summary>
-    public static void UseSerializer<T>(this SendOptions options) where T : SerializationDefinition
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        options.GetExtensions().Set(new OutgoingSerializerSelector.OperationState(typeof(T)));
-    }
+    public static void UseSerializer(this SendOptions options, string contentType) => Set(options, contentType);
 
     /// <summary>
-    /// Serializes this publish with <typeparamref name="T"/>, overriding message type rules.
-    /// <typeparamref name="T"/> must be the main serializer or added with <c>AddOutgoingSerializer</c>.
+    /// Serializes this publish with the serializer that has <paramref name="contentType"/>, overriding message type rules.
     /// </summary>
-    public static void UseSerializer<T>(this PublishOptions options) where T : SerializationDefinition
+    public static void UseSerializer(this PublishOptions options, string contentType) => Set(options, contentType);
+
+    /// <summary>
+    /// Serializes this reply with the serializer that has <paramref name="contentType"/>, overriding the serializer of the incoming message.
+    /// </summary>
+    public static void UseSerializer(this ReplyOptions options, string contentType) => Set(options, contentType);
+
+    static void Set(ExtendableOptions options, string contentType)
     {
         ArgumentNullException.ThrowIfNull(options);
-        options.GetExtensions().Set(new OutgoingSerializerSelector.OperationState(typeof(T)));
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        options.GetExtensions().Set(new OutgoingSerializerSelector.OperationState(contentType));
     }
 }

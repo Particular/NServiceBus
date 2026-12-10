@@ -7,16 +7,18 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Logging;
+using Microsoft.Extensions.Logging;
 using Pipeline;
 using Serialization;
 using Unicast.Messages;
 
 class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext, IOutgoingPhysicalMessageContext>
 {
-    public SerializeMessageConnector(IMessageSerializer messageSerializer, MessageMetadataRegistry messageMetadataRegistry, PipelineMetrics pipelineMetrics, bool outgoingSerializersConfigured = false)
+    public SerializeMessageConnector(IMessageSerializer messageSerializer, MessageMetadataRegistry messageMetadataRegistry, PipelineMetrics pipelineMetrics, OutgoingSerializerSelector? outgoingSerializerSelector = null, ILogger? logger = null)
     {
         this.messageSerializer = messageSerializer;
-        this.outgoingSerializersConfigured = outgoingSerializersConfigured;
+        this.outgoingSerializerSelector = outgoingSerializerSelector;
+        this.logger = logger;
         this.messageMetadataRegistry = messageMetadataRegistry;
         this.pipelineMetrics = pipelineMetrics;
     }
@@ -36,11 +38,8 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
             return;
         }
 
-        var serializer = messageSerializer;
-        if (outgoingSerializersConfigured && context.Extensions.TryGet<SelectedOutgoingSerializer>(out var selected) && selected.MessageId == context.MessageId)
-        {
-            serializer = selected.Serializer;
-        }
+        // Choosing here uses the message type that is serialized, after mutators and behaviors in the logical stage changed it.
+        var serializer = outgoingSerializerSelector == null ? messageSerializer : outgoingSerializerSelector.Select(context, logger!);
 
         context.Headers[Headers.ContentType] = serializer.ContentType;
         var metadata = messageMetadataRegistry.GetMessageMetadata(context.Message.MessageType);
@@ -71,7 +70,8 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
     readonly MessageMetadataRegistry messageMetadataRegistry;
     readonly IMessageSerializer messageSerializer;
     readonly PipelineMetrics pipelineMetrics;
-    readonly bool outgoingSerializersConfigured;
+    readonly OutgoingSerializerSelector? outgoingSerializerSelector;
+    readonly ILogger? logger;
 
     static readonly ILog log = LogManager.GetLogger<SerializeMessageConnector>();
 }

@@ -12,7 +12,7 @@ static class SerializationSettingsExtensions
 {
     const string AdditionalSerializersSettingsKey = "AdditionalDeserializers";
     const string MainSerializerSettingsKey = "MainSerializer";
-    const string OutgoingSerializersSettingsKey = "OutgoingSerializers";
+    const string OutgoingSerializationSettingsKey = "OutgoingSerialization";
     static readonly ILog log = LogManager.GetLogger(nameof(SerializationSettingsExtensions));
 
     public static List<Tuple<SerializationDefinition, SettingsHolder>> GetAdditionalSerializers(this SettingsHolder settings)
@@ -34,18 +34,18 @@ static class SerializationSettingsExtensions
         return [];
     }
 
-    public static List<OutgoingSerializerRegistration> GetOutgoingSerializers(this SettingsHolder settings)
+    public static OutgoingSerializationConfiguration GetOutgoingSerialization(this SettingsHolder settings)
     {
-        if (!settings.TryGet(OutgoingSerializersSettingsKey, out List<OutgoingSerializerRegistration> outgoingSerializers))
+        if (!settings.TryGet(OutgoingSerializationSettingsKey, out OutgoingSerializationConfiguration configuration))
         {
-            outgoingSerializers = [];
-            settings.Set(OutgoingSerializersSettingsKey, outgoingSerializers);
+            configuration = new OutgoingSerializationConfiguration();
+            settings.Set(OutgoingSerializationSettingsKey, configuration);
         }
-        return outgoingSerializers;
+        return configuration;
     }
 
-    public static List<OutgoingSerializerRegistration> GetOutgoingSerializers(this IReadOnlySettings settings) =>
-        settings.TryGet(OutgoingSerializersSettingsKey, out List<OutgoingSerializerRegistration> outgoingSerializers) ? outgoingSerializers : [];
+    public static OutgoingSerializationConfiguration? GetOutgoingSerialization(this IReadOnlySettings settings) =>
+        settings.TryGet(OutgoingSerializationSettingsKey, out OutgoingSerializationConfiguration configuration) ? configuration : null;
 
     public static void SetMainSerializer(this SettingsHolder settings, SerializationDefinition definition, SettingsHolder serializerSpecificSettings)
     {

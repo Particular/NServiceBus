@@ -16,14 +16,22 @@ Core keeps that instance for the lifetime of the endpoint and calls it concurren
 
 ## Choosing a serializer
 
-For a send or publish, Core uses the first serializer that applies:
+When the endpoint configures no outgoing serializer and no outgoing serialization rule, the main serializer serializes every outgoing message.
 
-1. The serializer chosen with `UseSerializer<T>()` on the `SendOptions` or `PublishOptions`.
-2. The outgoing serializer with a rule for the message type or one of its base types.
-3. For a send, the outgoing serializer with a rule for the destination. The rule matches the logical endpoint that routing resolved, including routes to this endpoint and to a specific instance. For a send to an explicit address, it matches the address.
+Otherwise, rules and options name a serializer by its `ContentType`. The name can refer to the main serializer, an additional deserializer, or an outgoing serializer, so a rule can choose the main serializer without creating a second instance. When an additional deserializer has the content type of the main serializer, the name refers to the main serializer. Endpoint startup fails when a rule names a content type that no serializer has, when two outgoing serializers have the same content type, or when an outgoing serializer has the content type of the main serializer.
+
+Core chooses the serializer in `SerializeMessageConnector`, so the choice uses the message type after outgoing message mutators and logical stage behaviors have run. For a send, Core uses the first serializer that applies:
+
+1. The serializer named with `UseSerializer` on the `SendOptions`.
+2. The serializer of the rule for the destination. The rule matches the logical endpoint that routing resolved, including routes to this endpoint and to a specific instance. For a send to an explicit address, it matches the address.
+3. The serializer of the message type rule for the most derived type among the rules that match the message type.
 4. The main serializer.
 
-A publish has one body for all subscribers, so destination rules do not apply to it, even with message-driven publish/subscribe. Core logs a warning once per event type and subscriber when a destination rule matches a subscriber. Replies use the main serializer.
+For a publish, Core uses the serializer named on the `PublishOptions`, then the message type rule, then the main serializer. A publish has one body for all subscribers, so destination rules do not apply to it, even with message-driven publish/subscribe. Core logs a warning once per event type and subscriber when a destination rule matches a subscriber.
+
+For a reply, including `ReplyToOriginator`, Core uses the serializer named on the `ReplyOptions`, then the serializer whose content type matches the `NServiceBus.ContentType` header of the message being handled, then the main serializer. Destination and message type rules do not apply to replies. `ReplyToOriginator` runs while a later message is handled, so it uses the serializer of that message, not of the message that started the saga.
+
+When two message type rules for unrelated types, such as two interfaces, match one message type, neither rule is more specific. Endpoint startup fails when that happens for a message type that the endpoint has registered. For other message types, the first send or publish of that type fails.
 
 Core does not check that a receiver has a deserializer for the content type it sends.
 
