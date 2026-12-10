@@ -78,11 +78,11 @@ public class When_outbox_replays_outgoing_serializer : NServiceBusAcceptanceTest
                 var options = new SendOptions();
                 if (testContext.IncrementHandlerInvocations() == 1)
                 {
-                    options.UseSerializer<XmlSerializer>();
+                    options.UseSerializer(ContentTypes.Xml);
                 }
                 else
                 {
-                    options.UseSerializer<SystemJsonSerializer>();
+                    options.UseSerializer(ContentTypes.Json);
                 }
 
                 return context.Send(new OrderPlaced(), options);

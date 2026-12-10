@@ -30,7 +30,7 @@ public class When_outgoing_serializers_are_configured : NServiceBusAcceptanceTes
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(diagnosticContent, Does.Contain("\"OutgoingSerializers\""));
+            Assert.That(diagnosticContent, Does.Contain("\"OutgoingSerialization\""));
             Assert.That(diagnosticContent, Does.Contain("\"text/xml\""));
             Assert.That(diagnosticContent, Does.Contain("\"Billing\""));
             Assert.That(diagnosticContent, Does.Contain(typeof(OrderPlaced).FullName));

@@ -40,7 +40,7 @@ public class When_publishing_with_outgoing_serializer : NServiceBusAcceptanceTes
 
             // Only message-driven publishes have a unicast strategy per subscriber that a destination rule can match.
             var ignoredRuleWarnings = context.Logs.Count(l => l.Message.Contains("Destination rules apply only to sends"));
-            Assert.That(ignoredRuleWarnings, Is.EqualTo(context.HasNativePubSubSupport ? 0 : 1));
+            Assert.That(ignoredRuleWarnings, Is.EqualTo(context.HasNativePubSubSupport ? 0 : 2));
         }
     }
 
