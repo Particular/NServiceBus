@@ -247,6 +247,8 @@ namespace NServiceBus
     }
     public static class DiagnosticSettingsExtensions
     {
+        [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("The non-generic overload uses reflection-based serialization which is not AOT/tri" +
+            "mming safe. Use the generic overload with a JsonTypeInfo<T> instead.")]
         public static void AddStartupDiagnosticsSection(this NServiceBus.Settings.IReadOnlySettings settings, string sectionName, object section) { }
         public static void AddStartupDiagnosticsSection<T>(this NServiceBus.Settings.IReadOnlySettings settings, string sectionName, T section, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo) { }
         public static void AddStartupDiagnosticsSectionFactory<T>(this NServiceBus.Settings.IReadOnlySettings settings, string sectionName, System.Func<T> sectionFactory, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo) { }
