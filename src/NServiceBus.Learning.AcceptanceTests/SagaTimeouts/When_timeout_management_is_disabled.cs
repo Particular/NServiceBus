@@ -6,7 +6,7 @@ using AcceptanceTesting;
 using EndpointTemplates;
 using NUnit.Framework;
 
-public class When_timeout_management_is_disabled : NServiceBusAcceptanceTest
+public partial class When_timeout_management_is_disabled : NServiceBusAcceptanceTest
 {
     [Test]
     public async Task An_opted_out_saga_should_keep_fire_and_forget_timeouts_and_throw_from_the_management_APIs()
@@ -52,18 +52,18 @@ public class When_timeout_management_is_disabled : NServiceBusAcceptanceTest
         public string ErrorMessage { get; set; }
     }
 
-    public class SagaOptOutEndpoint : EndpointConfigurationBuilder
+    public partial class SagaOptOutEndpoint : EndpointConfigurationBuilder
     {
         public SagaOptOutEndpoint() => EndpointSetup<DefaultServer>(c => c.Sagas().DisableTimeoutManagement<OptedOutSaga>());
 
         [Saga]
-        public class OptedOutSaga(Context testContext) : Saga<OptedOutSaga.OptOutSagaData>, IAmStartedByMessages<StartSaga>, IHandleTimeouts<Fired>
+        public partial class OptedOutSaga(Context testContext) : Saga<OptedOutSaga.OptOutSagaData>, IAmStartedByMessages<StartSaga>, IHandleTimeouts<Fired>
         {
             public async Task Handle(StartSaga message, IMessageHandlerContext context)
             {
                 try
                 {
-                    _ = await FindTimeouts<Fired>(_ => true);
+                    _ = await FindAll();
                 }
                 catch (InvalidOperationException e)
                 {
@@ -90,18 +90,18 @@ public class When_timeout_management_is_disabled : NServiceBusAcceptanceTest
         }
     }
 
-    public class EndpointOptOutEndpoint : EndpointConfigurationBuilder
+    public partial class EndpointOptOutEndpoint : EndpointConfigurationBuilder
     {
         public EndpointOptOutEndpoint() => EndpointSetup<DefaultServer>(c => c.Sagas().DisableTimeoutManagement());
 
         [Saga]
-        public class EndpointOptedOutSaga(Context testContext) : Saga<EndpointOptedOutSaga.OptOutSagaData>, IAmStartedByMessages<StartSaga>, IHandleTimeouts<Fired>
+        public partial class EndpointOptedOutSaga(Context testContext) : Saga<EndpointOptedOutSaga.OptOutSagaData>, IAmStartedByMessages<StartSaga>, IHandleTimeouts<Fired>
         {
             public async Task Handle(StartSaga message, IMessageHandlerContext context)
             {
                 try
                 {
-                    _ = await FindTimeouts<Fired>(_ => true);
+                    _ = await FindAll();
                 }
                 catch (InvalidOperationException e)
                 {

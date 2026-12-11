@@ -29,6 +29,7 @@ public partial class AddSagaGenerator
             sourceWriter.CloseCurlies();
 
             context.AddSource("HandlerRegistrations.Sagas.g.cs", sourceWriter.ToSourceText());
+            Sagas.Emitter.EmitTimeoutManagementUsage(context, sagas, "SagaTimeoutManagementUsage.Sagas.g.cs");
         }
 
         static void EmitHandlers(SourceWriter sourceWriter, ImmutableEquatableArray<SagaSpec> sagas, BaseParser.RootTypeSpec rootTypeSpec)

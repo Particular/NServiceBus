@@ -870,6 +870,8 @@ namespace NServiceBus
         extension(NServiceBus.EndpointConfiguration endpointConfiguration)
         {
             public void ServiceControlErrorInstanceQueue(string queue) { }
+            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+            public void ServiceControlConnectionDetails(string connectionDetailsJson) { }
         }
     }
     public static class MetricTagsExtensions
@@ -1315,6 +1317,8 @@ namespace NServiceBus
         public sealed class SagasOptions : NServiceBus.StorageType.Options, System.IEquatable<NServiceBus.StorageType.SagasOptions>
         {
             public SagasOptions() { }
+            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+            public bool RoutesTimeoutControlCommands { get; init; }
             public bool SupportsFinders { get; init; }
             [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
             public bool SupportsTimeoutManagement { get; init; }
@@ -2707,6 +2711,13 @@ namespace NServiceBus.Sagas
         public string TimeoutId { get; init; }
         public string TypeName { get; init; }
         public long Version { get; init; }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Assembly, AllowMultiple=true)]
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public sealed class SagaUsesTimeoutManagementAttribute : System.Attribute
+    {
+        public SagaUsesTimeoutManagementAttribute(System.Type sagaType) { }
+        public System.Type SagaType { get; }
     }
 }
 namespace NServiceBus.Serialization

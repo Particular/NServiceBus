@@ -9,14 +9,14 @@ using System.Threading.Tasks;
 using Configuration.AdvancedExtensibility;
 using Features;
 using Hosting;
+using System.Collections.Generic;
 using Microsoft.Extensions.DependencyInjection;
-using Sagas;
+using Microsoft.Extensions.Logging;
 using ServicePlatform;
-using Unicast.Messages;
 using Settings;
 using Transport;
 
-sealed class ReportSagaTimeoutsToPlatform : Feature
+sealed partial class ReportSagaTimeoutsToPlatform : Feature
 {
     public const string ControlReceiverName = "SagaTimeoutControl";
     public const string TimeoutManagementQueueKey = "SagaTimeouts.TimeoutManagementQueue";
@@ -36,6 +36,12 @@ sealed class ReportSagaTimeoutsToPlatform : Feature
 
         var settings = context.Settings;
         var queue = GetTimeoutManagementQueue(settings);
+        if (queue is null)
+        {
+            context.RegisterStartupTask(sp => new WarnTask(sp.GetRequiredService<ILogger<ReportSagaTimeoutsToPlatform>>(), static logger => LogMissingTimeoutManagementQueue(logger)));
+            return;
+        }
+
         var baseAddress = context.Receiving.LocalQueueAddress.BaseAddress;
         var endpointName = settings.EndpointName();
 
@@ -46,22 +52,44 @@ sealed class ReportSagaTimeoutsToPlatform : Feature
             return new SagaTimeoutReporter(channel, endpointName, sp.GetRequiredService<HostInformation>().HostId, controlQueue, queue);
         });
 
-        context.Receiving.AddMainPipelineReceiver(ControlReceiverName, new QueueAddress(baseAddress + SagaTimeoutHeaders.ControlQueueSuffix), new PushRuntimeSettings(1));
-        context.Pipeline.Register("SagaTimeoutControl", sp => new SagaTimeoutControlBehavior(
-            sp.GetRequiredService<ISagaPersister>(),
-            SagaTimeoutBehaviorDependencies.Create(sp),
-            settings.Get<SagaMetadataCollection>(),
-            sp.GetRequiredService<SagaTimeoutSerializer>(),
-            sp.GetRequiredService<MessageMetadataRegistry>(),
-            sp.GetService<ISagaTimeoutRouting>(),
-            ControlReceiverName), "Applies saga timeout control commands and rejects control messages on the wrong queue");
+        if (context.GetStorageOptions<StorageType.SagasOptions>() is { RoutesTimeoutControlCommands: false })
+        {
+            context.RegisterStartupTask(sp => new WarnTask(sp.GetRequiredService<ILogger<ReportSagaTimeoutsToPlatform>>(), static logger => LogControlCommandsNotRouted(logger)));
+        }
+        else
+        {
+            context.Receiving.AddMainPipelineReceiver(ControlReceiverName, new QueueAddress(baseAddress + SagaTimeoutHeaders.ControlQueueSuffix), new PushRuntimeSettings(1));
+            context.Services.AddSingleton(new SagaTimeoutControlReceiverInfo(ControlReceiverName));
+        }
 
         context.RegisterStartupTask(sp => new AnnounceEndpointTask(sp.GetRequiredService<SagaTimeoutReporter>()));
     }
 
-    public static string GetTimeoutManagementQueue(IReadOnlySettings settings) =>
+    /// <summary>
+    /// The queue set with <c>ReportSagaTimeoutsToServiceControl</c>, otherwise the <c>TimeoutManagementQueue</c> entry of the connection details. Null when neither exists.
+    /// </summary>
+    public static string? GetTimeoutManagementQueue(IReadOnlySettings settings) =>
         settings.GetOrDefault<string>(TimeoutManagementQueueKey)
-        ?? $"{settings.Get<string>(MessagingBasedServicePlatformConnection.ServiceControlQueueSettingKey)}.timeouts";
+        ?? settings.GetOrDefault<Dictionary<string, string>>(MessagingBasedServicePlatformConnection.ConnectionDetailsSettingKey)?.GetValueOrDefault(ConnectionDetailsKey);
+
+    public const string ConnectionDetailsKey = "TimeoutManagementQueue";
+
+    sealed class WarnTask(ILogger<ReportSagaTimeoutsToPlatform> logger, Action<ILogger<ReportSagaTimeoutsToPlatform>> warn) : FeatureStartupTask
+    {
+        protected override Task OnStart(IMessageSession session, CancellationToken cancellationToken = default)
+        {
+            warn(logger);
+            return Task.CompletedTask;
+        }
+
+        protected override Task OnStop(IMessageSession session, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Saga timeouts are not reported to ServiceControl because the connection details do not contain a 'TimeoutManagementQueue' entry and no queue was passed to 'ReportSagaTimeoutsToServiceControl'. Upgrade ServiceControl to a version that supports saga timeout management or pass the queue explicitly.")]
+    static partial void LogMissingTimeoutManagementQueue(ILogger logger);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "The saga persistence cannot route timeout control commands to the storage of a saga. Saga timeouts are reported to ServiceControl, but the control queue is not started and timeouts cannot be changed from ServiceControl.")]
+    static partial void LogControlCommandsNotRouted(ILogger logger);
 
     sealed class AnnounceEndpointTask(SagaTimeoutReporter reporter) : FeatureStartupTask
     {
@@ -95,3 +123,8 @@ public static class SagaTimeoutReportingConfigurationExtensions
         endpointConfiguration.EnableFeature<ReportSagaTimeoutsToPlatform>();
     }
 }
+
+/// <summary>
+/// Registered when the endpoint has a control receiver for saga timeout commands.
+/// </summary>
+sealed record SagaTimeoutControlReceiverInfo(string ReceiverName);

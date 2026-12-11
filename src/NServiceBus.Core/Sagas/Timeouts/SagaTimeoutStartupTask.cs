@@ -24,6 +24,15 @@ sealed partial class SagaTimeoutStartupTask(
 {
     protected override async Task OnStart(IMessageSession session, CancellationToken cancellationToken = default)
     {
+        foreach (var group in sagas.GroupBy(s => s.SagaType.Assembly))
+        {
+            var flagged = group.Key.GetCustomAttributes(typeof(SagaUsesTimeoutManagementAttribute), false).Cast<SagaUsesTimeoutManagementAttribute>().Select(a => a.SagaType).ToHashSet();
+            foreach (var saga in group.Where(s => flagged.Contains(s.SagaType)))
+            {
+                saga.UsesTimeoutManagementApis = true;
+            }
+        }
+
         if (persistenceCheck is not null && management.PersistenceSupportsTimeoutManagement)
         {
             var candidates = sagas.Select(s => s.SagaEntityType).Distinct().ToArray();

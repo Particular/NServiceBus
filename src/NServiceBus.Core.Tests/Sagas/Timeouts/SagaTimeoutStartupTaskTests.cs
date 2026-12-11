@@ -1,5 +1,7 @@
 #nullable enable
 
+[assembly: NServiceBus.Sagas.SagaUsesTimeoutManagement(typeof(NServiceBus.Core.Tests.Sagas.Timeouts.SagaTimeoutStartupTaskTests.GeneratedFlagSaga))]
+
 namespace NServiceBus.Core.Tests.Sagas.Timeouts;
 
 using System;
@@ -7,6 +9,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using NServiceBus.Configuration.AdvancedExtensibility;
 using NServiceBus.Sagas;
 using NUnit.Framework;
 
@@ -58,6 +61,36 @@ public class SagaTimeoutStartupTaskTests
         Assert.Pass();
     }
 
+    [Test]
+    public void Should_read_the_flag_the_generator_puts_on_the_assembly()
+    {
+        var management = new SagaTimeoutManagement(false, false, new HashSet<Type>());
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(() => CreateTask(management, [SagaMetadata.Create<GeneratedFlagSaga>()], null).StartForTest())!;
+
+        Assert.That(exception.Message, Does.Contain(typeof(GeneratedFlagSaga).FullName));
+    }
+
+    [Test]
+    public void Should_read_the_timeout_management_queue_from_the_connection_details()
+    {
+        var configuration = new EndpointConfiguration("Test");
+        configuration.ServiceControlConnectionDetails("""{ "settings": { "ErrorQueue": "error", "TimeoutManagementQueue": "Particular.ServiceControl.timeouts", "Other": 1 }, "errors": [] }""");
+
+        var queue = ReportSagaTimeoutsToPlatform.GetTimeoutManagementQueue(configuration.GetSettings());
+
+        Assert.That(queue, Is.EqualTo("Particular.ServiceControl.timeouts"));
+    }
+
+    [Test]
+    public void Should_have_no_timeout_management_queue_when_the_connection_details_lack_it()
+    {
+        var configuration = new EndpointConfiguration("Test");
+        configuration.ServiceControlConnectionDetails("""{ "settings": { "ErrorQueue": "error" }, "errors": [] }""");
+
+        Assert.That(ReportSagaTimeoutsToPlatform.GetTimeoutManagementQueue(configuration.GetSettings()), Is.Null);
+    }
+
     static SagaTimeoutStartupTask CreateTask(SagaTimeoutManagement management, SagaMetadata[] metadata, ISagaTimeoutStartupCheck? check)
     {
         var sagas = new SagaMetadataCollection();
@@ -73,6 +106,13 @@ public class SagaTimeoutStartupTaskTests
     }
 
     public class TestSaga : Saga<Data>, IAmStartedByMessages<StartMessage>
+    {
+        public Task Handle(StartMessage message, IMessageHandlerContext context) => Task.CompletedTask;
+
+        protected override void ConfigureHowToFindSaga(SagaPropertyMapper<Data> mapper) => mapper.MapSaga(s => s.Key).ToMessage<StartMessage>(m => m.Key);
+    }
+
+    public class GeneratedFlagSaga : Saga<Data>, IAmStartedByMessages<StartMessage>
     {
         public Task Handle(StartMessage message, IMessageHandlerContext context) => Task.CompletedTask;
 

@@ -12,6 +12,7 @@ sealed record SagaTimeoutManagementDiagnostics
     public required bool ReportingToServiceControl { get; init; }
     public string? TimeoutManagementQueue { get; init; }
     public string? ControlQueue { get; init; }
+    public bool ControlCommands { get; init; }
     public required string Protocol { get; init; }
     public required bool ConsistentConfiguration { get; init; }
 }

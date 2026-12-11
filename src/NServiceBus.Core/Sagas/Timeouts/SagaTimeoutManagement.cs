@@ -31,7 +31,7 @@ sealed class SagaTimeoutManagement(bool persistenceSupportsTimeoutManagement, bo
         return new SagaTimeoutManagement(options is { SupportsTimeoutManagement: true }, settings.GetOrDefault<bool>(DisabledForEndpointKey), disabledTypes);
     }
 
-    public SagaTimeoutManagementDiagnostics CreateDiagnostics(SagaMetadataCollection sagas, bool consistentConfiguration, bool reporting, string? timeoutManagementQueue, string controlQueue) => new()
+    public SagaTimeoutManagementDiagnostics CreateDiagnostics(SagaMetadataCollection sagas, bool consistentConfiguration, bool reporting, string? timeoutManagementQueue, string controlQueue, bool routesControlCommands) => new()
     {
         PersistenceSupportsTimeoutManagement = PersistenceSupportsTimeoutManagement,
         DisabledForEndpoint = DisabledForEndpoint,
@@ -42,7 +42,8 @@ sealed class SagaTimeoutManagement(bool persistenceSupportsTimeoutManagement, bo
         }),
         ReportingToServiceControl = reporting,
         TimeoutManagementQueue = reporting ? timeoutManagementQueue : null,
-        ControlQueue = reporting ? controlQueue : null,
+        ControlQueue = reporting && routesControlCommands ? controlQueue : null,
+        ControlCommands = reporting && routesControlCommands,
         Protocol = SagaTimeoutHeaders.ProtocolHeaderValue,
         ConsistentConfiguration = consistentConfiguration
     };

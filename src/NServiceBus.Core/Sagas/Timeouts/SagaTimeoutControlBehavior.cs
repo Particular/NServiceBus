@@ -23,12 +23,12 @@ sealed class SagaTimeoutControlBehavior(
     SagaTimeoutSerializer serializer,
     MessageMetadataRegistry messageMetadataRegistry,
     ISagaTimeoutRouting? routing,
-    string controlReceiverName) : IBehavior<IIncomingPhysicalMessageContext, IIncomingPhysicalMessageContext>
+    string? controlReceiverName) : IBehavior<IIncomingPhysicalMessageContext, IIncomingPhysicalMessageContext>
 {
     public Task Invoke(IIncomingPhysicalMessageContext context, Func<IIncomingPhysicalMessageContext, Task> next)
     {
         var isControl = context.MessageHeaders.TryGetValue(SagaTimeoutHeaders.Control, out var marker) && string.Equals(marker, bool.TrueString, StringComparison.OrdinalIgnoreCase);
-        var receivedOnControlQueue = context.Extensions.TryGet<ReceivedByMainPipelineReceiver>(out var receiver) && receiver.Name == controlReceiverName;
+        var receivedOnControlQueue = controlReceiverName is not null && context.Extensions.TryGet<ReceivedByMainPipelineReceiver>(out var receiver) && receiver.Name == controlReceiverName;
 
         if (isControl != receivedOnControlQueue)
         {

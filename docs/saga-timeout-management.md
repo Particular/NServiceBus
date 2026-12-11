@@ -26,8 +26,14 @@ A reschedule dispatches a new message from the stored bytes through the routing 
 
 `sagas.DisableTimeoutManagement()` and `sagas.DisableTimeoutManagement<TSaga>()` turn management off. `RequestTimeout` then sends a fire-and-forget delayed message, and the management APIs throw an exception that names the saga and the reason. The same applies on a persistence without support.
 
-At startup Core asks the persistence which sagas it cannot manage, fails the endpoint for sagas flagged as using the management APIs that cannot get it, and logs a warning when the configuration is not atomic. The `SagaTimeoutManagement` section of the startup diagnostics lists the state per saga.
+The saga source generator flags a saga that calls `FindTimeouts`, `RescheduleTimeout`, `CancelTimeout` or `GetTimeout` in its own declaration, through an assembly attribute. Calls in other partial parts or base sagas are not seen, and the runtime exception covers them. At startup Core asks the persistence which sagas it cannot manage, fails the endpoint for flagged sagas that cannot get timeout management, and logs a warning when the configuration is not atomic. The `SagaTimeoutManagement` section of the startup diagnostics lists the state per saga.
 
 ## Reporting and control
 
-`ReportSagaTimeoutsToServiceControl()` sends the events of the `saga-timeouts/1.0` protocol to the timeout management queue as JSON, added to the outgoing operations of the message being processed. It also sends `EndpointStarted` at startup and starts a receiver on `<input queue>.control`. The receiver uses the main receive pipeline. A behavior before deserialization applies `RescheduleTimeout` and `CancelTimeout` commands with an expected version check and rejects control messages on the main queue and other messages on the control queue as unrecoverable.
+`ReportSagaTimeoutsToServiceControl()` sends the events of the `saga-timeouts/1.0` protocol to the timeout management queue as JSON, added to the outgoing operations of the message being processed. It also sends `EndpointStarted` at startup and starts a receiver on `<input queue>.control`.
+
+The queue is the `TimeoutManagementQueue` entry of the ServiceControl connection details, supplied with `ServiceControlConnectionDetails(json)` from the `/api/connection` document, or the queue passed to `ReportSagaTimeoutsToServiceControl`. Without either, the endpoint reports nothing, starts no control receiver and logs one warning at startup.
+
+The control receiver uses the main receive pipeline. A behavior before deserialization applies `RescheduleTimeout` and `CancelTimeout` commands with an expected version check. It runs on every endpoint whose persistence supports timeout management and rejects control messages on the main queue and other messages on the control queue as unrecoverable.
+
+A persistence that picks storage per message and cannot route control commands sets `SagasOptions.RoutesTimeoutControlCommands` to `false`. Core then logs a warning and starts no control receiver, while events are still reported.
