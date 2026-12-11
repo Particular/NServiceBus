@@ -25,6 +25,27 @@ public static class OutgoingSerializationOptionExtensions
     /// </summary>
     public static void UseSerializer(this ReplyOptions options, string contentType) => Set(options, contentType);
 
+    /// <summary>
+    /// Wraps this send in the envelope format of <typeparamref name="TWrapper"/>, overriding destination and message type rules.
+    /// </summary>
+    public static void UseEnvelopeWrapper<TWrapper>(this SendOptions options, string wrapperOptions = "") where TWrapper : IEnvelopeWrapper => SetWrap(options, EnvelopeFormat.Create<TWrapper>(wrapperOptions));
+
+    /// <summary>
+    /// Wraps this publish in the envelope format of <typeparamref name="TWrapper"/>, overriding message type rules.
+    /// </summary>
+    public static void UseEnvelopeWrapper<TWrapper>(this PublishOptions options, string wrapperOptions = "") where TWrapper : IEnvelopeWrapper => SetWrap(options, EnvelopeFormat.Create<TWrapper>(wrapperOptions));
+
+    /// <summary>
+    /// Wraps this reply in the envelope format of <typeparamref name="TWrapper"/>, overriding the format of the incoming message.
+    /// </summary>
+    public static void UseEnvelopeWrapper<TWrapper>(this ReplyOptions options, string wrapperOptions = "") where TWrapper : IEnvelopeWrapper => SetWrap(options, EnvelopeFormat.Create<TWrapper>(wrapperOptions));
+
+    static void SetWrap(ExtendableOptions options, string format)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.GetExtensions().Set(new OutgoingSerializerSelector.OperationWrap(format));
+    }
+
     static void Set(ExtendableOptions options, string contentType)
     {
         ArgumentNullException.ThrowIfNull(options);

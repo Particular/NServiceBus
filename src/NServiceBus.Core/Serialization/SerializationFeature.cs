@@ -77,7 +77,18 @@ sealed class SerializationFeature : Feature
         var logicalMessageFactory = new LogicalMessageFactory(messageMetadataRegistry, mapper);
         context.Pipeline.Register("DeserializeLogicalMessagesConnector", b => new DeserializeMessageConnector(resolver, logicalMessageFactory, messageMetadataRegistry, mapper, allowMessageTypeInference, b.GetRequiredService<PipelineMetrics>()), "Deserializes the physical message body into logical messages");
 
-        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, selector == null ? null : b.GetRequiredService<ILogger<SerializeMessageConnector>>()), "Converts a logical message into a physical message");
+        // Envelope wrappers register after this feature is set up, so an endpoint with wrappers and no serializer rules gets its selector when the pipeline is built.
+        // Wrap decisions and replies in the incoming envelope format need the selector even without serializer rules.
+        var envelopeSettings = settings.Get<EnvelopeComponent.Settings>();
+        var wrapOnlySelector = new Lazy<OutgoingSerializerSelector?>(() => envelopeSettings.WrapperFactories.Count > 0
+            ? new OutgoingSerializerSelector(mainSerializer, additionalDeserializers, new OutgoingSerializationConfiguration(), messageMetadataRegistry.GetAllMessages().Select(m => m.MessageType))
+            : null);
+
+        context.Pipeline.Register("SerializeMessageConnector", b =>
+        {
+            var connectorSelector = selector ?? wrapOnlySelector.Value;
+            return new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), connectorSelector, connectorSelector == null ? null : b.GetRequiredService<ILogger<SerializeMessageConnector>>());
+        }, "Converts a logical message into a physical message");
 
         context.Services.AddSingleton(mapper);
         context.Services.AddSingleton<IMessageCreator>(mapper);
