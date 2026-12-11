@@ -21,7 +21,7 @@ Core adds its own constraints, carried over from the unwrapping decision:
 
 - Endpoints that register no wrappers must not pay a measurable cost.
 - One implementation of a format must work on every transport that can carry it.
-- The seam must be removable without a breaking change.
+- A package that implements an envelope format must be able to be deprecated without a change to Core. The seam itself is public API, and removing it would need a major version.
 - [Message dispatchers](../message-dispatchers.md#delivery-properties) requires that an operation can be dispatched from its `OutgoingMessage` and `DispatchProperties` alone, because the outbox replays stored operations through the batch dispatch and dispatch stages only.
 
 ### The outgoing path in short

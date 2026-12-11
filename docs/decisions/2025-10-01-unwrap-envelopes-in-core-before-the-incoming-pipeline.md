@@ -9,7 +9,7 @@ The design had to meet these constraints:
 - Endpoints that register no envelope handlers must not pay for unwrapping on the receive path.
 - One implementation of an envelope format must work on every transport that can carry the format.
 - Pipeline behaviors expect the message ID to be known from the start of the incoming pipeline, and expect the incoming message not to be replaced while the pipeline runs. `ITransportReceiveContext.Message` and `IncomingMessage.MessageId` are read-only, and the outbox reads the message ID for deduplication in the first stage connector.
-- Envelope support must be removable without a breaking change. A package that implements a format can be deprecated while Core stays as it is.
+- A package that implements an envelope format must be able to be deprecated without a change to Core, so that Core does not ship a breaking change when a format loses its users.
 
 ## Decision
 
@@ -27,7 +27,7 @@ Implemented in [#7422](https://github.com/Particular/NServiceBus/pull/7422). [En
 - The OpenTelemetry span representing the processing of the incoming message starts after unwrapping. 
 - Unwrapping is not part of the span created by Core. The span duration does not include the time of the envelope handlers. And the log entries created by the envelope unwrap handler are not attached to the span. However, if the native SDK has tracing enabled, these would be properly correlated to the trace.
 - Components that do not run the Core incoming pipeline, such as the Messaging Bridge and ServiceControl, do not unwrap. The bridge forwards the envelope, and an endpoint that receives it unwraps it if it has a matching envelope handler. This is accepted.
-- `IEnvelopeHandler` is a public API that Core maintains like any other. A package can stop using it without a change to Core, which meets the removability constraint. Removing the interface itself would be a breaking change and needs a major version.
+- `IEnvelopeHandler` is a public API that Core maintains like any other. A package can stop using it without a change to Core, which meets the deprecation constraint. Removing the interface itself would be a breaking change and needs a major version.
 
 ## Alternative approaches
 
