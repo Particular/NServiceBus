@@ -1,4 +1,4 @@
-# Usage reporting counts processed messages without the OpenTelemetry metrics
+# Usage reporting throughput counting does not depend on the OpenTelemetry metrics
 
 **Date:** 2026-12-08
 **Pull request:** [#8091](https://github.com/Particular/NServiceBus/pull/8091)
@@ -28,8 +28,8 @@ Constraints:
 
 ## Decision
 
-1. Usage reporting counts logical processing and does not use the telemetry. An internal `UsageReportingMessageCounter` counts the processed messages. `ReceiveComponent` registers one instance for each endpoint.
-2. `TransportReceiveToPhysicalMessageConnector` increments the counter next to each of the two calls that record a successfully processed message: one for endpoints without the outbox, one for endpoints with the outbox. With the outbox, a duplicate counts only when it dispatches stored operations. This is the v10 rule, with and without the switch. The count occurs after the dispatch. Thus an attempt that fails between the outbox commit and the dispatch does not count, and the duplicate that completes the dispatch counts. A duplicate of a message that was already dispatched does not count. With the outbox, each logical message thus counts one time. Without the outbox, a message that the transport delivers again after a successful processing is processed again and counts again. This is the same as in v10, because the endpoint really processes it again.
+1. Usage reporting counts logically successful processings i.e., individual business-level messages, and does not use OpenTelemetry. An internal `UsageReportingMessageCounter` counts the processed messages. `ReceiveComponent` registers one instance for each endpoint.
+2. `TransportReceiveToPhysicalMessageConnector` increments the counter next to each of the two calls that record a successfully processed message: one for endpoints without the outbox, one for endpoints with the outbox. With the outbox, it increases only after successfully dispatching all stored outgoing operations. This is the v10 rule, with and without the switch. So an attempt that fails between the outbox commit and the dispatch doesn't count, and the duplicate that completes the dispatch does. A duplicate of an already dispatched message does not count. With the outbox, each logical message thus counts one time. Without the outbox, a message that the transport delivers again after successful processing is processed again and counts again. This is the same as in v10, because the endpoint really processes it again.
 3. `UsageReporter` reads the counter. It does not use a `MeterListener` and does not filter on the queue tag.
 
 ## Consequences
