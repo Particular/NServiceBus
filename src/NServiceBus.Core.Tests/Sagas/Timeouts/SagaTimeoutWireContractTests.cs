@@ -43,6 +43,10 @@ public class SagaTimeoutWireContractTests
         yield return Case("TimeoutCanceled", SagaTimeoutsJsonContext.Default.TimeoutCanceledDto, "{" + Ids + ", \"operationId\": \"op-2\" }");
         yield return Case("TimeoutTriggered", SagaTimeoutsJsonContext.Default.TimeoutTriggeredDto, "{" + Ids + "}");
         yield return Case("TimeoutChangeRejected", SagaTimeoutsJsonContext.Default.TimeoutChangeRejectedDto, "{ \"reason\": \"versionMismatch\", \"requestedChange\": \"cancel\"," + Ids + ", \"operationId\": \"op-3\" }");
+        yield return Case("TimeoutCanceled.noControlCommands", SagaTimeoutsJsonContext.Default.TimeoutCanceledDto, "{" + Ids.Replace("\"controlQueue\": \"Sales.control\"", "\"controlQueue\": \"\"") + ", \"controlCommands\": false }");
+        yield return Case("EndpointStarted.noControlCommands", SagaTimeoutsJsonContext.Default.EndpointStartedDto, """
+            { "endpointName": "Sales", "hostId": "6f1d3f0e-2c5b-4f55-9d41-0b7d0f7a9e11", "sentUtc": "2026-12-01T12:00:00+00:00", "protocol": "saga-timeouts/1.0", "controlCommands": false }
+            """);
         yield return Case("SagaCompleted", SagaTimeoutsJsonContext.Default.SagaCompletedDto, """
             { "endpointName": "Sales", "hostId": "6f1d3f0e-2c5b-4f55-9d41-0b7d0f7a9e11", "sagaType": "Sales.OrderSaga", "sagaId": "2f9c1a52-5d38-4a5b-8d0e-3b6d5a1c7e90", "sentUtc": "2026-12-01T14:00:00+00:00" }
             """);
@@ -91,6 +95,32 @@ public class SagaTimeoutWireContractTests
             Assert.That(body["hostId"]!.GetValue<string>(), Is.EqualTo("6f1d3f0e-2c5b-4f55-9d41-0b7d0f7a9e11"));
             Assert.That(body["protocol"]!.GetValue<string>(), Is.EqualTo("saga-timeouts/1.0"));
         }
+    }
+
+    [Test]
+    public async Task Reporter_should_mark_an_endpoint_that_cannot_take_control_commands()
+    {
+        var dispatcher = new CapturingDispatcher();
+        var channel = new MessagingBasedServicePlatformChannel(dispatcher, new UnicastAddressTag("Particular.ServiceControl"), "Sales");
+        var reporter = new SagaTimeoutReporter(channel.ForQueue("sc.timeouts"), "Sales", System.Guid.NewGuid(), "Sales.control", "sc.timeouts", controlCommands: false);
+
+        await reporter.ReportEndpointStarted();
+
+        var body = JsonNode.Parse(dispatcher.Operations.Single().Message.Body.Span)!;
+        Assert.That(body["controlCommands"]!.GetValue<bool>(), Is.False);
+        Assert.That(reporter.ControlQueue, Is.Null);
+    }
+
+    [Test]
+    public async Task Reporter_should_not_write_control_commands_when_the_endpoint_takes_them()
+    {
+        var dispatcher = new CapturingDispatcher();
+        var channel = new MessagingBasedServicePlatformChannel(dispatcher, new UnicastAddressTag("Particular.ServiceControl"), "Sales");
+        var reporter = new SagaTimeoutReporter(channel.ForQueue("sc.timeouts"), "Sales", System.Guid.NewGuid(), "Sales.control", "sc.timeouts");
+
+        await reporter.ReportEndpointStarted();
+
+        Assert.That(JsonNode.Parse(dispatcher.Operations.Single().Message.Body.Span)!.AsObject().ContainsKey("controlCommands"), Is.False);
     }
 
     sealed class CapturingDispatcher : IMessageDispatcher

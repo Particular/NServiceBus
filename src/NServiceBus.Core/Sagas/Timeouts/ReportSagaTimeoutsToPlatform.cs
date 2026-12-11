@@ -44,15 +44,16 @@ sealed partial class ReportSagaTimeoutsToPlatform : Feature
 
         var baseAddress = context.Receiving.LocalQueueAddress.BaseAddress;
         var endpointName = settings.EndpointName();
+        var routesControlCommands = context.GetStorageOptions<StorageType.SagasOptions>() is not { RoutesTimeoutControlCommands: false };
 
         context.Services.AddSingleton(sp =>
         {
             var channel = sp.GetRequiredService<ServicePlatformConnection>().PrimaryInstance.ForQueue(queue);
             var controlQueue = sp.GetRequiredService<ITransportAddressResolver>().ToTransportAddress(new QueueAddress(baseAddress + SagaTimeoutHeaders.ControlQueueSuffix));
-            return new SagaTimeoutReporter(channel, endpointName, sp.GetRequiredService<HostInformation>().HostId, controlQueue, queue);
+            return new SagaTimeoutReporter(channel, endpointName, sp.GetRequiredService<HostInformation>().HostId, controlQueue, queue, routesControlCommands);
         });
 
-        if (context.GetStorageOptions<StorageType.SagasOptions>() is { RoutesTimeoutControlCommands: false })
+        if (!routesControlCommands)
         {
             context.RegisterStartupTask(sp => new WarnTask(sp.GetRequiredService<ILogger<ReportSagaTimeoutsToPlatform>>(), static logger => LogControlCommandsNotRouted(logger)));
         }

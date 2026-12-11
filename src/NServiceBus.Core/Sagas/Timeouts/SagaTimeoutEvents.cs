@@ -39,6 +39,7 @@ abstract class SagaTimeoutEventDto
     public required string ControlQueue { get; init; }
     public string? Routing { get; init; }
     public string? OperationId { get; init; }
+    public bool? ControlCommands { get; init; }
 }
 
 sealed class TimeoutRequestedDto : SagaTimeoutEventDto
@@ -83,6 +84,7 @@ sealed class EndpointStartedDto
     public required string HostId { get; init; }
     public required DateTimeOffset SentUtc { get; init; }
     public required string Protocol { get; init; }
+    public bool? ControlCommands { get; init; }
 }
 
 sealed class RescheduleTimeoutCommandDto

@@ -18,13 +18,15 @@ sealed class SagaTimeoutReporter
     {
     }
 
-    public SagaTimeoutReporter(ServicePlatformChannel timeoutChannel, string endpointName, Guid hostId, string controlQueue, string timeoutManagementQueue)
+    public SagaTimeoutReporter(ServicePlatformChannel timeoutChannel, string endpointName, Guid hostId, string controlQueue, string timeoutManagementQueue, bool controlCommands = true)
     {
+        // An endpoint that cannot take control commands says so and has no control queue.
+        this.controlCommands = controlCommands ? null : false;
         this.endpointName = endpointName;
         this.hostId = hostId.ToString();
-        this.controlQueue = controlQueue;
+        this.controlQueue = controlCommands ? controlQueue : string.Empty;
         TimeoutManagementQueue = timeoutManagementQueue;
-        ControlQueue = controlQueue;
+        ControlQueue = controlCommands ? controlQueue : null;
         requested = timeoutChannel.CreateSender(SagaTimeoutsJsonContext.Default.TimeoutRequestedDto);
         rescheduled = timeoutChannel.CreateSender(SagaTimeoutsJsonContext.Default.TimeoutRescheduledDto);
         canceled = timeoutChannel.CreateSender(SagaTimeoutsJsonContext.Default.TimeoutCanceledDto);
@@ -73,6 +75,7 @@ sealed class SagaTimeoutReporter
                         SagaId = entity.Id,
                         SentUtc = now,
                         ControlQueue = controlQueue!,
+                        ControlCommands = controlCommands,
                         Routing = routing,
                         OperationId = operationId,
                         TimeoutType = record!.TypeName,
@@ -93,6 +96,7 @@ sealed class SagaTimeoutReporter
                         SagaId = entity.Id,
                         SentUtc = now,
                         ControlQueue = controlQueue!,
+                        ControlCommands = controlCommands,
                         Routing = routing,
                         OperationId = operationId,
                         TimeoutType = record!.TypeName,
@@ -102,10 +106,10 @@ sealed class SagaTimeoutReporter
                     }, SagaTimeoutWireNames.TimeoutRescheduled, ProtocolHeaders, context).ConfigureAwait(false);
                     break;
                 case SagaTimeoutChangeKind.Canceled:
-                    await canceled!.Send(new TimeoutCanceledDto { TimeoutId = change.TimeoutId, Version = version, EndpointName = endpointName!, HostId = hostId!, SagaType = sagaType, SagaId = entity.Id, SentUtc = now, ControlQueue = controlQueue!, Routing = routing, OperationId = operationId }, SagaTimeoutWireNames.TimeoutCanceled, ProtocolHeaders, context).ConfigureAwait(false);
+                    await canceled!.Send(new TimeoutCanceledDto { TimeoutId = change.TimeoutId, Version = version, EndpointName = endpointName!, HostId = hostId!, SagaType = sagaType, SagaId = entity.Id, SentUtc = now, ControlQueue = controlQueue!, ControlCommands = controlCommands, Routing = routing, OperationId = operationId }, SagaTimeoutWireNames.TimeoutCanceled, ProtocolHeaders, context).ConfigureAwait(false);
                     break;
                 case SagaTimeoutChangeKind.Triggered:
-                    await triggered!.Send(new TimeoutTriggeredDto { TimeoutId = change.TimeoutId, Version = version, EndpointName = endpointName!, HostId = hostId!, SagaType = sagaType, SagaId = entity.Id, SentUtc = now, ControlQueue = controlQueue!, Routing = routing, OperationId = operationId }, SagaTimeoutWireNames.TimeoutTriggered, ProtocolHeaders, context).ConfigureAwait(false);
+                    await triggered!.Send(new TimeoutTriggeredDto { TimeoutId = change.TimeoutId, Version = version, EndpointName = endpointName!, HostId = hostId!, SagaType = sagaType, SagaId = entity.Id, SentUtc = now, ControlQueue = controlQueue!, ControlCommands = controlCommands, Routing = routing, OperationId = operationId }, SagaTimeoutWireNames.TimeoutTriggered, ProtocolHeaders, context).ConfigureAwait(false);
                     break;
                 case SagaTimeoutChangeKind.Rejected:
                     await rejected!.Send(new TimeoutChangeRejectedDto
@@ -118,6 +122,7 @@ sealed class SagaTimeoutReporter
                         SagaId = entity.Id,
                         SentUtc = now,
                         ControlQueue = controlQueue!,
+                        ControlCommands = controlCommands,
                         Routing = routing,
                         OperationId = operationId,
                         Reason = change.RejectedReason!,
@@ -143,6 +148,7 @@ sealed class SagaTimeoutReporter
                 SagaId = sagaId,
                 SentUtc = DateTimeOffset.UtcNow,
                 ControlQueue = controlQueue!,
+                ControlCommands = controlCommands,
                 Routing = routing,
                 OperationId = operationId,
                 Reason = reason,
@@ -167,7 +173,8 @@ sealed class SagaTimeoutReporter
             EndpointName = endpointName!,
             HostId = hostId!,
             SentUtc = DateTimeOffset.UtcNow,
-            Protocol = SagaTimeoutHeaders.ProtocolHeaderValue
+            Protocol = SagaTimeoutHeaders.ProtocolHeaderValue,
+            ControlCommands = controlCommands
         }, SagaTimeoutWireNames.EndpointStarted, ProtocolHeaders, cancellationToken);
 
     static SagaTimeoutPayloadDto ToPayload(SagaTimeoutRecord record) => new() { ContentType = record.ContentType, Bytes = record.Payload.ToArray() };
@@ -178,6 +185,7 @@ sealed class SagaTimeoutReporter
     readonly string? endpointName;
     readonly string? hostId;
     readonly string? controlQueue;
+    readonly bool? controlCommands;
     readonly ServicePlatformSender<TimeoutRequestedDto>? requested;
     readonly ServicePlatformSender<TimeoutRescheduledDto>? rescheduled;
     readonly ServicePlatformSender<TimeoutCanceledDto>? canceled;
