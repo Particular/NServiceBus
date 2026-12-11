@@ -36,5 +36,13 @@ sealed class OutgoingSerializationConfiguration
 
     public List<MessageTypeRule> MessageTypeRules { get; } = [];
 
-    public bool IsConfigured => Registrations.Count > 0 || DestinationRules.Count > 0 || MessageTypeRules.Count > 0;
+    // Envelope formats, as written by EnvelopeFormat.Create. Null when no wrap is configured by default.
+    public string? DefaultWrap { get; set; }
+
+    public List<(string Destination, string Format)> WrapDestinationRules { get; } = [];
+
+    public List<(Type MessageType, string Format)> WrapMessageTypeRules { get; } = [];
+
+    public bool IsConfigured => Registrations.Count > 0 || DestinationRules.Count > 0 || MessageTypeRules.Count > 0
+        || DefaultWrap != null || WrapDestinationRules.Count > 0 || WrapMessageTypeRules.Count > 0;
 }

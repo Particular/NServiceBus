@@ -78,7 +78,17 @@ sealed class SerializationFeature : Feature
         var logicalMessageFactory = new LogicalMessageFactory(messageMetadataRegistry, mapper);
         context.Pipeline.Register("DeserializeLogicalMessagesConnector", b => new DeserializeMessageConnector(resolver, logicalMessageFactory, messageMetadataRegistry, mapper, allowMessageTypeInference, b.GetRequiredService<PipelineMetrics>()), "Deserializes the physical message body into logical messages");
 
-        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, b.GetRequiredService<ILogger<SerializeMessageConnector>>()), "Converts a logical message into a physical message");
+        var envelopeSettings = settings.Get<EnvelopeComponent.Settings>();
+        context.Pipeline.Register("SerializeMessageConnector", b =>
+        {
+            // Envelope wrappers register after this feature is set up. Replies in the incoming envelope format need wrapping even without wrap rules.
+            if (envelopeSettings.WrapperFactories.Count > 0)
+            {
+                selector.EnableWrapping();
+            }
+
+            return new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, b.GetRequiredService<ILogger<SerializeMessageConnector>>());
+        }, "Converts a logical message into a physical message");
 
         context.Services.AddSingleton(mapper);
         context.Services.AddSingleton<IMessageCreator>(mapper);

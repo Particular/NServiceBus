@@ -22,5 +22,15 @@ public static class EnvelopeConfigExtensions
 
             context.Settings.Get<EnvelopeComponent.Settings>().AddEnvelopeHandler<THandler>();
         }
+
+        /// <summary>
+        /// Adds the envelope wrapper type. Wrap decisions name it by type.
+        /// </summary>
+        public void AddEnvelopeWrapper<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TWrapper>() where TWrapper : class, IEnvelopeWrapper
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            context.Settings.Get<EnvelopeComponent.Settings>().AddEnvelopeWrapper<TWrapper>();
+        }
     }
 }
