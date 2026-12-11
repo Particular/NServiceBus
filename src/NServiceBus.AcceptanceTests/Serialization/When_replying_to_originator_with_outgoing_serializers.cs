@@ -7,11 +7,11 @@ using AcceptanceTesting.Customization;
 using EndpointTemplates;
 using NUnit.Framework;
 
-// ReplyToOriginator runs while a later message is handled, so it uses the serializer of that message, not of the message that started the saga.
+// ReplyToOriginator runs while a later message is handled. The originator's serializer is not stored with the saga, so the reply uses the main serializer.
 public class When_replying_to_originator_with_outgoing_serializers : NServiceBusAcceptanceTest
 {
     [Test]
-    public async Task Should_use_the_serializer_of_the_message_being_handled()
+    public async Task Should_reply_to_originator_with_the_main_serializer()
     {
         var context = await Scenario.Define<Context>()
             .WithEndpoint<Requester>(b => b.When(session => session.Send(new StartOrder { OrderId = Guid.NewGuid() })))
@@ -21,7 +21,7 @@ public class When_replying_to_originator_with_outgoing_serializers : NServiceBus
         using (Assert.EnterMultipleScope())
         {
             Assert.That(context.StartContentType, Is.EqualTo(ContentTypes.Xml));
-            Assert.That(context.ContinueContentType, Is.EqualTo(ContentTypes.Json));
+            Assert.That(context.ContinueContentType, Is.EqualTo(ContentTypes.Xml));
             Assert.That(context.OriginatorReplyContentType, Is.EqualTo(ContentTypes.Json));
         }
     }
@@ -38,7 +38,7 @@ public class When_replying_to_originator_with_outgoing_serializers : NServiceBus
         public Requester() =>
             EndpointSetup<DefaultServer>(c =>
             {
-                c.AddOutgoingSerializer<XmlSerializer>().ForMessageType<StartOrder>();
+                c.AddOutgoingSerializer<XmlSerializer>().ForMessageType<StartOrder>().ForMessageType<ContinueOrder>();
                 c.ConfigureRouting().RouteToEndpoint(typeof(StartOrder), typeof(SagaEndpoint));
                 c.ConfigureRouting().RouteToEndpoint(typeof(ContinueOrder), typeof(SagaEndpoint));
             });
@@ -46,7 +46,7 @@ public class When_replying_to_originator_with_outgoing_serializers : NServiceBus
         [Handler]
         public class Handler(Context testContext) : IHandleMessages<OrderStarted>, IHandleMessages<OrderCompleted>
         {
-            // The saga started; continue it with a message in the main serializer.
+            // The saga started; continue it with a message in XML, so the saga handles a message in another format than the one it started with.
             public Task Handle(OrderStarted message, IMessageHandlerContext context) => context.Send(new ContinueOrder { OrderId = message.OrderId });
 
             public Task Handle(OrderCompleted message, IMessageHandlerContext context)

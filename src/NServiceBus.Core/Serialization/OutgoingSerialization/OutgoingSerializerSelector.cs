@@ -98,6 +98,11 @@ sealed partial class OutgoingSerializerSelector
                 : throw new Exception($"The options choose the serializer with content type '{state.ContentType}', which no serializer of this endpoint has.");
         }
 
+        if (context.GetOperationProperties().TryGet<KeepMainSerializer>(out _))
+        {
+            return mainSerializer;
+        }
+
         if (isReply)
         {
             // The deserializer resolver has already set the header to the content type of the serializer it used.
@@ -185,4 +190,7 @@ sealed partial class OutgoingSerializerSelector
     readonly ConcurrentDictionary<(Type, string), bool> warnedPublishDestinations = new();
 
     public sealed record OperationState(string ContentType);
+
+    // Set by ReplyToOriginator, which runs while a later message is handled, so the incoming serializer is not the originator's.
+    public sealed record KeepMainSerializer;
 }
