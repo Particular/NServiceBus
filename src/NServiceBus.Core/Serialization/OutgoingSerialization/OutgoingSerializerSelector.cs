@@ -71,10 +71,33 @@ sealed partial class OutgoingSerializerSelector
             messageTypeRules.Add((rule.MessageType, Resolve(rule.Serializer, $"rule for message type '{rule.MessageType.FullName}'")));
         }
 
+        // Replies use the incoming serializer only on an endpoint that configures outgoing serializers, so that an endpoint with wrappers alone keeps its main serializer.
+        serializerConfigured = configuration.Registrations.Count > 0 || configuration.DestinationRules.Count > 0 || configuration.MessageTypeRules.Count > 0;
+        defaultWrap = configuration.DefaultWrap;
+
+        foreach (var (destination, format) in configuration.WrapDestinationRules)
+        {
+            if (!wrapByDestination.TryAdd(destination, format))
+            {
+                throw new Exception($"The destination '{destination}' has more than one envelope wrap rule.");
+            }
+        }
+
+        foreach (var (messageType, format) in configuration.WrapMessageTypeRules)
+        {
+            if (wrapMessageTypeRules.Any(r => r.MessageType == messageType))
+            {
+                throw new Exception($"The message type '{messageType.FullName}' has more than one envelope wrap rule.");
+            }
+
+            wrapMessageTypeRules.Add((messageType, format));
+        }
+
         // Ambiguous rules can be detected only for message types that the endpoint knows; other types fail on their first send or publish.
         foreach (var messageType in registeredMessageTypes)
         {
             _ = ForMessageType(messageType);
+            _ = ForWrapMessageType(messageType);
         }
     }
 
@@ -105,6 +128,11 @@ sealed partial class OutgoingSerializerSelector
 
         if (isReply)
         {
+            if (!serializerConfigured)
+            {
+                return mainSerializer;
+            }
+
             // The deserializer resolver has already set the header to the content type of the serializer it used.
             if (context.TryGetIncomingPhysicalMessage(out var incoming)
                 && incoming.Headers.TryGetValue(Headers.ContentType, out var incomingContentType)
@@ -121,7 +149,7 @@ sealed partial class OutgoingSerializerSelector
         {
             foreach (var strategy in context.RoutingStrategies)
             {
-                if (strategy is UnicastRoutingStrategy unicast && TryGetByDestination(unicast, out var byDestinationSerializer))
+                if (strategy is UnicastRoutingStrategy unicast && TryGetByDestination(byDestination, unicast, out var byDestinationSerializer))
                 {
                     return byDestinationSerializer;
                 }
@@ -136,38 +164,86 @@ sealed partial class OutgoingSerializerSelector
         return ForMessageType(context.Message.MessageType) ?? mainSerializer;
     }
 
-    bool TryGetByDestination(UnicastRoutingStrategy strategy, out IMessageSerializer serializer)
+    // Returns the envelope format for the operation, or null when it is not wrapped. Replies get the format of the incoming message, not the default.
+    public string? SelectWrap(IOutgoingLogicalMessageContext context)
     {
-        if (strategy.Endpoint != null && byDestination.TryGetValue(strategy.Endpoint, out serializer!))
+        context.Headers.TryGetValue(Headers.MessageIntent, out var intent);
+
+        var isSend = intent == nameof(MessageIntent.Send);
+        var isPublish = intent == nameof(MessageIntent.Publish);
+        var isReply = intent == nameof(MessageIntent.Reply);
+
+        if (!isSend && !isPublish && !isReply)
+        {
+            return null;
+        }
+
+        if (context.GetOperationProperties().TryGet<OperationWrap>(out var operationWrap))
+        {
+            return operationWrap.Format;
+        }
+
+        if (context.GetOperationProperties().TryGet<KeepMainSerializer>(out _))
+        {
+            return defaultWrap;
+        }
+
+        if (isReply)
+        {
+            return context.Extensions.TryGet<string>(EnvelopeFormat.ContextBagKey, out var incomingFormat) ? incomingFormat : null;
+        }
+
+        if (isSend && wrapByDestination.Count > 0)
+        {
+            foreach (var strategy in context.RoutingStrategies)
+            {
+                if (strategy is UnicastRoutingStrategy unicast && TryGetByDestination(wrapByDestination, unicast, out var format))
+                {
+                    return format;
+                }
+            }
+        }
+
+        return ForWrapMessageType(context.Message.MessageType) ?? defaultWrap;
+    }
+
+    static bool TryGetByDestination<T>(Dictionary<string, T> byDestination, UnicastRoutingStrategy strategy, out T value)
+    {
+        if (strategy.Endpoint != null && byDestination.TryGetValue(strategy.Endpoint, out value!))
         {
             return true;
         }
 
-        return byDestination.TryGetValue(strategy.Destination, out serializer!);
+        return byDestination.TryGetValue(strategy.Destination, out value!);
     }
 
     IMessageSerializer? ForMessageType(Type messageType) =>
-        messageTypeRules.Count == 0 ? null : messageTypeCache.GetOrAdd(messageType, static (type, rules) =>
+        messageTypeRules.Count == 0 ? null : messageTypeCache.GetOrAdd(messageType, static (type, rules) => MostDerived(rules, type)?.Value, messageTypeRules);
+
+    string? ForWrapMessageType(Type messageType) =>
+        wrapMessageTypeRules.Count == 0 ? null : wrapMessageTypeCache.GetOrAdd(messageType, static (type, rules) => MostDerived(rules, type)?.Value, wrapMessageTypeRules);
+
+    static (Type MessageType, TValue Value)? MostDerived<TValue>(IEnumerable<(Type MessageType, TValue Value)> rules, Type type)
+    {
+        var matches = rules.Where(r => r.MessageType.IsAssignableFrom(type)).ToList();
+
+        // The most derived rules are those that no other matching rule derives from.
+        var mostDerived = matches.Where(m => !matches.Any(o => o.MessageType != m.MessageType && m.MessageType.IsAssignableFrom(o.MessageType))).ToList();
+
+        return mostDerived.Count switch
         {
-            var matches = rules.Where(r => r.MessageType.IsAssignableFrom(type)).ToList();
-
-            // The most derived rules are those that no other matching rule derives from.
-            var mostDerived = matches.Where(m => !matches.Any(o => o.MessageType != m.MessageType && m.MessageType.IsAssignableFrom(o.MessageType))).ToList();
-
-            return mostDerived.Count switch
-            {
-                0 => null,
-                1 => mostDerived[0].Serializer,
-                _ => throw new Exception($"The outgoing serializer rules for '{mostDerived[0].MessageType.FullName}' and '{mostDerived[1].MessageType.FullName}' both match '{type.FullName}', and neither type derives from the other. Add a rule for '{type.FullName}' or remove one of them.")
-            };
-        }, messageTypeRules);
+            0 => null,
+            1 => mostDerived[0],
+            _ => throw new Exception($"The rules for '{mostDerived[0].MessageType.FullName}' and '{mostDerived[1].MessageType.FullName}' both match '{type.FullName}', and neither type derives from the other. Add a rule for '{type.FullName}' or remove one of them.")
+        };
+    }
 
     // One serializer per publish: message-driven subscribers share one body, so a destination rule cannot apply to them.
     void WarnAboutIgnoredDestinationRules(IOutgoingLogicalMessageContext context, ILogger logger)
     {
         foreach (var strategy in context.RoutingStrategies)
         {
-            if (strategy is not UnicastRoutingStrategy unicast || !TryGetByDestination(unicast, out var serializer))
+            if (strategy is not UnicastRoutingStrategy unicast || !TryGetByDestination(byDestination, unicast, out var serializer))
             {
                 continue;
             }
@@ -183,13 +259,22 @@ sealed partial class OutgoingSerializerSelector
     static partial void LogDestinationRuleIgnoredForPublish(ILogger logger, string subscriber, string? eventType, string contentType);
 
     readonly IMessageSerializer mainSerializer;
+    readonly bool serializerConfigured;
     readonly Dictionary<string, IMessageSerializer> byContentType = new(StringComparer.Ordinal);
     readonly Dictionary<string, IMessageSerializer> byDestination = new(StringComparer.Ordinal);
-    readonly List<(Type MessageType, IMessageSerializer Serializer)> messageTypeRules = [];
+    readonly List<(Type MessageType, IMessageSerializer Value)> messageTypeRules = [];
     readonly ConcurrentDictionary<Type, IMessageSerializer?> messageTypeCache = new();
     readonly ConcurrentDictionary<(Type, string), bool> warnedPublishDestinations = new();
 
+    readonly string? defaultWrap;
+    readonly Dictionary<string, string> wrapByDestination = new(StringComparer.Ordinal);
+    readonly List<(Type MessageType, string Value)> wrapMessageTypeRules = [];
+    readonly ConcurrentDictionary<Type, string?> wrapMessageTypeCache = new();
+
     public sealed record OperationState(string ContentType);
+
+    // Set by UseEnvelopeWrapper on a send, publish, or reply.
+    public sealed record OperationWrap(string Format);
 
     // Set by ReplyToOriginator, which runs while a later message is handled, so the incoming serializer is not the originator's.
     public sealed record KeepMainSerializer;

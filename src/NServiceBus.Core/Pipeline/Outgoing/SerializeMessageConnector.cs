@@ -40,6 +40,7 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
 
         // Choosing here uses the message type that is serialized, after mutators and behaviors in the logical stage changed it.
         var serializer = outgoingSerializerSelector == null ? messageSerializer : outgoingSerializerSelector.Select(context, logger!);
+        var wrapFormat = outgoingSerializerSelector?.SelectWrap(context);
 
         context.Headers[Headers.ContentType] = serializer.ContentType;
         var metadata = messageMetadataRegistry.GetMessageMetadata(context.Message.MessageType);
@@ -63,7 +64,13 @@ class SerializeMessageConnector : StageConnector<IOutgoingLogicalMessageContext,
 
             var body = ms.GetBuffer().AsMemory(0, (int)ms.Position);
 
-            await stage(this.CreateOutgoingPhysicalMessageContext(body, context.RoutingStrategies, context)).ConfigureAwait(false);
+            var physicalContext = this.CreateOutgoingPhysicalMessageContext(body, context.RoutingStrategies, context);
+            if (wrapFormat != null)
+            {
+                physicalContext.Extensions.Set(EnvelopeWrapDecision.ContextBagKey, new EnvelopeWrapDecision(context.MessageId, wrapFormat));
+            }
+
+            await stage(physicalContext).ConfigureAwait(false);
         }
     }
 

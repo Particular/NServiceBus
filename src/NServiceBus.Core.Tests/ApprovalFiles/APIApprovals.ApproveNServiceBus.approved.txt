@@ -322,7 +322,15 @@ namespace NServiceBus
         {
             public void AddEnvelopeHandler<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)]  THandler>()
                 where THandler :  class, NServiceBus.IEnvelopeHandler { }
+            public void AddEnvelopeWrapper<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)]  TWrapper>()
+                where TWrapper :  class, NServiceBus.IEnvelopeWrapper { }
         }
+    }
+    public static class EnvelopeFormat
+    {
+        public const string ContextBagKey = "NServiceBus.EnvelopeFormat";
+        public static string Create<TWrapper>(string options = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
     }
     public static class ErrorQueueSettings
     {
@@ -506,6 +514,10 @@ namespace NServiceBus
     public interface IEnvelopeHandler
     {
         System.Collections.Generic.Dictionary<string, string>? UnwrapEnvelope(string nativeMessageId, System.Collections.Generic.IDictionary<string, string> incomingHeaders, System.ReadOnlySpan<byte> incomingBody, NServiceBus.Extensibility.ContextBag extensions, System.Buffers.IBufferWriter<byte> bodyWriter);
+    }
+    public interface IEnvelopeWrapper
+    {
+        NServiceBus.WrappedEnvelope WrapEnvelope(NServiceBus.Transport.TransportOperation operation, string options, NServiceBus.Extensibility.ContextBag extensions);
     }
     public interface IHandleMessages { }
     public interface IHandleMessages<T> : NServiceBus.IHandleMessages
@@ -919,6 +931,12 @@ namespace NServiceBus
     }
     public static class OutgoingSerializationOptionExtensions
     {
+        public static void UseEnvelopeWrapper<TWrapper>(this NServiceBus.PublishOptions options, string wrapperOptions = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
+        public static void UseEnvelopeWrapper<TWrapper>(this NServiceBus.ReplyOptions options, string wrapperOptions = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
+        public static void UseEnvelopeWrapper<TWrapper>(this NServiceBus.SendOptions options, string wrapperOptions = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
         public static void UseSerializer(this NServiceBus.PublishOptions options, string contentType) { }
         public static void UseSerializer(this NServiceBus.ReplyOptions options, string contentType) { }
         public static void UseSerializer(this NServiceBus.SendOptions options, string contentType) { }
@@ -1429,6 +1447,12 @@ namespace NServiceBus
         public static NServiceBus.DataBus.DataBusExtensions<TDataBusDefinition> UseDataBus<TDataBusDefinition, TDataBusSerializer>(this NServiceBus.EndpointConfiguration config)
             where TDataBusDefinition : NServiceBus.DataBus.DataBusDefinition, new ()
             where TDataBusSerializer : NServiceBus.DataBus.IDataBusSerializer, new () { }
+    }
+    public readonly struct WrappedEnvelope : System.IEquatable<NServiceBus.WrappedEnvelope>
+    {
+        public WrappedEnvelope(System.Collections.Generic.Dictionary<string, string> Headers, System.ReadOnlyMemory<byte> Body) { }
+        public System.ReadOnlyMemory<byte> Body { get; init; }
+        public System.Collections.Generic.Dictionary<string, string> Headers { get; init; }
     }
     public static class XmlSerializationExtensions
     {
@@ -2658,6 +2682,12 @@ namespace NServiceBus.Serialization
         public NServiceBus.Serialization.OutgoingSerializationRules ForDestination(string destination, string contentType) { }
         public NServiceBus.Serialization.OutgoingSerializationRules ForMessageType(System.Type messageType, string contentType) { }
         public NServiceBus.Serialization.OutgoingSerializationRules ForMessageType<TMessage>(string contentType) { }
+        public NServiceBus.Serialization.OutgoingSerializationRules WrapByDefault<TWrapper>(string options = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
+        public NServiceBus.Serialization.OutgoingSerializationRules WrapForDestination<TWrapper>(string destination, string options = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
+        public NServiceBus.Serialization.OutgoingSerializationRules WrapForMessageType<TWrapper>(System.Type messageType, string options = "")
+            where TWrapper : NServiceBus.IEnvelopeWrapper { }
     }
     public abstract class SerializationDefinition
     {

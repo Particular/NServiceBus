@@ -147,7 +147,7 @@ class EndpointCreator
             pipelineSettings,
             hostingConfiguration);
 
-        sendComponent = SendComponent.Initialize(pipelineSettings, hostingConfiguration, routingComponent, settings.Get<IMessageMapper>());
+        sendComponent = SendComponent.Initialize(pipelineSettings, hostingConfiguration, routingComponent, settings.Get<IMessageMapper>(), settings.Get<EnvelopeComponent.Settings>());
 
         envelopeComponent = new EnvelopeComponent(settings.Get<EnvelopeComponent.Settings>());
 
