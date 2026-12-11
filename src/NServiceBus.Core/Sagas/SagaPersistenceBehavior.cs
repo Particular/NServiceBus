@@ -144,6 +144,12 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
                 }
 
                 await persister.Complete(saga.Entity, context.SynchronizedStorageSession, context.Extensions, context.CancellationToken).ConfigureAwait(false);
+
+                if (timeoutSession is not null)
+                {
+                    await timeouts.Reporter.ReportChanges(context, currentSagaMetadata, saga.Entity, timeoutSession.Changes).ConfigureAwait(false);
+                    await timeouts.Reporter.ReportSagaCompleted(context, currentSagaMetadata, saga.Entity).ConfigureAwait(false);
+                }
             }
 
             logger.DebugFormat("Saga: '{0}' with Id: '{1}' has completed.", sagaInstanceState.Metadata.Name, saga.Entity.Id);
@@ -177,6 +183,8 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
                 {
                     await SagaTimeoutMessageDispatcher.Dispatch(context, timeout).ConfigureAwait(false);
                 }
+
+                await timeouts.Reporter.ReportChanges(context, currentSagaMetadata, saga.Entity, timeoutSession.Changes).ConfigureAwait(false);
             }
 
             sagaInstanceState.Updated();

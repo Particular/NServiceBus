@@ -17,8 +17,11 @@ sealed partial class SagaTimeoutBehaviorDependencies(
     ISagaTimeoutRouting? routing,
     SagaTimeoutSerializer? serializer,
     MessageMetadataRegistry? messageMetadataRegistry,
-    ILogger<SagaTimeoutBehaviorDependencies> logger)
+    ILogger<SagaTimeoutBehaviorDependencies> logger,
+    SagaTimeoutReporter reporter)
 {
+    public SagaTimeoutReporter Reporter { get; } = reporter;
+
     /// <summary>
     /// Runs the firing check for a timeout message and attaches the timeout session to the saga.
     /// </summary>
