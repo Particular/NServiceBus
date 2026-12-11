@@ -3,6 +3,7 @@
 namespace NServiceBus;
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,6 +22,7 @@ public static class DiagnosticSettingsExtensions
     [PreObsolete("https://github.com/Particular/NServiceBus/issues/7883",
         ReplacementTypeOrMember = "AddStartupDiagnosticsSection<T>(IReadOnlySettings, string, T, JsonTypeInfo<T>)",
         Note = "The non-generic overload uses reflection-based serialization which is not AOT/trimming safe. Use the generic overload with a JsonTypeInfo<T> instead.")]
+    [RequiresUnreferencedCode("The non-generic overload uses reflection-based serialization which is not AOT/trimming safe. Use the generic overload with a JsonTypeInfo<T> instead.")]
     public static void AddStartupDiagnosticsSection(this IReadOnlySettings settings, string sectionName, object section)
     {
         ArgumentNullException.ThrowIfNull(settings);
