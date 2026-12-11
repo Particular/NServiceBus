@@ -10,6 +10,7 @@
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);PS0018;CA2007</NoWarn>
     <DefineConstants Condition="Exists('..\NServiceBus.Core\Serialization\OutgoingSerialization')">$(DefineConstants);SPIKE</DefineConstants>
+    <DefineConstants Condition="Exists('..\NServiceBus.Core\Envelopes\EnvelopeWrapperRegistry.cs')">$(DefineConstants);ENVELOPE</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
