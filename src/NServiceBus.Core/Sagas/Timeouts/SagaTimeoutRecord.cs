@@ -11,6 +11,7 @@ using System.Diagnostics.CodeAnalysis;
 /// </summary>
 /// <param name="TimeoutId">Stable identity of the timeout for its whole lifetime. Opaque to persisters.</param>
 /// <param name="SagaId">The saga that owns the timeout.</param>
+/// <param name="SagaDataType">The saga data type of the owning saga.</param>
 /// <param name="MessageId">Identifies the timeout message that is allowed to fire the timeout. Replaced on every reschedule.</param>
 /// <param name="Version">Starts at 1 and increases by one on every reschedule.</param>
 /// <param name="TypeName">The full name of the timeout message type.</param>
@@ -22,6 +23,7 @@ using System.Diagnostics.CodeAnalysis;
 public sealed record SagaTimeoutRecord(
     string TimeoutId,
     Guid SagaId,
+    Type SagaDataType,
     string MessageId,
     long Version,
     string TypeName,

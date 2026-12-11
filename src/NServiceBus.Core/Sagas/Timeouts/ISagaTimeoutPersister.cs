@@ -25,17 +25,17 @@ public interface ISagaTimeoutPersister
     /// <summary>
     /// Returns whether the saga has at least one stored timeout.
     /// </summary>
-    ValueTask<bool> HasTimeouts(Guid sagaId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
+    ValueTask<bool> HasTimeouts(Type sagaDataType, Guid sagaId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a single timeout of the saga, or null when it does not exist.
     /// </summary>
-    ValueTask<SagaTimeoutRecord?> Get(Guid sagaId, string timeoutId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
+    ValueTask<SagaTimeoutRecord?> Get(Type sagaDataType, Guid sagaId, string timeoutId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Streams the timeouts of the saga that match the filter.
     /// </summary>
-    IAsyncEnumerable<SagaTimeoutRecord> Enumerate(Guid sagaId, SagaTimeoutFilter filter, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
+    IAsyncEnumerable<SagaTimeoutRecord> Enumerate(Type sagaDataType, Guid sagaId, SagaTimeoutFilter filter, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stores a new timeout.
@@ -50,10 +50,10 @@ public interface ISagaTimeoutPersister
     /// <summary>
     /// Removes a timeout because it was canceled.
     /// </summary>
-    Task Cancel(Guid sagaId, string timeoutId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
+    Task Cancel(Type sagaDataType, Guid sagaId, string timeoutId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes a timeout because it fired.
     /// </summary>
-    Task MarkFired(Guid sagaId, string timeoutId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
+    Task MarkFired(Type sagaDataType, Guid sagaId, string timeoutId, ISynchronizedStorageSession session, ContextBag context, CancellationToken cancellationToken = default);
 }

@@ -1147,7 +1147,13 @@ namespace NServiceBus
         protected Saga() { }
         public bool Completed { get; }
         public NServiceBus.IContainSagaData Entity { get; set; }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task CancelTimeout(string timeoutId, System.Threading.CancellationToken cancellationToken = default) { }
         protected abstract void ConfigureHowToFindSaga(NServiceBus.IConfigureHowToFindSagaWithMessage sagaMessageFindingConfiguration);
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NServiceBus.SagaTimeout<TTimeoutMessageType>>> FindTimeouts<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(System.Func<NServiceBus.SagaTimeout<TTimeoutMessageType>, bool> predicate, System.Threading.CancellationToken cancellationToken = default) { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task<NServiceBus.SagaTimeout<TTimeoutMessageType>?> GetTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(string timeoutId, System.Threading.CancellationToken cancellationToken = default) { }
         protected void MarkAsComplete() { }
         [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("When trimming is enabled, routing a message using its runtime type cannot be stat" +
             "ically analyzed by the trimmer. Use the generic overload or, when the message ty" +
@@ -1163,6 +1169,18 @@ namespace NServiceBus
             where TTimeoutMessageType : new() { }
         protected System.Threading.Tasks.Task RequestTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(NServiceBus.IMessageHandlerContext context, System.DateTimeOffset at, TTimeoutMessageType timeoutMessage) { }
         protected System.Threading.Tasks.Task RequestTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(NServiceBus.IMessageHandlerContext context, System.TimeSpan within, TTimeoutMessageType timeoutMessage) { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task RescheduleTimeout(string timeoutId, System.DateTimeOffset newDue, System.Threading.CancellationToken cancellationToken = default) { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task<string> ScheduleTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(NServiceBus.IMessageHandlerContext context, System.DateTimeOffset at)
+            where TTimeoutMessageType : new() { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task<string> ScheduleTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(NServiceBus.IMessageHandlerContext context, System.TimeSpan within)
+            where TTimeoutMessageType : new() { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task<string> ScheduleTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(NServiceBus.IMessageHandlerContext context, System.DateTimeOffset at, TTimeoutMessageType timeoutMessage) { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        protected System.Threading.Tasks.Task<string> ScheduleTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeoutMessageType>(NServiceBus.IMessageHandlerContext context, System.TimeSpan within, TTimeoutMessageType timeoutMessage) { }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=false, Inherited=false)]
     public sealed class SagaAttribute : System.Attribute
@@ -1192,6 +1210,13 @@ namespace NServiceBus
         [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Saga discovery using assembly scanning might require access to unreferenced code.")]
         public static void AddSaga<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicMethods | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TSaga>(this NServiceBus.EndpointConfiguration config)
             where TSaga : NServiceBus.Saga, NServiceBus.IHandleMessages { }
+    }
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public sealed class SagaTimeout<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TTimeout>
+    {
+        public System.DateTimeOffset DueAt { get; }
+        public string Id { get; }
+        public TTimeout Payload { get; }
     }
     public abstract class Saga<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)]  TSagaData> : NServiceBus.Saga
         where TSagaData :  class, NServiceBus.IContainSagaData, new ()
@@ -2530,13 +2555,19 @@ namespace NServiceBus.Sagas
     [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
     public interface ISagaTimeoutPersister
     {
-        System.Threading.Tasks.Task Cancel(System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
-        System.Collections.Generic.IAsyncEnumerable<NServiceBus.Sagas.SagaTimeoutRecord> Enumerate(System.Guid sagaId, NServiceBus.Sagas.SagaTimeoutFilter filter, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
-        System.Threading.Tasks.ValueTask<NServiceBus.Sagas.SagaTimeoutRecord?> Get(System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
-        System.Threading.Tasks.ValueTask<bool> HasTimeouts(System.Guid sagaId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
-        System.Threading.Tasks.Task MarkFired(System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task Cancel(System.Type sagaDataType, System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Collections.Generic.IAsyncEnumerable<NServiceBus.Sagas.SagaTimeoutRecord> Enumerate(System.Type sagaDataType, System.Guid sagaId, NServiceBus.Sagas.SagaTimeoutFilter filter, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.ValueTask<NServiceBus.Sagas.SagaTimeoutRecord?> Get(System.Type sagaDataType, System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.ValueTask<bool> HasTimeouts(System.Type sagaDataType, System.Guid sagaId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task MarkFired(System.Type sagaDataType, System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task Request(NServiceBus.Sagas.SagaTimeoutRecord timeout, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task Reschedule(NServiceBus.Sagas.SagaTimeoutRecord timeout, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+    }
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public interface ISagaTimeoutRouting
+    {
+        void ApplyRouting(string routing, NServiceBus.Extensibility.ContextBag context);
+        string? GetRouting(NServiceBus.Extensibility.ContextBag context);
     }
     [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
     public interface ISagaTimeoutStartupCheck
@@ -2655,12 +2686,13 @@ namespace NServiceBus.Sagas
     [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
     public sealed class SagaTimeoutRecord : System.IEquatable<NServiceBus.Sagas.SagaTimeoutRecord>
     {
-        public SagaTimeoutRecord(string TimeoutId, System.Guid SagaId, string MessageId, long Version, string TypeName, System.DateTimeOffset DueAt, string ContentType, System.ReadOnlyMemory<byte> Payload, System.Collections.Generic.IReadOnlyDictionary<string, string> Headers) { }
+        public SagaTimeoutRecord(string TimeoutId, System.Guid SagaId, System.Type SagaDataType, string MessageId, long Version, string TypeName, System.DateTimeOffset DueAt, string ContentType, System.ReadOnlyMemory<byte> Payload, System.Collections.Generic.IReadOnlyDictionary<string, string> Headers) { }
         public string ContentType { get; init; }
         public System.DateTimeOffset DueAt { get; init; }
         public System.Collections.Generic.IReadOnlyDictionary<string, string> Headers { get; init; }
         public string MessageId { get; init; }
         public System.ReadOnlyMemory<byte> Payload { get; init; }
+        public System.Type SagaDataType { get; init; }
         public System.Guid SagaId { get; init; }
         public string TimeoutId { get; init; }
         public string TypeName { get; init; }

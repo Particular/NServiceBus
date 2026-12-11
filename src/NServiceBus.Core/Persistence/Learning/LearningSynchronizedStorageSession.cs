@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -83,6 +83,8 @@ class LearningSynchronizedStorageSession : ICompletableSynchronizedStorageSessio
 
     public void Complete(IContainSagaData sagaData, SagaManifestCollection sagaManifests) => deferredActions.Add(new CompleteAction(sagaData, sagaFiles, sagaManifests));
 
+    public void Defer(DeferredAction action) => deferredActions.Add(action);
+
     async Task<SagaStorageFile?> Open(Guid sagaId, Type entityType, SagaManifestCollection sagaManifests, CancellationToken cancellationToken)
     {
         var sagaManifest = sagaManifests.GetForEntityType(entityType);
@@ -100,5 +102,5 @@ class LearningSynchronizedStorageSession : ICompletableSynchronizedStorageSessio
 
     readonly Dictionary<string, SagaStorageFile> sagaFiles = [];
 
-    readonly List<StorageAction> deferredActions = [];
+    readonly List<DeferredAction> deferredActions = [];
 }
