@@ -34,6 +34,7 @@ These pages describe what core expects from, and guarantees to, transports, pers
 - [Message dispatchers](message-dispatchers.md) — what core expects from an `IMessageDispatcher` for batching, dispatch consistency, delivery properties, and replayed operations
 - [Message receivers](message-receivers.md) — what core expects from an `IMessageReceiver` for concurrency, changing concurrency, stopping, cancellation, and long-running handlers, and what core calls when an endpoint does not reach the running state
 - [Recoverability](recoverability.md) — what core expects from a transport when `OnMessage` fails: building the `ErrorContext`, counting failures, acting on `ErrorHandleResult`, dispatching from `OnError`, and handling an `OnError` failure
+- [Saga timeout management](saga-timeout-management.md) — what an `ISagaTimeoutPersister` must guarantee, how the firing check treats stale and legacy timeout messages, and what the opt-outs, reporting and control receiver do
 - [Serializers](serializers.md) — when Core creates and calls an `IMessageSerializer`, how it chooses one for an incoming message, which messages it does not deserialize, and what it expects from `Serialize` and `Deserialize`
 - [Trimming and Native AOT](trimming-and-aot.md) — what Core supports under trimming and Native AOT, how CI verifies it, and when downstream components should claim compatibility or only enable the analyzers
 

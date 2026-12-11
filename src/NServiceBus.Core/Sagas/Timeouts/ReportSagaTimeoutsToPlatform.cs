@@ -10,12 +10,15 @@ using Configuration.AdvancedExtensibility;
 using Features;
 using Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Sagas;
 using ServicePlatform;
+using Unicast.Messages;
 using Settings;
 using Transport;
 
 sealed class ReportSagaTimeoutsToPlatform : Feature
 {
+    public const string ControlReceiverName = "SagaTimeoutControl";
     public const string TimeoutManagementQueueKey = "SagaTimeouts.TimeoutManagementQueue";
 
     public ReportSagaTimeoutsToPlatform()
@@ -42,6 +45,16 @@ sealed class ReportSagaTimeoutsToPlatform : Feature
             var controlQueue = sp.GetRequiredService<ITransportAddressResolver>().ToTransportAddress(new QueueAddress(baseAddress + SagaTimeoutHeaders.ControlQueueSuffix));
             return new SagaTimeoutReporter(channel, endpointName, sp.GetRequiredService<HostInformation>().HostId, controlQueue, queue);
         });
+
+        context.Receiving.AddMainPipelineReceiver(ControlReceiverName, new QueueAddress(baseAddress + SagaTimeoutHeaders.ControlQueueSuffix), new PushRuntimeSettings(1));
+        context.Pipeline.Register("SagaTimeoutControl", sp => new SagaTimeoutControlBehavior(
+            sp.GetRequiredService<ISagaPersister>(),
+            SagaTimeoutBehaviorDependencies.Create(sp),
+            settings.Get<SagaMetadataCollection>(),
+            sp.GetRequiredService<SagaTimeoutSerializer>(),
+            sp.GetRequiredService<MessageMetadataRegistry>(),
+            sp.GetService<ISagaTimeoutRouting>(),
+            ControlReceiverName), "Applies saga timeout control commands and rejects control messages on the wrong queue");
 
         context.RegisterStartupTask(sp => new AnnounceEndpointTask(sp.GetRequiredService<SagaTimeoutReporter>()));
     }

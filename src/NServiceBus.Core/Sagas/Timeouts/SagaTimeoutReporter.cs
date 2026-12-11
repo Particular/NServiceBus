@@ -130,6 +130,25 @@ sealed class SagaTimeoutReporter
         }
     }
 
+    public Task ReportRejection(IBehaviorContext context, string sagaType, Guid sagaId, string timeoutId, long version, string reason, string requestedChange, string? operationId, string? routing) =>
+        !IsEnabled
+            ? Task.CompletedTask
+            : rejected!.Send(new TimeoutChangeRejectedDto
+            {
+                TimeoutId = timeoutId,
+                Version = version,
+                EndpointName = endpointName!,
+                HostId = hostId!,
+                SagaType = sagaType,
+                SagaId = sagaId,
+                SentUtc = DateTimeOffset.UtcNow,
+                ControlQueue = controlQueue!,
+                Routing = routing,
+                OperationId = operationId,
+                Reason = reason,
+                RequestedChange = requestedChange
+            }, SagaTimeoutWireNames.TimeoutChangeRejected, ProtocolHeaders, context);
+
     public Task ReportSagaCompleted(IBehaviorContext context, SagaMetadata metadata, IContainSagaData entity) =>
         !IsEnabled
             ? Task.CompletedTask

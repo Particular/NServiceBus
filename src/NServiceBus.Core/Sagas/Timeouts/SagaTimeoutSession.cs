@@ -159,11 +159,24 @@ sealed class SagaTimeoutSession
         return true;
     }
 
-    void RescheduleCore(SagaTimeoutRecord existing, DateTimeOffset newDue)
+    /// <summary>
+    /// Reschedules a timeout on behalf of an operator, optionally replacing the payload.
+    /// </summary>
+    public void RescheduleFromControl(SagaTimeoutRecord existing, DateTimeOffset newDue, SagaTimeoutPayloadDto? newPayload) =>
+        RescheduleCore(existing, newDue, newPayload);
+
+    void RescheduleCore(SagaTimeoutRecord existing, DateTimeOffset newDue, SagaTimeoutPayloadDto? newPayload = null)
     {
         var payload = existing.Payload;
         var contentType = existing.ContentType;
         var headers = existing.Headers;
+
+        if (newPayload is not null)
+        {
+            payload = newPayload.Bytes;
+            contentType = newPayload.ContentType;
+            headers = WithContentType(headers, contentType);
+        }
 
         if (tracked.TryGetValue(existing.TimeoutId, out var trackedTimeout))
         {
