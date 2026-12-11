@@ -24,7 +24,8 @@ Every maintained saga persister except NHibernate has a place outside the user's
 - The format is known when the saga starts, so a persister has to write it only when it inserts the saga. SQL Persistence writes its metadata column only on insert, which is enough.
 - MongoDB, Cosmos DB, and DynamoDB rebuild the stored document on every update, so they have to read the format on `Get` and write it again. An older version of these persisters drops it on its first update, which matters during a rolling upgrade.
 - NHibernate maps the saga data class to columns and needs a schema change that users apply.
-- Every persister needs a release, because `ISagaPersister` receives `IContainSagaData`, which has no place for the format. The `ContextBag` passed to `Save`, `Update`, and `Get` is the only channel between Core and a persister for such a value.
+- Every persister needs a release, because `ISagaPersister` receives `IContainSagaData`, which has no place for the format. Today the `ContextBag` passed to `Save`, `Update`, and `Get` is the only channel between Core and a persister for such a value.
+- Other planned work in Core needs persisters to store and return data with a saga instance beyond `IContainSagaData` as well, and persisters are expected to adopt such a seam one at a time. Internal context was consulted.
 
 ## Decision
 
@@ -38,7 +39,7 @@ Proposed:
    When no rule matches, the handler does not set `NServiceBus.ReplyToAddress` from `source`. A transport value, such as the native `ReplyTo` on Azure Service Bus, stays. Without one, `Reply` fails with Core's existing "No `ReplyToAddress` found" exception, and a saga started by the message has no `Originator`, so `ReplyToOriginator` fails with Core's existing exception. Core needs no change for this step.
 2. **Record the incoming format.** An envelope handler that unwraps a message records its format, in the same form as a wrap decision, in the transport `ContextBag`. The pipeline contexts for the message are children of that bag ([envelope handlers](../envelope-handlers.md#inputs)). The format includes the content type of the payload, so that the reply uses the same serializer.
 3. **Reply in the incoming format.** For a `Reply`, the decision step from the send and publish proposal uses the recorded format as the default, below the options of the reply. That decision step recognizes replies by the `NServiceBus.MessageIntent` header and skips them, so this step extends it to replies. Without an envelope, a reply already uses the serializer of the incoming message, as [The serializer](2026-12-08-wrap-envelopes-in-core.md#the-serializer) proposes; the recorded format extends that to the envelope.
-4. **Store the format with the saga.** When a message that arrived in an envelope starts a saga, Core passes the format to the saga persister through the `ContextBag` of `Save`. A persister that supports it stores it and returns it through the `ContextBag` after `Get`, keyed by saga ID because one message can load several sagas. `ReplyToOriginator` adds the stored format to the reply options. When the persister does not return a format, `ReplyToOriginator` uses the endpoint default.
+4. **Store the format with the saga through a general saga metadata seam.** This proposal waits for Core to add a seam through which saga persisters store and return data with a saga instance beyond `IContainSagaData`, instead of defining a contract of its own. When a message starts a saga, Core stores the content type of the message and, when it arrived in an envelope, its format through that seam. `ReplyToOriginator` adds the stored values to the reply options. Until the seam exists, and for a persister that has not adopted it, `ReplyToOriginator` uses the endpoint default format and the main serializer.
 
 ## Consequences
 
@@ -48,7 +49,7 @@ Proposed:
 - **On Azure Service Bus, the native `ReplyTo` wins when no rule matches**, and a rule wins over it. This answers the question the package proposal left open for that transport.
 - **`ReplyToOriginator` depends on persister releases.** Until a persister stores the format, `ReplyToOriginator` replies in the endpoint default format, which is usually not the format the originator sent. Mitigation: the persisters with a metadata place can add it without a schema change, starting with SQL Persistence. NHibernate needs a schema change. Accepted that NHibernate users do not get `ReplyToOriginator` in the incoming format until then.
 - **Sagas started before the upgrade have no stored format.** They reply in the endpoint default. Accepted, because no format was recorded when they started.
-- **A new contract between Core and saga persisters.** It has to be documented with the other contracts for downstream components and covered by the persistence tests.
+- **`ReplyToOriginator` in the incoming format waits for the saga metadata seam.** Until Core adds it, this requirement is not met, for envelopes and for the serializer alone. Accepted, because building a contract for this proposal only would give persisters two contracts for the same purpose. The seam has to be documented with the other contracts for downstream components and covered by the persistence tests when it is added.
 
 ## Alternative approaches
 
@@ -80,7 +81,7 @@ The producer could set a reply address in an extension attribute. No standard at
 
 Ranked by how much each blocks the design, with the smallest prototype that would settle it.
 
-1. **How does a persister receive and return the format?** Prototype: Core sets the format in the `ContextBag` before `Save` and reads it after `Get`. Implement it in the Learning persister and in SQL Persistence, and run an acceptance test where a saga started by a CloudEvent calls `ReplyToOriginator` while it handles a later message. If persisters cannot store it, use [Derive the reply format from the reply address mapping](#derive-the-reply-format-from-the-reply-address-mapping).
+1. **Does the saga metadata seam fit the format?** It depends on the shape of the seam when Core adds it. Prototype, once the seam exists: store the content type and format through it in the Learning persister and in SQL Persistence, and run an acceptance test where a saga started by a CloudEvent calls `ReplyToOriginator` while it handles a later message. If persisters cannot store it, use [Derive the reply format from the reply address mapping](#derive-the-reply-format-from-the-reply-address-mapping).
 2. **Do the reply address rules cover real producers?** Prototype: in the package, rules for an Event Grid resource path and for a Dapr application ID, in an acceptance test where a saga started by each replies, and a test that an unmatched `source` fails the reply with Core's exception.
 3. **Which form does the recorded format take?** It has to be readable by the decision step and storable as a string by persisters. Prototype: record it from the structured handler and read it in a reply in an acceptance test.
 4. **What does an envelope handler do with an existing transport reply address?** Prototype: an Azure Service Bus acceptance test with a native `ReplyTo` and a matching and a non-matching rule.

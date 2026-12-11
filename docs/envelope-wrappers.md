@@ -6,7 +6,7 @@ An envelope wrapper would turn an outgoing NServiceBus message into the headers 
 
 Wrapping happens in two steps:
 
-1. A **wrap decision** step runs in the outgoing pipeline before serialization. It decides whether a send, publish, or reply is wrapped, by which wrapper, and with which options, and stores the decision in the `ContextBag` of the outgoing logical message context.
+1. `SerializeMessageConnector` makes a **wrap decision** when it chooses the serializer. It decides whether a send, publish, or reply is wrapped, by which wrapper, and with which options, and stores the decision with the message ID in the `ContextBag` of the outgoing physical message context.
 2. The **wrapper** runs once per transport operation in `RoutingToDispatchConnector`, after the destination is resolved and before the operation is dispatched or added to the batch that the outbox stores.
 
 The decision needs the message intent, the message type, the incoming envelope format, and the options of the operation. The wrapper needs the resolved destination, the final headers, and the serialized body.
