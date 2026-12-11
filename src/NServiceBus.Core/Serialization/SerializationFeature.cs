@@ -9,6 +9,7 @@ using Features;
 using Logging;
 using MessageInterfaces;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Pipeline;
 using Serialization;
 using Settings;
@@ -31,11 +32,14 @@ sealed class SerializationFeature : Feature
         var additionalDeserializerDefinitions = context.Settings.GetAdditionalSerializers();
         var additionalDeserializers = new List<IMessageSerializer>();
 
+        var createdSerializers = new Dictionary<object, IMessageSerializer>(ReferenceEqualityComparer.Instance);
+
         var additionalDeserializerDiagnostics = new List<AdditionalDeserializerDiagnostics>();
         foreach (var definitionAndSettings in additionalDeserializerDefinitions)
         {
             var deserializer = CreateMessageSerializer(definitionAndSettings, mapper, settings);
             additionalDeserializers.Add(deserializer);
+            createdSerializers[definitionAndSettings] = deserializer;
 
             var deserializerType = definitionAndSettings.Item1.GetType();
 
@@ -48,11 +52,32 @@ sealed class SerializationFeature : Feature
             });
         }
 
+        var outgoingConfiguration = settings.GetOutgoingSerialization();
+        OutgoingSerializerSelector? selector = null;
+        OutgoingSerializationDiagnostics? outgoingDiagnostics = null;
+        if (outgoingConfiguration is { IsConfigured: true })
+        {
+            foreach (var registration in outgoingConfiguration.Registrations)
+            {
+                registration.Serializer = createdSerializers[registration.DeserializerEntry];
+            }
+
+            selector = new OutgoingSerializerSelector(mainSerializer, additionalDeserializers, outgoingConfiguration, messageMetadataRegistry.GetAllMessages().Select(m => m.MessageType));
+
+            outgoingDiagnostics = new OutgoingSerializationDiagnostics
+            {
+                Serializers = [.. outgoingConfiguration.Registrations.Select(r => new OutgoingSerializerDiagnostics { Type = r.Definition.GetType().FullName!, ContentType = r.Serializer!.ContentType })],
+                DestinationRules = [.. outgoingConfiguration.DestinationRules.Select(r => new OutgoingSerializerRuleDiagnostics { Match = r.Destination, ContentType = r.Serializer.ResolveContentType() })],
+                MessageTypeRules = [.. outgoingConfiguration.MessageTypeRules.Select(r => new OutgoingSerializerRuleDiagnostics { Match = r.MessageType.FullName!, ContentType = r.Serializer.ResolveContentType() })]
+            };
+        }
+
         var allowMessageTypeInference = settings.IsMessageTypeInferenceEnabled();
         var resolver = new MessageDeserializerResolver(mainSerializer, additionalDeserializers);
         var logicalMessageFactory = new LogicalMessageFactory(messageMetadataRegistry, mapper);
         context.Pipeline.Register("DeserializeLogicalMessagesConnector", b => new DeserializeMessageConnector(resolver, logicalMessageFactory, messageMetadataRegistry, mapper, allowMessageTypeInference, b.GetRequiredService<PipelineMetrics>()), "Deserializes the physical message body into logical messages");
-        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>()), "Converts a logical message into a physical message");
+
+        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, selector == null ? null : b.GetRequiredService<ILogger<SerializeMessageConnector>>()), "Converts a logical message into a physical message");
 
         context.Services.AddSingleton(mapper);
         context.Services.AddSingleton<IMessageCreator>(mapper);
@@ -71,6 +96,7 @@ sealed class SerializationFeature : Feature
                 SupportsZeroLengthMessages = mainSerializer.SupportsZeroLengthMessages
             },
             AdditionalDeserializers = additionalDeserializerDiagnostics,
+            OutgoingSerialization = outgoingDiagnostics,
             AllowMessageTypeInference = allowMessageTypeInference
         }, StartupDiagnosticsJsonContext.Default.SerializationDiagnostics);
     }

@@ -63,6 +63,7 @@ NServiceBus.Core/Recoverability/Faults
 NServiceBus.Core/Reliability/Outbox
 NServiceBus.Core/Reliability/SynchronizedStorage
 NServiceBus.Core/Serialization
+NServiceBus.Core/Serialization/OutgoingSerialization
 NServiceBus.Core/ServicePlatform/Retries
 NServiceBus.Core/StaticHeaders
 NServiceBus.Core/UnitOfWork
