@@ -27,6 +27,8 @@ public sealed class Sagas : Feature
         var sagaIdGenerator = context.Settings.GetOrDefault<ISagaIdGenerator>() ?? new DefaultSagaIdGenerator();
         var sagaMetaModel = context.Settings.Get<SagaMetadataCollection>();
 
+        context.Services.AddSingleton(SagaTimeoutManagement.Create(context.GetStorageOptions<StorageType.SagasOptions>()));
+
         // Register the Saga related behaviors for incoming messages
         context.Pipeline.Register("InvokeSaga", b => new SagaPersistenceBehavior(b.GetRequiredService<ISagaPersister>(), sagaIdGenerator, sagaMetaModel, b, b.GetRequiredService<PipelineMetrics>()), "Invokes the saga logic");
         context.Pipeline.Register("AttachSagaDetailsToOutGoingMessage", new AttachSagaDetailsToOutGoingMessageBehavior(), "Makes sure that outgoing messages have saga info attached to them");

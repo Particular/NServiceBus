@@ -1286,6 +1286,8 @@ namespace NServiceBus
         {
             public SagasOptions() { }
             public bool SupportsFinders { get; init; }
+            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+            public bool SupportsTimeoutManagement { get; init; }
         }
         public sealed class Subscriptions : NServiceBus.StorageType
         {
@@ -2525,6 +2527,22 @@ namespace NServiceBus.Sagas
         System.Threading.Tasks.Task Save(NServiceBus.IContainSagaData sagaData, NServiceBus.Sagas.SagaCorrelationProperty correlationProperty, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task Update(NServiceBus.IContainSagaData sagaData, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
     }
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public interface ISagaTimeoutPersister
+    {
+        System.Threading.Tasks.Task Cancel(System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Collections.Generic.IAsyncEnumerable<NServiceBus.Sagas.SagaTimeoutRecord> Enumerate(System.Guid sagaId, NServiceBus.Sagas.SagaTimeoutFilter filter, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.ValueTask<NServiceBus.Sagas.SagaTimeoutRecord?> Get(System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.ValueTask<bool> HasTimeouts(System.Guid sagaId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task MarkFired(System.Guid sagaId, string timeoutId, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task Request(NServiceBus.Sagas.SagaTimeoutRecord timeout, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task Reschedule(NServiceBus.Sagas.SagaTimeoutRecord timeout, NServiceBus.Persistence.ISynchronizedStorageSession session, NServiceBus.Extensibility.ContextBag context, System.Threading.CancellationToken cancellationToken = default);
+    }
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public interface ISagaTimeoutStartupCheck
+    {
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<System.Type, string>> FindUnmanageableSagas(System.Collections.Generic.IReadOnlyCollection<System.Type> sagaDataTypes, System.Threading.CancellationToken cancellationToken = default);
+    }
     public abstract class MessagePropertyAccessor
     {
         protected MessagePropertyAccessor() { }
@@ -2625,6 +2643,28 @@ namespace NServiceBus.Sagas
     public class SagaSettings : NServiceBus.Configuration.AdvancedExtensibility.ExposeSettings
     {
         public void DisableBestPracticeValidation() { }
+    }
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public sealed class SagaTimeoutFilter : System.IEquatable<NServiceBus.Sagas.SagaTimeoutFilter>
+    {
+        public SagaTimeoutFilter(string? TypeName = null, System.DateTimeOffset? DueFrom = default, System.DateTimeOffset? DueTo = default) { }
+        public System.DateTimeOffset? DueFrom { get; init; }
+        public System.DateTimeOffset? DueTo { get; init; }
+        public string? TypeName { get; init; }
+    }
+    [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+    public sealed class SagaTimeoutRecord : System.IEquatable<NServiceBus.Sagas.SagaTimeoutRecord>
+    {
+        public SagaTimeoutRecord(string TimeoutId, System.Guid SagaId, string MessageId, long Version, string TypeName, System.DateTimeOffset DueAt, string ContentType, System.ReadOnlyMemory<byte> Payload, System.Collections.Generic.IReadOnlyDictionary<string, string> Headers) { }
+        public string ContentType { get; init; }
+        public System.DateTimeOffset DueAt { get; init; }
+        public System.Collections.Generic.IReadOnlyDictionary<string, string> Headers { get; init; }
+        public string MessageId { get; init; }
+        public System.ReadOnlyMemory<byte> Payload { get; init; }
+        public System.Guid SagaId { get; init; }
+        public string TimeoutId { get; init; }
+        public string TypeName { get; init; }
+        public long Version { get; init; }
     }
 }
 namespace NServiceBus.Serialization

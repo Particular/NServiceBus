@@ -3,6 +3,7 @@
 namespace NServiceBus;
 
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 /// <summary>
 /// The storage types used for NServiceBus needs.
@@ -91,6 +92,12 @@ public abstract class StorageType
         /// Indicates whether the storage supports finders.
         /// </summary>
         public bool SupportsFinders { get; init; } = false;
+
+        /// <summary>
+        /// Indicates whether the storage provides an <see cref="NServiceBus.Sagas.ISagaTimeoutPersister"/> that stores saga timeouts.
+        /// </summary>
+        [Experimental("NSBEXP0001")]
+        public bool SupportsTimeoutManagement { get; init; } = false;
     }
 
     /// <summary>
