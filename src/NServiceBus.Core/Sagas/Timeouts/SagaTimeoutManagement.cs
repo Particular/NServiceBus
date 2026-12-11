@@ -5,6 +5,8 @@ namespace NServiceBus;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
+using Sagas;
 using Settings;
 
 /// <summary>
@@ -28,6 +30,20 @@ sealed class SagaTimeoutManagement(bool persistenceSupportsTimeoutManagement, bo
         var disabledTypes = settings.GetOrDefault<HashSet<Type>>(DisabledSagaTypesKey) ?? [];
         return new SagaTimeoutManagement(options is { SupportsTimeoutManagement: true }, settings.GetOrDefault<bool>(DisabledForEndpointKey), disabledTypes);
     }
+
+    public SagaTimeoutManagementDiagnostics CreateDiagnostics(SagaMetadataCollection sagas, bool consistentConfiguration) => new()
+    {
+        PersistenceSupportsTimeoutManagement = PersistenceSupportsTimeoutManagement,
+        DisabledForEndpoint = DisabledForEndpoint,
+        Sagas = sagas.ToDictionary(s => s.SagaType.FullName!, s =>
+        {
+            var reason = GetUnavailableReason(s.SagaType, s.SagaEntityType);
+            return new SagaTimeoutSagaDiagnostics { TimeoutManagementEnabled = reason is null, DisabledReason = reason, UsesManagementApis = s.UsesTimeoutManagementApis };
+        }),
+        ReportingToServiceControl = false,
+        Protocol = SagaTimeoutHeaders.ProtocolHeaderValue,
+        ConsistentConfiguration = consistentConfiguration
+    };
 
     public void OptOutByPersistence(Type sagaType, string reason) => persistenceOptOuts[sagaType] = reason;
 

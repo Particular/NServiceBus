@@ -30,7 +30,16 @@ public sealed class Sagas : Feature
         var sagaIdGenerator = context.Settings.GetOrDefault<ISagaIdGenerator>() ?? new DefaultSagaIdGenerator();
         var sagaMetaModel = context.Settings.Get<SagaMetadataCollection>();
 
-        context.Services.AddSingleton(SagaTimeoutManagement.Create(context.Settings, context.GetStorageOptions<StorageType.SagasOptions>()));
+        var timeoutManagement = SagaTimeoutManagement.Create(context.Settings, context.GetStorageOptions<StorageType.SagasOptions>());
+        context.Services.AddSingleton(timeoutManagement);
+
+        var transactionMode = context.Receiving.TransportSeam.TransportDefinition.TransportTransactionMode;
+        var settings = context.Settings;
+        // Outbox and TransactionScope make saga storage and dispatch atomic. A shared transport and persistence transaction cannot be detected here.
+        bool IsConsistent() => settings.IsFeatureActive<Outbox>() || transactionMode == TransportTransactionMode.TransactionScope;
+
+        context.RegisterStartupTask(sp => new SagaTimeoutStartupTask(timeoutManagement, sagaMetaModel, sp.GetService<ISagaTimeoutStartupCheck>(), IsConsistent(), transactionMode, sp.GetRequiredService<ILogger<SagaTimeoutStartupTask>>()));
+        context.Settings.AddStartupDiagnosticsSectionFactory("SagaTimeoutManagement", () => timeoutManagement.CreateDiagnostics(sagaMetaModel, IsConsistent()), StartupDiagnosticsJsonContext.Default.SagaTimeoutManagementDiagnostics);
 
         // Register the Saga related behaviors for incoming messages
         context.Pipeline.Register("InvokeSaga", b => new SagaPersistenceBehavior(b.GetRequiredService<ISagaPersister>(), sagaIdGenerator, sagaMetaModel, b, b.GetRequiredService<PipelineMetrics>(), CreateTimeoutDependencies(b)), "Invokes the saga logic");

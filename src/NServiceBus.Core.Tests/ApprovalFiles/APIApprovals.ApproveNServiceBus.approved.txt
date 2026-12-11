@@ -2674,6 +2674,11 @@ namespace NServiceBus.Sagas
     public class SagaSettings : NServiceBus.Configuration.AdvancedExtensibility.ExposeSettings
     {
         public void DisableBestPracticeValidation() { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        public void DisableTimeoutManagement() { }
+        [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+        public void DisableTimeoutManagement<TSaga>()
+            where TSaga : NServiceBus.Saga { }
     }
     [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
     public sealed class SagaTimeoutFilter : System.IEquatable<NServiceBus.Sagas.SagaTimeoutFilter>
