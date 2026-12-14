@@ -34,14 +34,14 @@ A typical configuration for an endpoint on RabbitMQ that also serves HTTP is abo
 builder.Services.AddOpenTelemetry()
     .ConfigureResource(resource => resource.AddService("Sales"))
     .WithTracing(tracing => tracing
-        .AddSource("NServiceBus.Core", "NServiceBus.Core.Handler", "NServiceBus.Core.Recoverability")
+        .AddSource("NServiceBus.*)
         .AddRabbitMQInstrumentation()
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
         .AddNpgsql()
         .AddOtlpExporter())
     .WithMetrics(metrics => metrics
-        .AddMeter("NServiceBus.Core")
+        .AddMeter("NServiceBus.*")
         .AddAspNetCoreInstrumentation()
         .AddRuntimeInstrumentation()
         .AddOtlpExporter());
