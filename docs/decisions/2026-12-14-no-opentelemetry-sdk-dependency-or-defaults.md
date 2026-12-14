@@ -89,8 +89,6 @@ Microsoft puts opinionated OpenTelemetry defaults in the application. The [.NET 
 
 ## Alternative approaches
 
-The point of leverage could be a separate package. It returns whenever a user compares NServiceBus with RabbitMQ.Client or Npgsql.
-
 ### SDK setup defaults in Core
 
 Core references `OpenTelemetry.Extensions.Hosting` and, when an endpoint is hosted, calls `AddOpenTelemetry()` to subscribe its sources and meter. It could also register an OTLP exporter and set the resource from the endpoint name. Rejected:
