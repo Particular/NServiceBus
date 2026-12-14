@@ -5,7 +5,6 @@ namespace NServiceBus;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Configuration.AdvancedExtensibility;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -100,7 +99,7 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IHostedService, EndpointHostedService>(sp => new EndpointHostedService(sp.GetRequiredKeyedService<IEndpointLifecycle>(baseKey), sp.GetService<InstallersOptions>()));
         }
 
-        services.AddSingleton(new EndpointRegistration(endpointName, endpointIdentifier, endpointConfiguration.AssemblyScanner().Disable, RuntimeHelpers.GetHashCode(transport)));
+        services.AddSingleton(new EndpointRegistration(endpointName, endpointIdentifier, endpointConfiguration.AssemblyScanner().Disable, transport));
         services.TryAddSingleton(new InstallersOptions());
     }
 
@@ -178,7 +177,7 @@ public static class ServiceCollectionExtensions
         }
 
         var endpoints = registrations
-            .Append(new EndpointRegistration(endpointName, null, endpointConfiguration.AssemblyScanner().Disable, 0))
+            .Append(new EndpointRegistration(endpointName, null, endpointConfiguration.AssemblyScanner().Disable, null))
             .ToList();
 
         if (endpoints.Count <= 1)
@@ -202,8 +201,7 @@ public static class ServiceCollectionExtensions
 
     static void ValidateTransportReuse(TransportDefinition transport, List<EndpointRegistration> registrations)
     {
-        var transportHash = RuntimeHelpers.GetHashCode(transport);
-        var existingRegistration = registrations.FirstOrDefault(r => r.TransportHashCode == transportHash);
+        var existingRegistration = registrations.FirstOrDefault(r => ReferenceEquals(r.Transport, transport));
         if (existingRegistration is not null)
         {
             throw new InvalidOperationException(
@@ -216,5 +214,5 @@ public static class ServiceCollectionExtensions
             .Where(d => d.ServiceType == typeof(EndpointRegistration) && d.ImplementationInstance is EndpointRegistration)
             .Select(d => (EndpointRegistration)d.ImplementationInstance!)];
 
-    record EndpointRegistration(string EndpointName, object? EndpointIdentifier, bool ScanningDisabled, int TransportHashCode);
+    record EndpointRegistration(string EndpointName, object? EndpointIdentifier, bool ScanningDisabled, TransportDefinition? Transport);
 }
