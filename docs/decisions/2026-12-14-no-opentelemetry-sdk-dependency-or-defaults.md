@@ -65,30 +65,29 @@ The OpenTelemetry configuration can be in a project that does not reference the 
 
 ## Decision
 
-1. **NServiceBus Core MUST NOT reference the OpenTelemetry package.** Core MUST emit telemetry only through `System.Diagnostics.ActivitySource` and `System.Diagnostics.Metrics.Meter`.
-2. **NServiceBus MAY set defaults on the telemetry that it emits. It MUST NOT set defaults for the SDK setup.** Through `System.Diagnostics`, Core already does these things:
+1. NServiceBus Core MUST NOT reference the OpenTelemetry package. Core MUST emit telemetry only through `System.Diagnostics.ActivitySource` and `System.Diagnostics.Metrics.Meter`.
+2. NServiceBus MAY set defaults on the telemetry that it emits. It MUST NOT set defaults for the SDK setup. Through `System.Diagnostics`, Core already does these things:
    - It turns on the instrumentation by default ([2026-01-07](2026-01-07-opentelemetry-enabled-by-default.md)).
-   - It gives advice on histogram bucket boundaries, and declares units ([2026-11-05](2026-11-05-metric-bucket-advice-and-count-units.md)).
+   - It advises on histogram bucket boundaries, and declares units ([2026-11-05](2026-11-05-metric-bucket-advice-and-count-units.md)).
    - It filters header tags through an allow-list ([2022-07-15](2022-07-15-message-headers-become-span-tags-through-an-allow-list.md)).
-
 3. Core MUST NOT register a tracer provider, a meter provider, an exporter, a sampler, or a resource attribute. Core MUST NOT subscribe to its own sources.
-3. **NServiceBus MUST NOT ship a registration extension method or a registration package.** The user configures NServiceBus like each other OpenTelemetry source in the process: `AddSource` for the activity sources, and `AddMeter` for the meter. The reasons:
+4. NServiceBus MUST NOT ship a registration extension method or a registration package. The user configures NServiceBus like each other OpenTelemetry source in the process: `AddSource` for the activity sources, and `AddMeter` for the meter. The reasons:
    - An extension method only calls `AddSource` and `AddMeter`. The OpenTelemetry .NET guidance makes a registration extension method optional when the library holds no state that belongs to the provider. NServiceBus holds no such state, because its telemetry options are on the endpoint configuration.
-   - The user still writes the rest of the OpenTelemetry configuration: the resource, the exporters, and the other libraries in the process. An extension method replaces two lines of approximately 20 and would require a dependency on additional package. It does not remove one of the other lines.
+   - The user still writes the rest of the OpenTelemetry configuration: the resource, the exporters, and the other libraries in the process. An extension method replaces two lines of approximately 20 and would require a dependency on an additional package. It does not remove one of the other lines.
    - An extension method does not remove the need for documentation. The user must know that the extension method exists, which package contains it, and which package version agrees with the NServiceBus version. The documentation that gives this information can also give the source and meter names.
-   - Each package is public API. Particular must version it, release it, and test it with each Core release. Particular must also keep its source and meter names the same as in Core. Without a package, the names in Core are the only contract.
+   - Each package is a public API. Particular must version it, release it, and test it with each Core release. Particular must also keep its source and meter names the same as in Core. Without a package, the names in Core are the only contract.
    - Frameworks with native instrumentation, such as the Azure SDK, also document their source names and ship no package (see the table above). A user configures NServiceBus in the same way as these frameworks.
-4. **The source names and the meter names are the public contract.**
+5. The source names and the meter names are the public contract.
    - docs.particular.net MUST list these names, with a configuration example.
    - The upgrade guide MUST list each name that changes in a major version.
    - The name of a new source or meter in Core or any downstream MUST start with `NServiceBus.`. The wildcard `NServiceBus.*` then matches it.
-5. **Options that change the telemetry of NServiceBus MUST stay on the endpoint configuration.** They MUST NOT go on the OpenTelemetry builders.
+6. Options that change the telemetry of NServiceBus MUST stay on the endpoint configuration. They MUST NOT go on the OpenTelemetry builders.
 
 ## Consequences
 
 - Core does not add the OpenTelemetry SDK to applications that do not use it. Core does not set the SDK version for the application, and it does not have to follow the release cycle of the SDK.
 - No telemetry shows until the user configures OpenTelemetry. Accepted: for NServiceBus and for each other library, the application must configure an exporter before telemetry leaves the process.
-- The user copies the names from the documentation. A typing error or an old name exports nothing, and gives no error. Mitigation: the example in the documentation, and the wildcard `NServiceBus.*` for sources and meters. Accepted: an extension method removes this risk only for users who find and install it, and these users need the documentation to find it.
+- The user copies the names from the documentation. A typing error or an old name exports nothing and gives no error. Mitigation: the example in the documentation, and the wildcard `NServiceBus.*` for sources and meters. Accepted: an extension method removes this risk only for users who find and install it, and these users need the documentation to find it.
 - The wildcard `NServiceBus.*` subscribes to each NServiceBus source and meter in the process. This includes the handler and recoverability sources, the meters of other packages such as `NServiceBus.Transport.SqlServer`, and each source or meter that a later version adds. Thus the exported volume can increase after an upgrade, without a change to the configuration. Mitigation: a user who wants only some sources names them ([2026-07-06](2026-07-06-activity-source-per-concern.md)). Accepted.
 - The OpenTelemetry SDK also accepts `"*"`. This wildcard subscribes to each source and meter in the process, for example `System.Runtime` and `System.Net.Http`. Thus it does not replace `NServiceBus.*`.
 - If NServiceBus later needs state that belongs to a `TracerProvider` or `MeterProvider`, Particular can add a separate package. This is not a breaking change.
@@ -97,7 +96,7 @@ The OpenTelemetry configuration can be in a project that does not reference the 
 
 ### SDK setup defaults in Core
 
-Core references `OpenTelemetry.Extensions.Hosting`. When the endpoint is hosted, Core calls `AddOpenTelemetry()` and subscribes to its sources and meter. Core can also register an OTLP exporter, and set the resource from the endpoint name. Rejected:
+Core references `OpenTelemetry.Extensions.Hosting`. When the endpoint is hosted, Core calls `AddOpenTelemetry()` and subscribes to its sources and meter. Core can also register an OTLP exporter and set the resource from the endpoint name. Rejected:
 
 - Each application that uses NServiceBus gets the OpenTelemetry SDK. This includes applications that do not use OpenTelemetry, and applications that use a vendor agent as the listener.
 - Core sets an SDK version for the application. The exporters and the instrumentation packages in the application have their own minimum versions.
@@ -109,7 +108,7 @@ Core references `OpenTelemetry.Extensions.Hosting`. When the endpoint is hosted,
 A package with a method such as `UseNServiceBusDefaults()` subscribes to the NServiceBus sources and meter, registers an OTLP exporter, and sets the resource. The dependency stays out of Core. The user installs the package to use it. Rejected:
 
 - The package still makes decisions that belong to the application. An OTLP default is wrong for users of Azure Monitor or a vendor agent. A process with more than one endpoint has no single `service.name`.
-- A user who needs a different exporter or resource must override the defaults. That is more work than to write the configuration.
+- A user who needs a different exporter or resource must override the defaults. That is more work than writing the configuration.
 - Without the exporter and the resource, the package is the registration extension method below.
 - The users still needs to know what the defaults are
 
@@ -149,7 +148,7 @@ Not rejected:
 - The integration sets no defaults for the SDK setup, as decision 2 requires.
 - Particular ships no Aspire client integration for NServiceBus now. This decision does not create one.
 
-If Particular builds an Aspire client integration for NServiceBus, that integration SHOULD register the sources. It SHOULD have a flag to turn this off, as `DisableTracing`.
+If Particular builds an Aspire client integration for NServiceBus, that integration SHOULD register the sources. It SHOULD have a flag to turn this off, such as `DisableTracing`.
 
 ### Public constants for the source and meter names
 
