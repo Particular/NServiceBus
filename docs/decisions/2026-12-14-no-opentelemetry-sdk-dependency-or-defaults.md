@@ -76,7 +76,6 @@ Microsoft puts opinionated OpenTelemetry defaults in the application. The [.NET 
    - Each package is public API. Particular has to version, release, and test it against every Core release, and keep its source and meter names in step with Core. Without a package, the names in Core are the only contract.
    - Frameworks that instrument natively, such as the Azure SDK, also document their source names and ship no package (see the table above). Users who configure those frameworks configure NServiceBus the same way.
    - The community package for NServiceBus 7 was retired once NServiceBus emitted telemetry natively (see above). A new package would only rename what the native support already provides.
-   - The decision can be reversed. A package added later is not a breaking change, so one can be added if NServiceBus ever needs state tied to the provider.
 4. **The source and meter names are the public contract.** docs.particular.net lists them with a configuration snippet. The upgrade guide lists every name that changes in a major version.
 5. **Options that change what NServiceBus emits stay on the endpoint configuration**, not on the OpenTelemetry builders.
 
