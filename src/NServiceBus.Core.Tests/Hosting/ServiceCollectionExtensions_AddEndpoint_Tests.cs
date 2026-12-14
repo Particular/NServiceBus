@@ -3,8 +3,10 @@
 namespace NServiceBus.Core.Tests.Host;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -106,6 +108,30 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
     }
 
     [Test]
+    public void Should_throw_when_same_transport_instance_is_used_by_two_endpoints()
+    {
+        var transport = new LearningTransport();
+        var services = new ServiceCollection();
+
+        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: transport), "Sales");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: transport), "Billing"));
+
+        Assert.That(ex!.Message, Does.Contain("This transport instance is already used by endpoint 'Sales'. Each endpoint requires its own transport instance."));
+    }
+
+    [Test]
+    public void Should_accept_distinct_transport_instances_with_same_identity_hash()
+    {
+        var (first, second) = FindTransportsWithCollidingIdentityHash();
+        var services = new ServiceCollection();
+
+        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: first), "Sales");
+
+        Assert.DoesNotThrow(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: second), "Billing"));
+    }
+
+    [Test]
     public async Task Should_unregister_endpoint_log_slots_when_service_provider_is_disposed()
     {
         var storageDirectory = Path.Combine(Path.GetTempPath(), $"{nameof(ServiceCollectionExtensions_AddEndpoint_Tests)}-{Guid.NewGuid():N}");
@@ -149,11 +175,33 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
         }
     }
 
-    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null)
+    // RuntimeHelpers.GetHashCode has only 26 bits on CoreCLR, so distinct instances sharing one
+    // typically show up within ~10k allocations (a few milliseconds).
+    static (LearningTransport First, LearningTransport Second) FindTransportsWithCollidingIdentityHash()
+    {
+        const int MaxAttempts = 200_000;
+        var byHash = new Dictionary<int, LearningTransport>();
+        for (var i = 0; i < MaxAttempts; i++)
+        {
+            var candidate = new LearningTransport();
+            var hash = RuntimeHelpers.GetHashCode(candidate);
+            if (byHash.TryGetValue(hash, out var earlier))
+            {
+                return (earlier, candidate);
+            }
+
+            byHash.Add(hash, candidate);
+        }
+
+        Assert.Inconclusive($"No identity hash collision found within {MaxAttempts} transport instances.");
+        return default;
+    }
+
+    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null, LearningTransport? transport = null)
     {
         var config = new EndpointConfiguration(endpointName);
         config.UseSerialization<SystemJsonSerializer>();
-        config.UseTransport(storageDirectory is null ? new LearningTransport() : new LearningTransport { StorageDirectory = storageDirectory });
+        config.UseTransport(transport ?? (storageDirectory is null ? new LearningTransport() : new LearningTransport { StorageDirectory = storageDirectory }));
         config.AssemblyScanner().Disable = !assemblyScanningEnabled;
         return config;
     }
