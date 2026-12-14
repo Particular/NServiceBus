@@ -21,6 +21,7 @@ NServiceBus is the core library of the Particular Service Platform, producing th
 This section points to sources that explain why the repository is designed the way it is. Each entry says which question it answers. How-to material stays in the pages linked under Start here.
 
 - [Unwrap envelopes in Core before the incoming pipeline](decisions/2025-10-01-unwrap-envelopes-in-core-before-the-incoming-pipeline.md) — why envelope handlers run in Core between the transport and the incoming pipeline, rather than in each transport, in a pipeline behavior, or in a translation endpoint
+- [No OpenTelemetry SDK dependency or defaults in Core](decisions/2026-12-14-no-opentelemetry-sdk-dependency-or-defaults.md) — why Core emits telemetry only through `System.Diagnostics`, ships no OpenTelemetry registration extension method or package, and treats the source and meter names as the public contract
 
 ## For downstream components
 
