@@ -117,7 +117,7 @@ Defaults that the `System.Diagnostics` API lets a library set on its own instrum
 
 A `NServiceBus.Extensions.OpenTelemetry` package, like `RabbitMQ.Client.OpenTelemetry` or `Npgsql.OpenTelemetry`. It keeps the dependency out of Core. Rejected for now. It saves the same one to three lines, and the user must still configure every other source, meter, and exporter. It adds a package to version, release, and keep in sync with Core's source names. NServiceBus has no provider-scoped state for it to carry. It can be added later without a breaking change if that changes.
 
-### Register the sources in an Aspire client integration
+### For Aspire create a `Aspire.NServiceBus.Extensions` like integration package
 
 A .NET Aspire client integration for NServiceBus subscribes the NServiceBus sources and meter when the application adds an endpoint. [`Aspire.RabbitMQ.Client`](https://source.dot.net/Aspire.RabbitMQ.Client/AspireRabbitMQExtensions.cs.html) does this for RabbitMQ.Client:
 
