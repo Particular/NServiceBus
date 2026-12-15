@@ -121,13 +121,13 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
     }
 
     [Test]
-    public void Should_accept_distinct_transport_instances_with_equal_hash_codes()
+    public void Should_accept_distinct_transport_instances_that_are_equal()
     {
         var services = new ServiceCollection();
 
-        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: new ConstantHashCodeTransport()), "Sales");
+        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: new AlwaysEqualTransport()), "Sales");
 
-        Assert.DoesNotThrow(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: new ConstantHashCodeTransport()), "Billing"));
+        Assert.DoesNotThrow(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: new AlwaysEqualTransport()), "Billing"));
     }
 
     [Test]
@@ -174,11 +174,14 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
         }
     }
 
-    sealed class ConstantHashCodeTransport() : TransportDefinition(TransportTransactionMode.ReceiveOnly, true, true, true)
+    // Distinct instances are equal by Equals and GetHashCode, so only reference identity tells them apart.
+    sealed class AlwaysEqualTransport() : TransportDefinition(TransportTransactionMode.ReceiveOnly, true, true, true)
     {
         public override Task<TransportInfrastructure> Initialize(HostSettings hostSettings, ReceiveSettings[] receivers, string[] sendingAddresses, CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
         public override IReadOnlyCollection<TransportTransactionMode> GetSupportedTransactionModes() => [TransportTransactionMode.ReceiveOnly];
+
+        public override bool Equals(object? obj) => obj is AlwaysEqualTransport;
 
         public override int GetHashCode() => 42;
     }
