@@ -121,7 +121,7 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
     }
 
     [Test]
-    public void Should_accept_distinct_transport_instances_with_same_identity_hash()
+    public void Should_accept_distinct_transport_instances_with_equal_hash_codes()
     {
         var services = new ServiceCollection();
 
