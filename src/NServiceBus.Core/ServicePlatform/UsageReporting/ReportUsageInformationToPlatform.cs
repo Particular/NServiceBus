@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NServiceBus.Features;
 using NServiceBus.ServicePlatform;
+using NServiceBus.Settings;
 
 class ReportUsageInformationToPlatform : Feature
 {
@@ -17,7 +18,10 @@ class ReportUsageInformationToPlatform : Feature
     }
 
     protected override void Setup(FeatureConfigurationContext context)
-        => context.RegisterStartupTask(
+    {
+        ThrowIfSendOnlyEndpoint(context.Settings);
+
+        context.RegisterStartupTask(
             serviceProvider =>
             {
                 var servicePlatform = serviceProvider.GetRequiredService<ServicePlatformConnection>();
@@ -35,6 +39,15 @@ class ReportUsageInformationToPlatform : Feature
                 return new UsageReporter(servicePlatform.PrimaryInstance, settings, usageReportingMessageCounter, TimeProvider.System, logger);
             }
         );
+    }
+
+    static void ThrowIfSendOnlyEndpoint(IReadOnlySettings settings)
+    {
+        if (settings.GetOrDefault<bool>("Endpoint.SendOnly"))
+        {
+            throw new InvalidOperationException("Usage reporting is not supported for send-only endpoints. Usage reporting counts the messages that an endpoint processes, and a send-only endpoint does not process messages. Remove the 'endpointConfiguration.ReportUsageInformationToServiceControl()' configuration or the 'endpointConfiguration.SendOnly()' configuration.");
+        }
+    }
 
     public const string ReportingIntervalSettingKey = "UsageReporting.ReportingInterval";
 }

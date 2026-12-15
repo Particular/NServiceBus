@@ -31,13 +31,14 @@ Constraints:
 1. Usage reporting counts logically successful processings i.e., individual business-level messages, and does not use OpenTelemetry. An internal `UsageReportingMessageCounter` counts the processed messages. `ReceiveComponent` registers one instance for each endpoint.
 2. `TransportReceiveToPhysicalMessageConnector` increments the counter next to each of the two calls that record a successfully processed message: one for endpoints without the outbox, one for endpoints with the outbox. With the outbox, it increases only after successfully dispatching all stored outgoing operations. This is the v10 rule, with and without the switch. So an attempt that fails between the outbox commit and the dispatch doesn't count, and the duplicate that completes the dispatch does. A duplicate of an already dispatched message does not count. With the outbox, each logical message thus counts one time. Without the outbox, a message that the transport delivers again after successful processing is processed again and counts again. This is the same as in v10, because the endpoint really processes it again.
 3. `UsageReporter` reads the counter. It does not use a `MeterListener` and does not filter on the queue tag.
+4. Usage reporting is not supported for send-only endpoints. A send-only endpoint processes no messages, so it has no usage to report. When the user turns on usage reporting for a send-only endpoint, `ReportUsageInformationToPlatform` throws an `InvalidOperationException` at start. The message tells the user to remove one of the two configurations. The feature does not use a prerequisite: the user turns on the feature explicitly, and a prerequisite would disable it without an error.
 
 ## Consequences
 
 - The reported usage is the same as in v10, with and without the switch. A change to the metrics, to the `MeterProvider` of the user, or to the switch does not change it.
 - Under the switch, the usage and the metrics can show different numbers: successful attempts minus usage = outbox duplicates without operations. Accepted: the metrics describe physical attempts, the usage describes logical processing. This ADR records the difference so that a support question about it has an answer.
 - The counter and the metrics are recorded side by side in the connector, and nothing forces them to stay in step. Mitigation: connector tests cover a processed message with and without the outbox, a failed message, and an outbox duplicate with and without operations.
-- A send-only endpoint that turns on usage reporting fails at start with a dependency injection error, because the counter is registered only for receiving endpoints. Before, `context.Receiving.LocalQueueAddress` failed with a message about send-only endpoints. Not resolved in #8091. A feature prerequisite that rejects send-only endpoints is the follow-up.
+- A send-only endpoint that turns on usage reporting fails at start with a clear message. Before #8091, it also failed, but only because `context.Receiving.LocalQueueAddress` is not available on a send-only endpoint. No decision about send-only endpoints was recorded.
 - In v11, the `successes` instrument is deleted. Usage reporting is not affected.
 
 ## Alternative approaches
@@ -53,3 +54,7 @@ The v10 count stays without new code paths. Rejected: under the switch, only `NS
 ### Count in an incoming pipeline behavior
 
 A behavior is a common extension point and needs no change to the connector. Rejected: the connector handles an outbox duplicate itself and does not call the rest of the pipeline. A behavior after the connector cannot see a duplicate that dispatches stored operations, and a behavior before it cannot tell a duplicate from a new message. The count would differ from v10.
+
+### Report zero usage from send-only endpoints
+
+A send-only endpoint sends a usage report with zero processed messages at each interval. ServiceControl then knows that the endpoint exists. The change is small: the service platform channel works without a receive address, and only the counter is missing. Not chosen in #8091: no requirement for send-only endpoints in the usage data is known, and heartbeats already report send-only endpoints. A report would also need a field that tells "does not receive" from "received nothing". A later change can remove the exception and add this report.
