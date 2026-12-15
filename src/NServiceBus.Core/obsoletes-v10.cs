@@ -750,6 +750,7 @@ namespace NServiceBus
     // RoutingToDispatchConnector, TransportReceiveToPhysicalMessageConnector and
     // PipelineMetrics are the production call sites. Delete the pre-v11 default tests
     // (ContextPropagationDefaultBehaviorTests, LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
+    // LegacyTransportParentSpanTests,
     // the "Default_..." tests in HandlerActivitySourceTests, PipelineMetricsTests.Should_not_advise_bucket_boundaries,
     // the "Should_report_..._unwrapping_metric" tests in When_envelope_handler_succeeds/_fails, the tests without
     // OpenTelemetryV11Defaults in When_message_is_processed_successfully/When_message_processing_fails; move
@@ -920,7 +921,7 @@ namespace NServiceBus
     // does not change in a minor version. In v11 a transport makes its span Activity.Current instead.
     // In v11: delete this class, its call in MainPipelineExecutor, the legacyTransportActivity parameter of
     // IActivityFactory.StartIncomingPipelineActivity and of ActivityFactory.StartActivityFromIncomingMessage,
-    // and the branch that uses it.
+    // the branch that uses it, and LegacyTransportParentSpanTests.
     static class LegacyTransportParentSpan
     {
         public static Activity? Get(Extensibility.ContextBag transportContext)
