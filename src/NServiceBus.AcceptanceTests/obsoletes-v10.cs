@@ -51,8 +51,8 @@ public static class ExceptionSignalOptIn
             .Set($"ACCEPTANCETEST_ENV:{EnvironmentVariable}", value);
 }
 
-// Covers usage reporting with the v11 metrics, where the reporter counts processing attempts without error.type.
-// ServicePlatform/UsageReporting/When_send_usage_info_enabled covers the pre-v11 successes counter.
+// Shows that the v11 switch does not change usage reporting: the reporter counts processed messages without the metrics.
+// In v11 delete this test. ServicePlatform/UsageReporting/When_send_usage_info_enabled covers usage reporting.
 [NonParallelizable]
 public class When_send_usage_info_enabled_with_v11_defaults : NServiceBusAcceptanceTest
 {

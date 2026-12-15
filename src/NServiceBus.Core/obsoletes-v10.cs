@@ -745,8 +745,8 @@ namespace NServiceBus
     //
     // In v11: delete this entire namespace block, search the code base for `V11BehaviorSwitch` and keep
     // only the branch each check guards for the enabled case. ActivityFactory, ActivitySources, ContextPropagation,
-    // RoutingToDispatchConnector, TransportReceiveToPhysicalMessageConnector,
-    // PipelineMetrics and UsageReporter are the production call sites. Delete the pre-v11 default tests
+    // RoutingToDispatchConnector, TransportReceiveToPhysicalMessageConnector and
+    // PipelineMetrics are the production call sites. Delete the pre-v11 default tests
     // (ContextPropagationDefaultBehaviorTests, LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
     // the "Default_..." tests in HandlerActivitySourceTests, PipelineMetricsTests.Should_not_advise_bucket_boundaries,
     // the "Should_report_..._unwrapping_metric" tests in When_envelope_handler_succeeds/_fails, the tests without
