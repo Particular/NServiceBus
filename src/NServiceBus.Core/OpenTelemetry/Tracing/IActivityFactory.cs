@@ -11,7 +11,8 @@ using Transport;
 
 interface IActivityFactory
 {
-    Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, ContextBag transportContext);
+    // legacyTransportActivity: remove this parameter in v11, together with LegacyTransportParentSpan in obsoletes-v10.cs.
+    Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, Activity? legacyTransportActivity);
     Activity? StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext);
     Activity? StartHandlerActivity(MessageHandler messageHandler);
     Activity? StartRecoverabilityActivity(ErrorContext context);

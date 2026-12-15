@@ -30,7 +30,8 @@ class MainPipelineExecutor(
             using var incomingMessageHandle = envelopeUnwrapper.UnwrapEnvelope(messageContext);
             IncomingMessage message = incomingMessageHandle;
 
-            using var activity = activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress, messageContext.Extensions);
+            // The legacy transport activity is null while V11BehaviorSwitch is on. Remove the argument in v11, see obsoletes-v10.cs.
+            using var activity = activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress, LegacyTransportParentSpan.Get(messageContext.Extensions));
 
             var metricTags = messageContext.MetricTags;
 

@@ -917,8 +917,10 @@ namespace NServiceBus
     // The pre-v11 transport parent span. Up to v10.2 a transport could put its own span in the receive
     // ContextBag, and the incoming message span became its child. The NonDurable transport uses this.
     // ActivityFactory keeps this behavior while V11BehaviorSwitch.UseV11Behavior is off, so the trace shape
-    // does not change in a minor version. In v11 a transport makes its span Activity.Current instead:
-    // delete this class and the call to it.
+    // does not change in a minor version. In v11 a transport makes its span Activity.Current instead.
+    // In v11: delete this class, its call in MainPipelineExecutor, the legacyTransportActivity parameter of
+    // IActivityFactory.StartIncomingPipelineActivity and of ActivityFactory.StartActivityFromIncomingMessage,
+    // and the branch that uses it.
     static class LegacyTransportParentSpan
     {
         public static Activity? Get(Extensibility.ContextBag transportContext)

@@ -15,7 +15,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
 {
     public InstrumentationOptions Options { get; } = options;
 
-    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId, Activity? transportActivity)
+    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId, Activity? legacyTransportActivity)
     {
         // CreateActivity is a no-op if there are no listeners but we are doing a fast path check
         // here nonetheless to avoid having to parse headers, access the extension bag, etc.
@@ -29,15 +29,15 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
 
         Activity? activity;
 
-        if (transportActivity != null) // remove in v11, see obsoletes-v10.cs
+        if (legacyTransportActivity != null) // remove this branch in v11, see LegacyTransportParentSpan in obsoletes-v10.cs
         {
             // Pre-v11 default: a transport that puts its own span in the ContextBag gets it as the parent,
             // as in v10.2, and the span links to the NSB sender span. With the v11 switch the transport makes
             // its span Activity.Current instead.
-            ActivityLink[]? links = senderContextExists && senderContext.SpanId != transportActivity.SpanId
+            ActivityLink[]? links = senderContextExists && senderContext.SpanId != legacyTransportActivity.SpanId
                 ? [new ActivityLink(senderContext)]
                 : null;
-            activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, transportActivity.Context, links: links);
+            activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, legacyTransportActivity.Context, links: links);
         }
         else if (senderContextExists) // create a child from a logical send
         {
@@ -144,14 +144,14 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         return false;
     }
 
-    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, ContextBag transportContext)
+    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, Activity? legacyTransportActivity)
     {
         var activity = StartActivityFromIncomingMessage(
             ActivitySources.Main,
             ActivityNames.IncomingMessageActivityName,
             message.Headers,
             message.NativeMessageId,
-            LegacyTransportParentSpan.Get(transportContext)); // remove in v11, see obsoletes-v10.cs
+            legacyTransportActivity); // remove in v11, see LegacyTransportParentSpan in obsoletes-v10.cs
 
         if (activity is null)
         {
@@ -223,7 +223,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
             ActivityNames.RecoverabilityActivityName,
             context.Headers,
             context.NativeMessageId,
-            transportActivity: null);
+            legacyTransportActivity: null); // remove in v11, see LegacyTransportParentSpan in obsoletes-v10.cs
 
         if (activity is null)
         {
