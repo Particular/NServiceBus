@@ -11,7 +11,7 @@ using Transport;
 
 interface IActivityFactory
 {
-    Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress);
+    Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, ContextBag transportContext);
     Activity? StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext);
     Activity? StartHandlerActivity(MessageHandler messageHandler);
     Activity? StartRecoverabilityActivity(ErrorContext context);

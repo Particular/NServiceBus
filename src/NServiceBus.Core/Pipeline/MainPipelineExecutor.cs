@@ -30,7 +30,7 @@ class MainPipelineExecutor(
             using var incomingMessageHandle = envelopeUnwrapper.UnwrapEnvelope(messageContext);
             IncomingMessage message = incomingMessageHandle;
 
-            using var activity = activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress);
+            using var activity = activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress, messageContext.Extensions);
 
             var metricTags = messageContext.MetricTags;
 
