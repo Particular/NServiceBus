@@ -138,6 +138,11 @@ public partial class MessageMetadataRegistry
             return metadata;
         }
 
+        if (infrastructureMessageTypes.Contains(messageType))
+        {
+            return RegisterMessageTypeCore(messageType);
+        }
+
         if (isMessageType(messageType))
         {
             if (StrictRegisteredOnlyMode)
@@ -194,6 +199,16 @@ public partial class MessageMetadataRegistry
         {
             RegisterMessageType(messageType);
         }
+    }
+
+    /// <summary>
+    /// Maps the wire name of a Core message to its type. The type becomes known only when a message with that name arrives, so it is not listed
+    /// by <see cref="GetAllMessages"/> before, and it does not have to follow the message conventions.
+    /// </summary>
+    internal void AddInfrastructureMessageType(string wireName, Type messageType)
+    {
+        infrastructureMessageTypes.Add(messageType);
+        cachedTypes[wireName] = messageType;
     }
 
     internal void RegisterMessageTypesBypassingChecks(IEnumerable<Type> messageTypes)
@@ -334,6 +349,7 @@ public partial class MessageMetadataRegistry
     readonly List<Type> preRegisteredMessageTypes = [];
     readonly ConcurrentDictionary<RuntimeTypeHandle, MessageMetadata> messages = new();
     readonly ConcurrentDictionary<string, Type> cachedTypes = new();
+    readonly HashSet<Type> infrastructureMessageTypes = [];
     Func<Type, bool> isMessageType;
     bool allowDynamicTypeLoading;
 

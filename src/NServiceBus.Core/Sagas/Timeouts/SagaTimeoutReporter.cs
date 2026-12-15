@@ -155,6 +155,29 @@ sealed class SagaTimeoutReporter
                 RequestedChange = requestedChange
             }, SagaTimeoutWireNames.TimeoutChangeRejected, ProtocolHeaders, context);
 
+    /// <summary>
+    /// Reports a rejection of a message that cannot reach a handler, outside of any message processing.
+    /// </summary>
+    public Task ReportRejection(string sagaType, Guid sagaId, string timeoutId, long version, string reason, string requestedChange, string? operationId, string? routing, System.Threading.CancellationToken cancellationToken = default) =>
+        !IsEnabled
+            ? Task.CompletedTask
+            : rejected!.Send(new TimeoutChangeRejectedDto
+            {
+                TimeoutId = timeoutId,
+                Version = version,
+                EndpointName = endpointName!,
+                HostId = hostId!,
+                SagaType = sagaType,
+                SagaId = sagaId,
+                SentUtc = DateTimeOffset.UtcNow,
+                ControlQueue = controlQueue!,
+                ControlCommands = controlCommands,
+                Routing = routing,
+                OperationId = operationId,
+                Reason = reason,
+                RequestedChange = requestedChange
+            }, SagaTimeoutWireNames.TimeoutChangeRejected, ProtocolHeaders, cancellationToken);
+
     public Task ReportSagaCompleted(IBehaviorContext context, SagaMetadata metadata, IContainSagaData entity) =>
         !IsEnabled
             ? Task.CompletedTask

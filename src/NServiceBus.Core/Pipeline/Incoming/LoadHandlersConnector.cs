@@ -30,7 +30,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
         {
             await storageSession.Open(context).ConfigureAwait(false);
 
-            var handlersToInvoke = messageHandlerRegistry.GetHandlersFor(context.Message.MessageType);
+            var handlersToInvoke = messageHandlerRegistry.GetHandlersForIncomingMessage(context.Message.MessageType);
 
             if (!context.MessageHandled && handlersToInvoke.Count == 0)
             {
@@ -47,7 +47,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
             // message type is fixed after startup, so the joined string is computed once per message type.
             context.PipelineMetricTags.Add(MeterTags.MessageHandlerTypes, handlerTypesTags.GetOrAdd(
                 context.Message.MessageType,
-                static (_, handlers) => string.Join(';', handlers.Select(x => x.HandlerType.FullName)),
+                static (_, handlers) => string.Join(';', handlers.Where(x => !x.IsInfrastructureHandler).Select(x => x.HandlerType.FullName)),
                 handlersToInvoke));
 
             foreach (var messageHandler in handlersToInvoke)
@@ -56,7 +56,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
 
                 var handlingContext = this.CreateInvokeHandlerContext(messageHandler, storageSession, context);
 
-                using (var activity = activityFactory.StartHandlerActivity(messageHandler))
+                using (var activity = messageHandler.IsInfrastructureHandler ? null : activityFactory.StartHandlerActivity(messageHandler))
                 {
                     try
                     {

@@ -1215,6 +1215,14 @@ namespace NServiceBus
         public static void AddSaga<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicMethods | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TSaga>(this NServiceBus.EndpointConfiguration config)
             where TSaga : NServiceBus.Saga, NServiceBus.IHandleMessages { }
     }
+    public static class SagaTimeoutContextExtensions
+    {
+        extension(NServiceBus.Pipeline.IIncomingContext context)
+        {
+            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
+            public bool IsControlMessage() { }
+        }
+    }
     public static class SagaTimeoutReportingConfigurationExtensions
     {
         [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]

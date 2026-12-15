@@ -41,6 +41,39 @@ public class MessageHandlerRegistry
     }
 
     /// <summary>
+    /// Gets the handlers for an incoming message, including the infrastructure handlers of Core. A message type that an infrastructure handler
+    /// handles is not passed to user handlers, so catch-all user handlers do not see control messages.
+    /// </summary>
+    internal List<MessageHandler> GetHandlersForIncomingMessage(Type messageType)
+    {
+        if (infrastructureHandlerFactories.TryGetValue(messageType, out var infrastructureFactories))
+        {
+            return [.. infrastructureFactories.Select(f => f.Create())];
+        }
+
+        return GetHandlersFor(messageType);
+    }
+
+    /// <summary>
+    /// Registers a handler that is part of Core. It is not listed by <see cref="GetHandlersFor"/> or <see cref="GetMessageTypes"/>, so it does not show up
+    /// in diagnostics or auto-subscription, and <see cref="MessageHandler.IsInfrastructureHandler"/> is true.
+    /// </summary>
+    internal void AddInfrastructureHandler<[DynamicallyAccessedMembers(DynamicMemberTypeAccess.Handler)] THandler, TMessage>() where THandler : class, IHandleMessages<TMessage>
+    {
+        if (!infrastructureHandlerFactories.TryGetValue(typeof(TMessage), out var factories))
+        {
+            infrastructureHandlerFactories[typeof(TMessage)] = factories = [];
+        }
+
+        if (factories.Exists(f => f is InfrastructureHandlerFactory<THandler, TMessage>))
+        {
+            return;
+        }
+
+        factories.Add(new InfrastructureHandlerFactory<THandler, TMessage>());
+    }
+
+    /// <summary>
     /// Lists all message type for which we have handlers.
     /// </summary>
     /// <remarks>This method should not be called on a hot path.</remarks>
@@ -188,6 +221,7 @@ public class MessageHandlerRegistry
     public void Clear()
     {
         messageHandlerFactories.Clear();
+        infrastructureHandlerFactories.Clear();
         deduplicationSet.Clear();
     }
 
@@ -214,6 +248,7 @@ public class MessageHandlerRegistry
         ?? throw new MissingMethodException(nameof(AddTimeoutHandlerForMessage));
 
     readonly Dictionary<Type, List<IMessageHandlerFactory>> messageHandlerFactories = [];
+    readonly Dictionary<Type, List<IMessageHandlerFactory>> infrastructureHandlerFactories = [];
     readonly HashSet<HandlerAndMessage> deduplicationSet = [];
     static readonly Type IHandleMessagesType = typeof(IHandleMessages<>);
 
@@ -284,5 +319,20 @@ public class MessageHandlerRegistry
         static readonly ObjectFactory<IHandleMessages<TMessage>> handlerFactory =
             // SAFETY: Registration validated THandler implements IHandleMessages<TMessage>; retype skips the interface cast.
             static (sp, args) => Unsafe.As<IHandleMessages<TMessage>>(factory(sp, args));
+    }
+
+    sealed class InfrastructureHandlerFactory<[DynamicallyAccessedMembers(DynamicMemberTypeAccess.Handler)] THandler, TMessage> : IMessageHandlerFactory
+        where THandler : class, IHandleMessages<TMessage>
+    {
+        public Type MessageType { get; } = typeof(TMessage);
+
+        public MessageHandler Create()
+        {
+            var handler = inner.Create();
+            handler.IsInfrastructureHandler = true;
+            return handler;
+        }
+
+        readonly MessageHandlerFactory<THandler, TMessage, THandler> inner = new();
     }
 }
