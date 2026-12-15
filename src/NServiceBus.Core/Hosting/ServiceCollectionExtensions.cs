@@ -214,5 +214,5 @@ public static class ServiceCollectionExtensions
             .Where(d => d.ServiceType == typeof(EndpointRegistration) && d.ImplementationInstance is EndpointRegistration)
             .Select(d => (EndpointRegistration)d.ImplementationInstance!)];
 
-    record EndpointRegistration(string EndpointName, object? EndpointIdentifier, bool ScanningDisabled, TransportDefinition? Transport);
+    sealed record EndpointRegistration(string EndpointName, object? EndpointIdentifier, bool ScanningDisabled, TransportDefinition? Transport);
 }
