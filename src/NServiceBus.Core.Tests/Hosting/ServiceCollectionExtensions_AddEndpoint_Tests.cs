@@ -6,12 +6,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NServiceBus;
+using NServiceBus.Transport;
 using NUnit.Framework;
 
 [TestFixture]
@@ -123,12 +123,11 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
     [Test]
     public void Should_accept_distinct_transport_instances_with_same_identity_hash()
     {
-        var (first, second) = FindTransportsWithCollidingIdentityHash();
         var services = new ServiceCollection();
 
-        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: first), "Sales");
+        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: new ConstantHashCodeTransport()), "Sales");
 
-        Assert.DoesNotThrow(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: second), "Billing"));
+        Assert.DoesNotThrow(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: new ConstantHashCodeTransport()), "Billing"));
     }
 
     [Test]
@@ -175,29 +174,16 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
         }
     }
 
-    // RuntimeHelpers.GetHashCode has only 26 bits on CoreCLR, so distinct instances sharing one
-    // typically show up within ~10k allocations (a few milliseconds).
-    static (LearningTransport First, LearningTransport Second) FindTransportsWithCollidingIdentityHash()
+    sealed class ConstantHashCodeTransport() : TransportDefinition(TransportTransactionMode.ReceiveOnly, true, true, true)
     {
-        const int MaxAttempts = 200_000;
-        var byHash = new Dictionary<int, LearningTransport>();
-        for (var i = 0; i < MaxAttempts; i++)
-        {
-            var candidate = new LearningTransport();
-            var hash = RuntimeHelpers.GetHashCode(candidate);
-            if (byHash.TryGetValue(hash, out var earlier))
-            {
-                return (earlier, candidate);
-            }
+        public override Task<TransportInfrastructure> Initialize(HostSettings hostSettings, ReceiveSettings[] receivers, string[] sendingAddresses, CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
-            byHash.Add(hash, candidate);
-        }
+        public override IReadOnlyCollection<TransportTransactionMode> GetSupportedTransactionModes() => [TransportTransactionMode.ReceiveOnly];
 
-        Assert.Inconclusive($"No identity hash collision found within {MaxAttempts} transport instances.");
-        return default;
+        public override int GetHashCode() => 42;
     }
 
-    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null, LearningTransport? transport = null)
+    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null, TransportDefinition? transport = null)
     {
         var config = new EndpointConfiguration(endpointName);
         config.UseSerialization<SystemJsonSerializer>();
