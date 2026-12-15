@@ -15,7 +15,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
 {
     public InstrumentationOptions Options { get; } = options;
 
-    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId, Activity? legacyTransportActivity)
+    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId, Activity? legacyTransportActivity = null)
     {
         // CreateActivity is a no-op if there are no listeners but we are doing a fast path check
         // here nonetheless to avoid having to parse headers, access the extension bag, etc.
@@ -222,8 +222,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
             ActivitySources.Recoverability,
             ActivityNames.RecoverabilityActivityName,
             context.Headers,
-            context.NativeMessageId,
-            legacyTransportActivity: null); // remove in v11, see LegacyTransportParentSpan in obsoletes-v10.cs
+            context.NativeMessageId);
 
         if (activity is null)
         {
