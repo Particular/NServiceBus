@@ -697,6 +697,8 @@ namespace NServiceBus
     // - When a transport SDK (Azure Service Bus, RabbitMQ, SQS, ...) has its own OpenTelemetry
     //   instrumentation, its ambient "receive" span becomes the parent of the incoming message span and
     //   the NServiceBus sender span is linked instead of being the parent. This changes trace shapes.
+    // - An Activity that a transport puts in the receive ContextBag is no longer the parent of the incoming
+    //   message span. A transport makes its span Activity.Current instead. See LegacyTransportParentSpan below.
     // - Span names follow the OTel messaging convention `{messaging.operation.name} {destination}`,
     //   e.g. "process orders", "send Payment", "publish OrderPlaced", "immediate retry orders".
     // - The "Start dispatching"/"Finished dispatching" events are no longer added to the incoming span
@@ -748,6 +750,7 @@ namespace NServiceBus
     // RoutingToDispatchConnector, TransportReceiveToPhysicalMessageConnector and
     // PipelineMetrics are the production call sites. Delete the pre-v11 default tests
     // (ContextPropagationDefaultBehaviorTests, LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
+    // LegacyTransportParentSpanTests,
     // the "Default_..." tests in HandlerActivitySourceTests, PipelineMetricsTests.Should_not_advise_bucket_boundaries,
     // the "Should_report_..._unwrapping_metric" tests in When_envelope_handler_succeeds/_fails, the tests without
     // OpenTelemetryV11Defaults in When_message_is_processed_successfully/When_message_processing_fails; move
@@ -909,6 +912,26 @@ namespace NServiceBus
             }
 
             activity?.SetStatus(ActivityStatusCode.Ok);
+        }
+    }
+
+    // The pre-v11 transport parent span. Up to v10.2 a transport could put its own span in the receive
+    // ContextBag, and the incoming message span became its child. The NonDurable transport uses this.
+    // ActivityFactory keeps this behavior while V11BehaviorSwitch.UseV11Behavior is off, so the trace shape
+    // does not change in a minor version. In v11 a transport makes its span Activity.Current instead.
+    // In v11: delete this class, its call in MainPipelineExecutor, the legacyTransportActivity parameter of
+    // IActivityFactory.StartIncomingPipelineActivity and of ActivityFactory.StartActivityFromIncomingMessage,
+    // the branch that uses it, and LegacyTransportParentSpanTests.
+    static class LegacyTransportParentSpan
+    {
+        public static Activity? Get(Extensibility.ContextBag transportContext)
+        {
+            if (V11BehaviorSwitch.UseV11Behavior)
+            {
+                return null;
+            }
+
+            return transportContext.TryGet<Activity>(out var transportActivity) ? transportActivity : null;
         }
     }
 
