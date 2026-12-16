@@ -91,7 +91,10 @@ public abstract class TransportDefinition
     /// and the service provider containing the registered services is passed over the <see cref="HostSettings"/> into the <see cref="Initialize"/> method.
     /// In raw transport scenarios it is the responsibility of the custom hosting infrastructure to call this method during service registration time
     /// and <see cref="Initialize"/> when the service provider is available. Transports should be designed to work in both modes and only every attempt to resolve
-    /// dependencies when the corresponding service provider is available in the <see cref="HostSettings"/> indicated by <see cref="HostSettings.SupportsDependencyInjection"/>.</remarks>
+    /// dependencies when the corresponding service provider is available in the <see cref="HostSettings"/> indicated by <see cref="HostSettings.SupportsDependencyInjection"/>.
+    /// A custom hosting infrastructure that hosts more than one transport can isolate their services by passing a collection created with
+    /// <see cref="Configuration.AdvancedExtensibility.KeyedServicesSettingsExtensions.CreateKeyedServiceCollection"/> and assigning the provider returned by
+    /// <see cref="Configuration.AdvancedExtensibility.KeyedServicesSettingsExtensions.GetKeyedServiceProvider"/>.</remarks>
     /// <param name="services">The service collection to register services into.</param>
     public void ConfigureServices(IServiceCollection services)
     {
