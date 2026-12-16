@@ -21,7 +21,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NServiceBus.Core\NServiceBus.Core.csproj" />
-    <TrimmerRootAssembly Include="NServiceBus.Core" Condition="'$(RunAotValidation)' != 'true'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RunAotValidation)' != 'true'">
+    <TrimmerRootAssembly Include="NServiceBus.Core" />
   </ItemGroup>
 
   <Import Project="..\NServiceBus.Core\NServiceBus.props" />
