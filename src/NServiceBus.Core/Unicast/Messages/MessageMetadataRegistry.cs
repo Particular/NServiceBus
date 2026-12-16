@@ -37,11 +37,11 @@ public partial class MessageMetadataRegistry
         this.isMessageType = isMessageType;
         this.allowDynamicTypeLoading = allowDynamicTypeLoading;
 
-        foreach (var (routingType, parentMessages) in preRegisteredMessagesWithHierarchy)
+        foreach (var registration in preRegisteredMessagesWithHierarchy)
         {
-            if (isMessageType(routingType.Type))
+            if (isMessageType(registration.MessageType))
             {
-                RegisterMessageTypeWithHierarchyCore(routingType.Type, parentMessages);
+                RegisterMessageTypeWithHierarchyCore(registration.MessageType, registration.Hierarchy);
             }
         }
         preRegisteredMessagesWithHierarchy.Clear();
@@ -173,7 +173,7 @@ public partial class MessageMetadataRegistry
     {
         if (!initialized)
         {
-            preRegisteredMessagesWithHierarchy.Add((new RoutingType { Type = messageType }, parentMessages));
+            preRegisteredMessagesWithHierarchy.Add(new PreRegisteredHierarchy { MessageType = messageType, Hierarchy = parentMessages });
         }
         else
         {
@@ -381,7 +381,7 @@ public partial class MessageMetadataRegistry
     /// enforced against the strict policy.
     /// </summary>
     internal bool StrictRegisteredOnlyMode { get; set; }
-    readonly List<(RoutingType MessageType, IEnumerable<Type> Hierarchy)> preRegisteredMessagesWithHierarchy = [];
+    readonly List<PreRegisteredHierarchy> preRegisteredMessagesWithHierarchy = [];
     readonly ConcurrentDictionary<string, RoutingType> routingTypes = new();
     readonly List<Type> preRegisteredMessageTypes = [];
     readonly ConcurrentDictionary<RuntimeTypeHandle, MessageMetadata> messages = new();
@@ -391,7 +391,15 @@ public partial class MessageMetadataRegistry
 
     static readonly ILog Logger = LogManager.GetLogger<MessageMetadataRegistry>();
 
-    // Wraps the type so the linker keeps the annotation through collections.
+    // These wrappers keep the type's annotation when it is stored in collections, where the linker would lose it.
+    readonly record struct PreRegisteredHierarchy
+    {
+        [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+        public Type MessageType { get; init; }
+
+        public IEnumerable<Type> Hierarchy { get; init; }
+    }
+
     readonly record struct RoutingType
     {
         [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
