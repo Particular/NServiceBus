@@ -11,6 +11,12 @@ The support was completed in [#7929](https://github.com/Particular/NServiceBus/p
 - `PackageConsumerTests` runs the same check against a project that consumes the NuGet package.
 - `NServiceBus.props` makes `PublishTrimmed`, `PublishAot`, `IsAotCompatible`, `IsTrimmable`, and `EnableTrimAnalyzer` visible to the NServiceBus analyzers in consuming projects.
 
+## Multicast routing and outbox replay
+
+`DynamicMemberTypeAccess.MessageRouting` defines the member requirements for `MulticastRoutingStrategy`, `MulticastAddressTag`, and `MulticastTransportOperation`. It matches `Message`: public and nonpublic constructors, public properties, and interfaces. Narrowing it would weaken the guarantee that `MulticastTransportOperation.MessageType` gives transports. The Learning transport needs only interfaces to infer event names when the enclosed message types header is missing.
+
+Core stores the assembly-qualified event type name for multicast operations. Replay resolves that name without running the publishing handler. Keep the event type and its message members available in every deployment that can replay the stored operation. Publishing the event preserves them in the publishing build, but a later build may remove them if it drops the event.
+
 ## Unsupported paths
 
 These APIs carry `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`, so a trimmed or AOT application gets a warning when it uses them:

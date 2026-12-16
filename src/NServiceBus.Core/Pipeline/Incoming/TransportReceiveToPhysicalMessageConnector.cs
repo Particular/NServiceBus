@@ -5,6 +5,7 @@ namespace NServiceBus;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Outbox;
@@ -185,6 +186,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         }
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "MulticastAddressTag preserves the event's message members when publishing. Core stores that type's assembly-qualified name for replay. See docs/trimming-and-aot.md for deployment requirements.")]
     static AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
     {
         if (options is not null)
