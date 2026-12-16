@@ -27,9 +27,12 @@ public partial class MessageMetadataRegistry
     /// Initializes the registry which makes it fully functional. When the registry is not initialized only the <see cref="RegisterMessageTypeWithHierarchy"/> and <see cref="RegisterMessageType"/> methods can be called.
     /// </summary>
     /// <param name="isMessageType">The function delegate indicating whether a specific type is a message type.</param>
-    /// <param name="allowDynamicTypeLoading">When set to <c>true</c> the metadata registry will attempt to dynamically
-    /// load types by using <see cref="Type.GetType(string)"/>; otherwise no attempts will be made to load types
-    /// at runtime and all types must be explicitly loaded beforehand.</param>
+    /// <param name="allowDynamicTypeLoading">When set to <c>true</c> and the <c>NServiceBus.IsReflectionEnabled</c> feature switch
+    /// is enabled, the metadata registry attempts to load types for unknown message type identifiers by using
+    /// <see cref="Type.GetType(string)"/>; otherwise no attempts will be made to load types at runtime and all types must be
+    /// registered beforehand.</param>
+    /// <exception cref="Exception">Thrown when the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled and a message type
+    /// was registered without its hierarchy.</exception>
     public void Initialize(Func<Type, bool> isMessageType, bool allowDynamicTypeLoading)
     {
         ArgumentNullException.ThrowIfNull(isMessageType);
@@ -63,6 +66,8 @@ public partial class MessageMetadataRegistry
     /// </summary>
     /// <param name="messageType">The message type to retrieve metadata for.</param>
     /// <returns>The <see cref="MessageMetadata" /> for the specified type.</returns>
+    /// <exception cref="Exception">Thrown when <paramref name="messageType"/> is not a message type, or when it is not registered
+    /// and the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled, so its hierarchy cannot be inferred.</exception>
     public MessageMetadata GetMessageMetadata(Type messageType)
     {
         ArgumentNullException.ThrowIfNull(messageType);
@@ -96,7 +101,7 @@ public partial class MessageMetadataRegistry
 
         if (!cacheHit)
         {
-            if (!StrictRegisteredOnlyMode)
+            if (AppContextSwitches.IsReflectionEnabled)
             {
                 messageType = GetType(messageTypeIdentifier);
             }
@@ -140,13 +145,13 @@ public partial class MessageMetadataRegistry
 
         if (isMessageType(messageType))
         {
-            if (StrictRegisteredOnlyMode)
+            if (AppContextSwitches.IsReflectionEnabled)
             {
-                Logger.WarnFormat("Message header '{0}' was mapped to type '{1}' but that type was not found in the message registry. Register the message type explicitly using 'AddMessageType<TMessage>()' when running with assembly scanning disabled in a trimmed application. ", messageTypeIdentifier, messageType.FullName);
-                return null;
+                return RegisterMessageTypeCore(messageType);
             }
 
-            return RegisterMessageTypeCore(messageType);
+            Logger.WarnFormat("Message header '{0}' was mapped to type '{1}' but that type was not found in the message registry. Core's reflection-based features are disabled, so register the message type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'. ", messageTypeIdentifier, messageType.FullName);
+            return null;
         }
 
         Logger.WarnFormat("Message header '{0}' was mapped to type '{1}' but that type was not found in the message registry, ensure the same message registration conventions are used in all endpoints, especially if using unobtrusive mode. ", messageType, messageType.FullName);
@@ -185,9 +190,16 @@ public partial class MessageMetadataRegistry
     }
 
     /// <summary>
-    /// Registers the potential message types.
+    /// Registers the potential message types and infers their hierarchy at runtime.
     /// </summary>
+    /// <remarks>
+    /// When the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled, the hierarchy cannot be inferred. A message type
+    /// that is not also registered with <see cref="RegisterMessageTypeWithHierarchy"/> then causes an exception when the registry is
+    /// initialized, or when it is registered after initialization.
+    /// </remarks>
     /// <param name="messageTypes">The potential message types are checked against the convention when the registry is initialized.</param>
+    /// <exception cref="Exception">Thrown after initialization when the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled
+    /// and a message type is not registered with its hierarchy.</exception>
     public void RegisterMessageTypes(IEnumerable<Type> messageTypes)
     {
         foreach (var messageType in messageTypes)
@@ -275,7 +287,7 @@ public partial class MessageMetadataRegistry
         }
 
         var messageTypeFullName = AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(messageTypeIdentifier);
-        var assemblyName = GetAssemblyName(messageTypeIdentifier.AsSpan(messageTypeFullName.Length));
+        var assemblyName = AssemblyQualifiedNameParser.GetAssemblyName(messageTypeIdentifier.AsSpan(messageTypeFullName.Length));
 
         RoutingType? match = null;
         foreach (var entry in routingTypes)
@@ -296,13 +308,6 @@ public partial class MessageMetadataRegistry
         }
 
         return match?.Type;
-    }
-
-    static ReadOnlySpan<char> GetAssemblyName(ReadOnlySpan<char> assemblyPart)
-    {
-        assemblyPart = assemblyPart.TrimStart().TrimStart(',').TrimStart();
-        var endOfName = assemblyPart.IndexOf(',');
-        return (endOfName < 0 ? assemblyPart : assemblyPart[..endOfName]).TrimEnd();
     }
 
     void RegisterMessageTypeWithHierarchyCore([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)
@@ -332,11 +337,10 @@ public partial class MessageMetadataRegistry
             return metadata;
         }
 
-        // Strict mode forbids runtime hierarchy inference and registration on cache misses. The guard lives here so
-        // pre-initialization bare registrations are also rejected during Initialize.
-        if (StrictRegisteredOnlyMode)
+        // The guard lives here so bare registrations are also rejected during Initialize.
+        if (!AppContextSwitches.IsReflectionEnabled)
         {
-            ThrowStrictMissingMetadataException(messageType);
+            throw CreateMissingHierarchyException(messageType);
         }
 
         LogGenericMessageTypeWarning(messageType);
@@ -351,9 +355,8 @@ public partial class MessageMetadataRegistry
         return metadata;
     }
 
-    [DoesNotReturn]
-    static void ThrowStrictMissingMetadataException(Type messageType) =>
-        throw new Exception($"Could not find metadata for '{messageType.FullName}' because the endpoint runs in strict registered-only message metadata mode.{Environment.NewLine}Ensure one of the following registration paths is used:{Environment.NewLine}1. Register the message type before the endpoint starts using 'AddMessageType<TMessage>()' or 'RegisterMessageTypeWithHierarchy'.{Environment.NewLine}2. If '{messageType.FullName}' is handled by a handler or saga, register the handler or saga with 'AddHandler<T>()' or 'AddSaga<T>()' and the message type with 'AddMessageType<TMessage>()'.{Environment.NewLine}In either case, ensure '{messageType.FullName}' implements either 'IMessage', 'IEvent' or 'ICommand' or alternatively, if you don't want to implement an interface, you can use 'Unobtrusive Mode'.");
+    static Exception CreateMissingHierarchyException(Type messageType) =>
+        new($"Could not find metadata for '{messageType.FullName}' because Core's reflection-based features are disabled, which is the default for trimmed and Native AOT applications. Core cannot infer the message hierarchy at runtime.{Environment.NewLine}Ensure one of the following registration paths is used:{Environment.NewLine}1. Register the message type with its hierarchy before the endpoint starts: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.{Environment.NewLine}2. If '{messageType.FullName}' is handled by a handler or saga, register the handler or saga with 'AddHandler<T>()' or 'AddSaga<T>()' in code that the NServiceBus source generator intercepts.{Environment.NewLine}In either case, ensure '{messageType.FullName}' implements either 'IMessage', 'IEvent' or 'ICommand' or alternatively, if you don't want to implement an interface, you can use 'Unobtrusive Mode'.{Environment.NewLine}To enable Core's reflection-based features and accept the trim warnings they report at publish, set the 'NServiceBusReflectionEnabled' MSBuild property to 'true'.");
 
     static void LogGenericMessageTypeWarning(Type messageType)
     {
@@ -373,14 +376,6 @@ public partial class MessageMetadataRegistry
     }
 
     bool initialized;
-
-    /// <summary>
-    /// When enabled, message metadata is only resolved for types registered up front (e.g. via the source-generated
-    /// <c>AddMessageType&lt;T&gt;</c> registration) and no runtime registration, hierarchy inference, or dynamic type
-    /// loading is performed. Must be set before <see cref="Initialize"/> so pre-initialization registrations are
-    /// enforced against the strict policy.
-    /// </summary>
-    internal bool StrictRegisteredOnlyMode { get; set; }
     readonly List<PreRegisteredHierarchy> preRegisteredMessagesWithHierarchy = [];
     readonly ConcurrentDictionary<string, RoutingType> routingTypes = new();
     readonly List<Type> preRegisteredMessageTypes = [];

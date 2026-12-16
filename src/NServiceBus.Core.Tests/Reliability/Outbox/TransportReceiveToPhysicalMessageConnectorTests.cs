@@ -21,6 +21,7 @@ using Unicast.Messages;
 using TransportOperation = Transport.TransportOperation;
 
 [TestFixture]
+[NonParallelizable]
 public partial class TransportReceiveToPhysicalMessageConnectorTests
 {
     [Test]
@@ -143,28 +144,6 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         }
     }
 
-    [Test]
-    [NonParallelizable]
-    public async Task Should_load_bare_registered_event_when_strict_switch_is_enabled_but_registry_is_not_strict()
-    {
-        AppContext.SetSwitch(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName, true);
-        AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
-
-        try
-        {
-            UseRegistry(Registration.Bare);
-
-            await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
-
-            Assert.That(ReplayedRouting().MessageType, Is.EqualTo(typeof(MyEvent)));
-        }
-        finally
-        {
-            AppContext.SetSwitch(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName, false);
-            AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
-        }
-    }
-
     TestableTransportReceiveContext StoreEvent(string eventType)
     {
         var messageId = "id";
@@ -190,7 +169,12 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
 
     void UseRegistry(Registration registration, bool strict = false)
     {
-        registry = new MessageMetadataRegistry { StrictRegisteredOnlyMode = strict };
+        if (strict)
+        {
+            switchScope = ReflectionEnabledSwitch.Set(false);
+        }
+
+        registry = new MessageMetadataRegistry();
         if (registration == Registration.Hierarchy)
         {
             registry.RegisterMessageTypeWithHierarchy(typeof(MyEvent), []);
@@ -393,11 +377,16 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     }
 
     [TearDown]
-    public void TearDown() => fakeMeterFactory.Dispose();
+    public void TearDown()
+    {
+        switchScope?.Dispose();
+        fakeMeterFactory.Dispose();
+    }
 
     Task Invoke(ITransportReceiveContext context, Func<IIncomingPhysicalMessageContext, Task>? next = null) => behavior.Invoke(context, next ?? (_ => Task.CompletedTask));
 
     TransportReceiveToPhysicalMessageConnector behavior;
+    IDisposable? switchScope;
     MessageMetadataRegistry registry;
     UsageReportingMessageCounter usageReportingMessageCounter;
 

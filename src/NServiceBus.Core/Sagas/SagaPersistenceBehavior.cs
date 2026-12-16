@@ -13,7 +13,6 @@ using Sagas;
 class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdGenerator, SagaMetadataCollection sagaMetadataCollection, IServiceProvider serviceProvider, PipelineMetrics pipelineMetrics)
     : IBehavior<IInvokeHandlerContext, IInvokeHandlerContext>
 {
-    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Best-effort saga type resolution from saga headers; when trimming removes the type, processing falls back to querying the persister for the current saga type.")]
     public async Task Invoke(IInvokeHandlerContext context, Func<IInvokeHandlerContext, Task> next)
     {
         var isTimeoutMessage = IsTimeoutMessage(context.Headers);
@@ -41,24 +40,35 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
 
         if (context.Headers.TryGetValue(Headers.SagaType, out var targetSagaTypeString) && context.Headers.TryGetValue(Headers.SagaId, out var targetSagaId))
         {
-            var targetSagaType = Type.GetType(targetSagaTypeString, false);
-
-            if (targetSagaType == null)
+            if (sagaMetadataCollection.TryFindByTypeName(targetSagaTypeString, out var targetSagaMetaData))
             {
-                logger.Warn($"Saga headers indicated that the message was intended for {targetSagaTypeString} but that type isn't available. Will fallback to query persister for a saga instance of type {currentSagaMetadata.SagaType.FullName} and saga id {targetSagaId} instead");
+                if (targetSagaMetaData.SagaType != currentSagaMetadata.SagaType)
+                {
+                    //Message was intended for a different saga so no need to continue with this invocation
+                    return;
+                }
             }
             else
             {
-                if (!sagaMetadataCollection.TryFind(targetSagaType, out var targetSagaMetaData))
+                var targetSagaType = LoadSagaTypeFromHeader(targetSagaTypeString);
+
+                if (targetSagaType == null)
                 {
-                    logger.Warn($"Saga headers indicated that the message was intended for {targetSagaType.FullName} but no metadata was found for that saga type. Will fallback to query persister for a saga instance of type {currentSagaMetadata.SagaType.FullName} and saga id {targetSagaId} instead");
+                    logger.Warn($"Saga headers indicated that the message was intended for {targetSagaTypeString} but that type isn't available. Will fallback to query persister for a saga instance of type {currentSagaMetadata.SagaType.FullName} and saga id {targetSagaId} instead");
                 }
                 else
                 {
-                    if (targetSagaMetaData.SagaType != currentSagaMetadata.SagaType)
+                    if (!sagaMetadataCollection.TryFind(targetSagaType, out targetSagaMetaData))
                     {
-                        //Message was intended for a different saga so no need to continue with this invocation
-                        return;
+                        logger.Warn($"Saga headers indicated that the message was intended for {targetSagaType.FullName} but no metadata was found for that saga type. Will fallback to query persister for a saga instance of type {currentSagaMetadata.SagaType.FullName} and saga id {targetSagaId} instead");
+                    }
+                    else
+                    {
+                        if (targetSagaMetaData.SagaType != currentSagaMetadata.SagaType)
+                        {
+                            //Message was intended for a different saga so no need to continue with this invocation
+                            return;
+                        }
                     }
                 }
             }
@@ -160,6 +170,20 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
             sagaInstanceState.Updated();
         }
     }
+
+    // Synchronous because ILLink does not reliably remove guarded branches inside async state machines.
+    internal static Type LoadSagaTypeFromHeader(string sagaTypeName)
+    {
+        if (AppContextSwitches.IsReflectionEnabled)
+        {
+            return LoadSagaType(sagaTypeName);
+        }
+
+        return null;
+    }
+
+    [RequiresUnreferencedCode("Loading a saga type by name can find a type whose members were trimmed.")]
+    static Type LoadSagaType(string sagaTypeName) => Type.GetType(sagaTypeName, false);
 
     static void RemoveSagaHeadersIfProcessingAEvent(IInvokeHandlerContext context)
     {

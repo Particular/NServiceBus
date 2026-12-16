@@ -2,8 +2,8 @@ namespace NServiceBus;
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Features;
 using Logging;
 using MessageInterfaces;
@@ -33,9 +33,6 @@ class EndpointCreator
         var assemblyScanningComponent = AssemblyScanningComponent.Initialize(assemblyScanningConfiguration, settings);
 
         assemblyScanningConfiguration.SetDefaultAvailableTypes(assemblyScanningComponent.AvailableTypes);
-        // The component is the authority on strict registered-only mode: it is only enabled when scanning is disabled
-        // AND the application is trimmed or dynamic code is unavailable.
-        assemblyScanningConfiguration.StrictRegisteredOnlyMode = assemblyScanningComponent.IsStrictRegisteredOnlyMode;
 
         endpointConfiguration.FinalizeConfiguration(assemblyScanningComponent.AvailableTypes);
 
@@ -48,7 +45,10 @@ class EndpointCreator
 
         var installerSettings = settings.Get<InstallerComponent.Settings>();
 
-        DiscoverInstallers(installerSettings, availableTypes);
+        if (AppContextSwitches.IsReflectionEnabled)
+        {
+            installerSettings.AddScannedInstallers(availableTypes);
+        }
 
         var installerComponent = new InstallerComponent(installerSettings);
 
@@ -60,16 +60,16 @@ class EndpointCreator
         endpointCreator.Configure();
 
         return endpointCreator;
-
-        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = SuppressJustification)]
-        static void DiscoverInstallers(InstallerComponent.Settings installerSettings, List<Type> availableTypes) => installerSettings.AddScannedInstallers(availableTypes);
     }
 
     void Configure()
     {
         var receiveSettings = settings.Get<ReceiveComponent.Settings>();
 
-        DiscoverHandlers(receiveSettings, hostingConfiguration.AvailableTypes);
+        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        {
+            receiveSettings.MessageHandlerRegistry.AddScannedHandlers(hostingConfiguration.AvailableTypes);
+        }
 
         ConfigureMessageTypes(receiveSettings.MessageHandlerRegistry.GetMessageTypes());
 
@@ -110,7 +110,10 @@ class EndpointCreator
 
         // This needs to happen here to make sure that features enabled state is present in settings so both
         // IWantToRunBeforeConfigurationIsFinalized implementations and transports can check access it
-        DiscoverFeatures(hostingConfiguration.AvailableTypes, featureSettings);
+        if (AppContextSwitches.IsReflectionEnabled)
+        {
+            featureSettings.AddScannedTypes(hostingConfiguration.AvailableTypes);
+        }
 
         transportSeam = TransportSeam.Create(settings.Get<TransportSeam.Settings>(), hostingConfiguration);
 
@@ -124,7 +127,10 @@ class EndpointCreator
 
         var sagaSettings = settings.Get<SagaComponent.Settings>();
 
-        DiscoverSagas(sagaSettings, hostingConfiguration.AvailableTypes);
+        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        {
+            sagaSettings.AddDiscoveredSagas(hostingConfiguration.AvailableTypes);
+        }
 
         SagaComponent.Configure(sagaSettings, hostingConfiguration.PersistenceConfiguration);
 
@@ -182,28 +188,12 @@ class EndpointCreator
 
         hostingComponent = HostingComponent.Initialize(hostingConfiguration);
         MessageSession = new MessageSession(hostingConfiguration.EndpointLogSlot);
-
-        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = SuppressJustification)]
-        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = SuppressJustification)]
-        static void DiscoverHandlers(ReceiveComponent.Settings receiveSettings, ICollection<Type> availableTypes) => receiveSettings.MessageHandlerRegistry.AddScannedHandlers(availableTypes);
-
-        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = SuppressJustification)]
-        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = SuppressJustification)]
-        static void DiscoverSagas(SagaComponent.Settings sagaSettings, ICollection<Type> availableTypes) => sagaSettings.AddDiscoveredSagas(availableTypes);
-
-        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = SuppressJustification)]
-        static void DiscoverFeatures(ICollection<Type> availableTypes, FeatureComponent.Settings featureSettings) => featureSettings.AddScannedTypes(availableTypes);
     }
 
     void ConfigureMessageTypes(IEnumerable<Type> messageTypesHandled)
     {
-        var configuredDynamicTypeLoading = settings.IsDynamicTypeLoadingEnabled();
-        var strictMode = settings.Get<AssemblyScanningComponent.Configuration>().StrictRegisteredOnlyMode;
+        var allowDynamicTypeLoading = settings.IsDynamicTypeLoadingEnabled() && AppContextSwitches.IsReflectionEnabled;
         var messageMetadataRegistry = settings.GetOrCreate<MessageMetadataRegistry>();
-        // Strict mode is the stronger non-overridable policy: it must be in effect before Initialize so
-        // pre-initialization registrations are enforced against it, and it disables dynamic type loading.
-        var allowDynamicTypeLoading = configuredDynamicTypeLoading && !strictMode;
-        messageMetadataRegistry.StrictRegisteredOnlyMode = strictMode;
         messageMetadataRegistry.Initialize(conventions.IsMessageType, allowDynamicTypeLoading);
 
         messageMetadataRegistry.RegisterMessageTypes(hostingConfiguration.AvailableTypes);
@@ -258,6 +248,4 @@ class EndpointCreator
     readonly SettingsHolder settings;
     readonly HostingComponent.Configuration hostingConfiguration;
     readonly Conventions conventions;
-
-    internal const string SuppressJustification = "The assembly scanning component has a guard that prevents it from being used when dynamic code is not available so we can safely call this.";
 }

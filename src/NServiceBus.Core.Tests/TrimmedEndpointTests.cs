@@ -189,6 +189,8 @@ public partial class TrimmedEndpointTests
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
+        // The warning checks parse the English diagnostic text.
+        startInfo.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en-US";
 
         using var process = Process.Start(startInfo)!;
 

@@ -2,9 +2,9 @@
 namespace NServiceBus;
 
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using FastExpressionCompiler;
 using Sagas;
 
@@ -18,8 +18,6 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
 
     public override void WriteTo(IContainSagaData sagaData, object value) => propertySetter((TSagaData)sagaData, value);
 
-    [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026",
-        Justification = "Falls back to Expression.Compile when dynamic code is not supported")]
     static Func<TSagaData, object?> CreateGetter(PropertyInfo propertyInfo)
     {
         var instance = Expression.Parameter(typeof(TSagaData), "instance");
@@ -27,13 +25,14 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
         var convert = Expression.Convert(property, typeof(object));
         var lambda = Expression.Lambda<Func<TSagaData, object?>>(convert, instance);
 
-        return System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
-            ? lambda.CompileFast()
-            : lambda.Compile();
+        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        {
+            return lambda.CompileFast();
+        }
+
+        return lambda.Compile();
     }
 
-    [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026",
-        Justification = "Falls back to Expression.Compile when dynamic code is not supported")]
     static Action<TSagaData, object?> CreateSetter(PropertyInfo propertyInfo)
     {
         var instance = Expression.Parameter(typeof(TSagaData), "instance");
@@ -43,8 +42,11 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
         var assign = Expression.Assign(property, convert);
         var lambda = Expression.Lambda<Action<TSagaData, object?>>(assign, instance, value);
 
-        return System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
-            ? lambda.CompileFast()
-            : lambda.Compile();
+        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        {
+            return lambda.CompileFast();
+        }
+
+        return lambda.Compile();
     }
 }

@@ -67,9 +67,8 @@ await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { So
 // generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
 await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
 
-// The endpoint runs with assembly scanning disabled in a trimmed/AOT application, so strict registered-only
-// message metadata mode must be active: sending an unregistered message type has to fail with an actionable
-// error instead of being registered on demand.
+// NServiceBus.targets disables Core's reflection-based features for trimmed/AOT applications: sending an
+// unregistered message type has to fail with an actionable error instead of being registered on demand.
 var strictModeVerified = false;
 try
 {
@@ -89,7 +88,9 @@ if (startupDiagnostics is not null)
     var root = diagnosticsDocument.RootElement;
     startupDiagnosticsVerified = root.TryGetProperty("Endpoint", out _) &&
                                  root.TryGetProperty("Hosting", out _) &&
-                                 root.TryGetProperty("Messages", out _) &&
+                                 root.TryGetProperty("Messages", out var messagesDiagnostics) &&
+                                 messagesDiagnostics.TryGetProperty("AllowDynamicTypeLoading", out var allowDynamicTypeLoading) &&
+                                 !allowDynamicTypeLoading.GetBoolean() &&
                                  root.TryGetProperty(TrimmedScenarioFeature.DiagnosticsSectionName, out var featureDiagnostics) &&
                                  featureDiagnostics.TryGetProperty("FeatureConfigured", out var featureConfigured) &&
                                  featureConfigured.GetBoolean();
@@ -109,13 +110,13 @@ if (!OrderSaga.Started || !OrderSaga.TimedOut || !OrderSaga.Handled)
 
 if (!strictModeVerified)
 {
-    Console.Error.WriteLine("Strict registered-only message metadata mode was not active.");
+    Console.Error.WriteLine("Reflection-based features were not disabled.");
     return 3;
 }
 
 if (!startupDiagnosticsVerified)
 {
-    Console.Error.WriteLine("Startup diagnostics did not contain the expected Core and custom feature sections.");
+    Console.Error.WriteLine("Startup diagnostics did not contain the expected Core and custom feature sections, or allowed dynamic type loading.");
     return 4;
 }
 
@@ -146,7 +147,7 @@ static bool ContainsStrictModeMessage(Exception exception)
 {
     for (var current = exception; current is not null; current = current.InnerException)
     {
-        if (current.Message.Contains("strict registered-only message metadata mode"))
+        if (current.Message.Contains("reflection-based features are disabled"))
         {
             return true;
         }

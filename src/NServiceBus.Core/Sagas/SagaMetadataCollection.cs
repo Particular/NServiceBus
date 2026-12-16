@@ -58,6 +58,14 @@ public partial class SagaMetadataCollection : IEnumerable<SagaMetadata>
 
         byEntity[metadata.SagaEntityType] = metadata;
         byType[metadata.SagaType] = metadata;
+        if (metadata.SagaType.AssemblyQualifiedName is { } assemblyQualifiedName)
+        {
+            // Copies of an assembly in different load contexts have distinct types with the same name.
+            byAssemblyQualifiedName[assemblyQualifiedName] =
+                byAssemblyQualifiedName.TryGetValue(assemblyQualifiedName, out var existing) && existing?.SagaType != metadata.SagaType
+                    ? null
+                    : metadata;
+        }
     }
 
     /// <summary>
@@ -85,6 +93,39 @@ public partial class SagaMetadataCollection : IEnumerable<SagaMetadata>
     internal void PreventChanges() => locked = true;
 
     internal bool TryFind(Type sagaType, [NotNullWhen(true)] out SagaMetadata? sagaMetadata) => byType.TryGetValue(sagaType, out sagaMetadata);
+
+    // Matches like MessageMetadataRegistry.GetRegisteredRoutingType: assembly-qualified name, then full name and assembly name, ignoring the version.
+    internal bool TryFindByTypeName(string sagaTypeName, [NotNullWhen(true)] out SagaMetadata? sagaMetadata)
+    {
+        if (byAssemblyQualifiedName.TryGetValue(sagaTypeName, out sagaMetadata))
+        {
+            // A null entry marks a name that distinct registered types share.
+            return sagaMetadata is not null;
+        }
+
+        var sagaTypeFullName = AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(sagaTypeName);
+        var assemblyName = AssemblyQualifiedNameParser.GetAssemblyName(sagaTypeName.AsSpan(sagaTypeFullName.Length));
+
+        sagaMetadata = null;
+        foreach (var candidate in byType.Values)
+        {
+            if (!candidate.SagaType.FullName.AsSpan().SequenceEqual(sagaTypeFullName) ||
+                (!assemblyName.IsEmpty && !candidate.SagaType.Assembly.GetName().Name.AsSpan().SequenceEqual(assemblyName)))
+            {
+                continue;
+            }
+
+            if (sagaMetadata is not null)
+            {
+                sagaMetadata = null;
+                return false;
+            }
+
+            sagaMetadata = candidate;
+        }
+
+        return sagaMetadata is not null;
+    }
 
     internal void VerifyIfEntitiesAreShared()
     {
@@ -126,4 +167,5 @@ public partial class SagaMetadataCollection : IEnumerable<SagaMetadata>
     bool locked;
     readonly Dictionary<Type, SagaMetadata> byEntity = [];
     readonly Dictionary<Type, SagaMetadata> byType = [];
+    readonly Dictionary<string, SagaMetadata?> byAssemblyQualifiedName = [];
 }

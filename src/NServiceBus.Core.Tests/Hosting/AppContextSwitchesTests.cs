@@ -1,56 +1,36 @@
 namespace NServiceBus.Core.Tests.Host;
 
-using System;
 using NUnit.Framework;
 
 [TestFixture]
+[NonParallelizable]
 public class AppContextSwitchesTests
 {
     [Test]
-    public void Strict_registered_only_message_metadata_defaults_to_false_when_switch_unset()
+    public void Reflection_is_enabled_when_switch_unset()
     {
-        AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
-
-        Assert.That(AppContextSwitches.IsStrictRegisteredOnlyMessageMetadataEnabled, Is.False);
-    }
-
-    [Test]
-    public void Strict_registered_only_message_metadata_is_enabled_when_switch_is_set()
-    {
-        using (AppContextSwitchHelper.Enable(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName))
+        using (Assert.EnterMultipleScope())
         {
-            Assert.That(AppContextSwitches.IsStrictRegisteredOnlyMessageMetadataEnabled, Is.True);
+            Assert.That(ReflectionEnabledSwitch.WasSetBeforeTests, Is.False);
+            Assert.That(ReflectionEnabledSwitch.IsEnabledBeforeTests, Is.True);
         }
     }
 
     [Test]
-    public void Strict_registered_only_message_metadata_is_disabled_when_switch_is_set_to_false()
+    public void Reflection_is_enabled_when_switch_is_set_to_true()
     {
-        using (AppContextSwitchHelper.Disable(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName))
+        using (ReflectionEnabledSwitch.Set(true))
         {
-            Assert.That(AppContextSwitches.IsStrictRegisteredOnlyMessageMetadataEnabled, Is.False);
+            Assert.That(AppContextSwitches.IsReflectionEnabled, Is.True);
         }
     }
 
-    sealed class AppContextSwitchHelper : IDisposable
+    [Test]
+    public void Reflection_is_disabled_when_switch_is_set_to_false()
     {
-        readonly string switchName;
-
-        public static AppContextSwitchHelper Enable(string switchName) => new(switchName, true);
-
-        public static AppContextSwitchHelper Disable(string switchName) => new(switchName, false);
-
-        AppContextSwitchHelper(string switchName, bool value)
+        using (ReflectionEnabledSwitch.Set(false))
         {
-            this.switchName = switchName;
-            AppContext.SetSwitch(switchName, value);
-            AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
-        }
-
-        public void Dispose()
-        {
-            AppContext.SetSwitch(switchName, false);
-            AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
+            Assert.That(AppContextSwitches.IsReflectionEnabled, Is.False);
         }
     }
 }

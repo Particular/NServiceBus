@@ -20,4 +20,11 @@ static class AssemblyQualifiedNameParser
 
         return messageTypeIdentifier;
     }
+
+    public static ReadOnlySpan<char> GetAssemblyName(ReadOnlySpan<char> assemblyPart)
+    {
+        assemblyPart = assemblyPart.TrimStart().TrimStart(',').TrimStart();
+        var endOfName = assemblyPart.IndexOf(',');
+        return (endOfName < 0 ? assemblyPart : assemblyPart[..endOfName]).TrimEnd();
+    }
 }
