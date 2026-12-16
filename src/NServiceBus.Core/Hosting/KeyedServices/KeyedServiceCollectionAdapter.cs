@@ -152,15 +152,14 @@ class KeyedServiceCollectionAdapter : IServiceCollection
             }
             else if (descriptor.KeyedImplementationType is not null)
             {
-                keyedDescriptor = new ServiceDescriptor(descriptor.ServiceType, new KeyedServiceKey(ServiceKey, descriptor.ServiceKey),
-                    (serviceProvider, key) =>
-                    {
-                        var resultingKey = key is null ? ServiceKey : key as KeyedServiceKey ?? new KeyedServiceKey(key);
-                        var keyedProvider = new KeyedServiceProviderAdapter(serviceProvider, resultingKey, this);
-                        return descriptor.Lifetime == ServiceLifetime.Singleton ? ActivatorUtilities.CreateInstance(keyedProvider, descriptor.KeyedImplementationType) :
-                            factories.GetOrAdd(new TypeKey { Type = descriptor.KeyedImplementationType }, static typeKey => ActivatorUtilities.CreateFactory(typeKey.Type, Type.EmptyTypes))(keyedProvider, []);
-                    }, descriptor.Lifetime);
-                UnsafeAccessor.GetImplementationType(keyedDescriptor) = descriptor.KeyedImplementationType;
+                keyedDescriptor = new ServiceDescriptor(descriptor.ServiceType, new KeyedServiceKey(ServiceKey, descriptor.ServiceKey), descriptor.KeyedImplementationType, descriptor.Lifetime);
+                UnsafeAccessor.SetImplementationFactory(keyedDescriptor, (serviceProvider, key) =>
+                {
+                    var resultingKey = key is null ? ServiceKey : key as KeyedServiceKey ?? new KeyedServiceKey(key);
+                    var keyedProvider = new KeyedServiceProviderAdapter(serviceProvider, resultingKey, this);
+                    return descriptor.Lifetime == ServiceLifetime.Singleton ? ActivatorUtilities.CreateInstance(keyedProvider, descriptor.KeyedImplementationType) :
+                        factories.GetOrAdd(new TypeKey { Type = descriptor.KeyedImplementationType }, static typeKey => ActivatorUtilities.CreateFactory(typeKey.Type, Type.EmptyTypes))(keyedProvider, []);
+                });
             }
             else
             {
@@ -184,15 +183,14 @@ class KeyedServiceCollectionAdapter : IServiceCollection
             }
             else if (descriptor.ImplementationType is not null)
             {
-                keyedDescriptor = new ServiceDescriptor(descriptor.ServiceType, ServiceKey,
-                    (serviceProvider, key) =>
-                    {
-                        var resultingKey = key is null ? ServiceKey : key as KeyedServiceKey ?? new KeyedServiceKey(key);
-                        var keyedProvider = new KeyedServiceProviderAdapter(serviceProvider, resultingKey, this);
-                        return descriptor.Lifetime == ServiceLifetime.Singleton ? ActivatorUtilities.CreateInstance(keyedProvider, descriptor.ImplementationType) :
-                            factories.GetOrAdd(new TypeKey { Type = descriptor.ImplementationType }, static typeKey => ActivatorUtilities.CreateFactory(typeKey.Type, Type.EmptyTypes))(keyedProvider, []);
-                    }, descriptor.Lifetime);
-                UnsafeAccessor.GetImplementationType(keyedDescriptor) = descriptor.ImplementationType;
+                keyedDescriptor = new ServiceDescriptor(descriptor.ServiceType, ServiceKey, descriptor.ImplementationType, descriptor.Lifetime);
+                UnsafeAccessor.SetImplementationFactory(keyedDescriptor, (serviceProvider, key) =>
+                {
+                    var resultingKey = key is null ? ServiceKey : key as KeyedServiceKey ?? new KeyedServiceKey(key);
+                    var keyedProvider = new KeyedServiceProviderAdapter(serviceProvider, resultingKey, this);
+                    return descriptor.Lifetime == ServiceLifetime.Singleton ? ActivatorUtilities.CreateInstance(keyedProvider, descriptor.ImplementationType) :
+                        factories.GetOrAdd(new TypeKey { Type = descriptor.ImplementationType }, static typeKey => ActivatorUtilities.CreateFactory(typeKey.Type, Type.EmptyTypes))(keyedProvider, []);
+                });
             }
             else
             {
@@ -205,8 +203,11 @@ class KeyedServiceCollectionAdapter : IServiceCollection
 
     static class UnsafeAccessor
     {
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_implementationType")]
-        public static extern ref Type GetImplementationType(ServiceDescriptor descriptor);
+        public static void SetImplementationFactory(ServiceDescriptor descriptor, Func<IServiceProvider, object?, object> factory) =>
+            GetImplementationFactory(descriptor) = factory;
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_implementationFactory")]
+        static extern ref object? GetImplementationFactory(ServiceDescriptor descriptor);
     }
 
     readonly record struct TypeKey
