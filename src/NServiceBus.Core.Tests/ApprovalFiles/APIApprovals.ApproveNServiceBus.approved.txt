@@ -1472,6 +1472,8 @@ namespace NServiceBus.Configuration.AdvancedExtensibility
     }
     public static class KeyedServicesSettingsExtensions
     {
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection CreateKeyedServiceCollection(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, object serviceKey) { }
+        public static System.IServiceProvider GetKeyedServiceProvider(this System.IServiceProvider serviceProvider, Microsoft.Extensions.DependencyInjection.IServiceCollection keyedServices) { }
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection GetOrCreateKeyedServiceCollection(this NServiceBus.Settings.SettingsHolder settings, Microsoft.Extensions.DependencyInjection.IServiceCollection services, object serviceKey) { }
     }
 }
