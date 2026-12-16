@@ -215,12 +215,16 @@ partial class TransportReceiveToPhysicalMessageConnector(
             return registeredType;
         }
 
-        if (!messageMetadataRegistry.StrictRegisteredOnlyMode)
+        if (messageMetadataRegistry.StrictRegisteredOnlyMode)
         {
-            return LoadEventType(eventType);
+            ThrowUnregisteredEventType(eventType);
         }
 
-        throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because the endpoint runs in strict registered-only message metadata mode. Register the event type with 'AddMessageType<TMessage>()'.");
+        return LoadEventType(eventType);
+
+        [DoesNotReturn]
+        static void ThrowUnregisteredEventType(string eventType) =>
+            throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because the endpoint runs in strict registered-only message metadata mode. Register the event type with 'AddMessageType<TMessage>()'.");
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Outside strict registered-only mode Core loads message types by name, as the metadata registry does. Strict mode resolves events only from hierarchy registrations, which preserve their interfaces.")]
