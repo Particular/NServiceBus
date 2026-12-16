@@ -17,6 +17,7 @@ using NUnit.Framework;
 using OpenTelemetry;
 using Testing;
 using Transport;
+using Unicast.Messages;
 using TransportOperation = Transport.TransportOperation;
 
 [TestFixture]
@@ -90,32 +91,108 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     }
 
 
-    [Test]
-    public async Task Should_honor_stored_pubsub_routing()
+    [TestCase(Registration.Hierarchy)]
+    [TestCase(Registration.Bare)]
+    [TestCase(Registration.None)]
+    public async Task Should_honor_stored_pubsub_routing(Registration registration)
     {
-        var messageId = "id";
-        var properties = new DispatchProperties
-        {
-            ["EventType"] = typeof(MyEvent).AssemblyQualifiedName
-        };
+        UseRegistry(registration);
 
+        await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
+        var routing = ReplayedRouting();
 
-        fakeOutbox.ExistingMessage = new OutboxMessage(messageId, new[]
-        {
-            new NServiceBus.Outbox.TransportOperation("x", properties, Array.Empty<byte>(), [])
-        });
-
-        var context = CreateContext(fakeBatchPipeline, messageId);
-
-        await Invoke(context);
-
-        var routing = fakeBatchPipeline.TransportOperations?.First().AddressTag as MulticastAddressTag;
-        Assert.That(routing, Is.Not.Null);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(routing.MessageType, Is.EqualTo(typeof(MyEvent)));
             Assert.That(fakeOutbox.StoredMessage, Is.Null);
         }
+    }
+
+    [Test]
+    public async Task Should_resolve_stored_event_by_full_name_when_registered_with_hierarchy()
+    {
+        UseRegistry(Registration.Hierarchy);
+
+        await Invoke(StoreEvent($"{typeof(MyEvent).FullName}, RenamedAssembly, Version=9.9.9.9, Culture=neutral, PublicKeyToken=null"));
+        var routing = ReplayedRouting();
+
+        Assert.That(routing.MessageType, Is.EqualTo(typeof(MyEvent)));
+    }
+
+    [TestCase(Registration.Hierarchy, true)]
+    [TestCase(Registration.Bare, false)]
+    [TestCase(Registration.None, false)]
+    [NonParallelizable]
+    public async Task Should_only_resolve_hierarchy_registrations_when_strict_switch_is_enabled(Registration registration, bool resolves)
+    {
+        UseRegistry(registration);
+        AppContext.SetSwitch(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName, true);
+        AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
+
+        try
+        {
+            if (resolves)
+            {
+                await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
+                var routing = ReplayedRouting();
+                Assert.That(routing.MessageType, Is.EqualTo(typeof(MyEvent)));
+            }
+            else
+            {
+                Assert.ThrowsAsync<TypeLoadException>(() => Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!)));
+            }
+        }
+        finally
+        {
+            AppContext.SetSwitch(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName, false);
+            AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
+        }
+    }
+
+    TestableTransportReceiveContext StoreEvent(string eventType)
+    {
+        var messageId = "id";
+        var properties = new DispatchProperties
+        {
+            ["EventType"] = eventType
+        };
+
+        fakeOutbox.ExistingMessage = new OutboxMessage(messageId,
+        [
+            new NServiceBus.Outbox.TransportOperation("x", properties, Array.Empty<byte>(), [])
+        ]);
+
+        return CreateContext(fakeBatchPipeline, messageId);
+    }
+
+    MulticastAddressTag ReplayedRouting()
+    {
+        var routing = fakeBatchPipeline.TransportOperations?.First().AddressTag as MulticastAddressTag;
+        Assert.That(routing, Is.Not.Null);
+        return routing!;
+    }
+
+    void UseRegistry(Registration registration)
+    {
+        registry = new MessageMetadataRegistry();
+        if (registration == Registration.Hierarchy)
+        {
+            registry.RegisterMessageTypeWithHierarchy(typeof(MyEvent), []);
+        }
+        else if (registration == Registration.Bare)
+        {
+            registry.RegisterMessageTypes([typeof(MyEvent)]);
+        }
+        registry.Initialize(_ => true, allowDynamicTypeLoading: true);
+
+        behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, registry, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), usageReportingMessageCounter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+    }
+
+    public enum Registration
+    {
+        Hierarchy,
+        Bare,
+        None
     }
 
     // In v11 the snake_case name is the only one: delete Should_add_outbox_span_tag_when_deduplicating in
@@ -195,7 +272,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     public async Task Should_still_dispatch_when_outbox_is_disabled()
     {
         var noOpBehavior = new TransportReceiveToPhysicalMessageConnector(
-            new NoOpOutboxStorage(), new PipelineMetrics(fakeMeterFactory, "queue", "disc"), new UsageReportingMessageCounter(), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+            new NoOpOutboxStorage(), registry, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), new UsageReportingMessageCounter(), NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
 
         var context = CreateContext(fakeBatchPipeline, "id");
 
@@ -268,7 +345,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     {
         var counter = new UsageReportingMessageCounter();
         var noOpBehavior = new TransportReceiveToPhysicalMessageConnector(
-            new NoOpOutboxStorage(), new PipelineMetrics(fakeMeterFactory, "queue", "disc"), counter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+            new NoOpOutboxStorage(), registry, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), counter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
 
         await noOpBehavior.Invoke(CreateContext(fakeBatchPipeline, "id"), _ => Task.CompletedTask);
 
@@ -296,7 +373,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
 
         usageReportingMessageCounter = new UsageReportingMessageCounter();
 
-        behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), usageReportingMessageCounter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
+        UseRegistry(Registration.None);
     }
 
     [TearDown]
@@ -305,6 +382,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     Task Invoke(ITransportReceiveContext context, Func<IIncomingPhysicalMessageContext, Task>? next = null) => behavior.Invoke(context, next ?? (_ => Task.CompletedTask));
 
     TransportReceiveToPhysicalMessageConnector behavior;
+    MessageMetadataRegistry registry;
     UsageReportingMessageCounter usageReportingMessageCounter;
 
     FakeBatchPipeline fakeBatchPipeline;

@@ -3005,7 +3005,7 @@ namespace NServiceBus.Unicast.Messages
         public NServiceBus.Unicast.Messages.MessageMetadata GetMessageMetadata(System.Type messageType) { }
         public NServiceBus.Unicast.Messages.MessageMetadata GetMessageMetadata(string messageTypeIdentifier) { }
         public void Initialize(System.Func<System.Type, bool> isMessageType, bool allowDynamicTypeLoading) { }
-        public void RegisterMessageTypeWithHierarchy(System.Type messageType, System.Collections.Generic.IEnumerable<System.Type> parentMessages) { }
+        public void RegisterMessageTypeWithHierarchy([System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)] System.Type messageType, System.Collections.Generic.IEnumerable<System.Type> parentMessages) { }
         public void RegisterMessageTypes(System.Collections.Generic.IEnumerable<System.Type> messageTypes) { }
     }
 }

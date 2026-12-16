@@ -16,7 +16,13 @@ The support was completed in [#7929](https://github.com/Particular/NServiceBus/p
 
 Typed publish calls preserve constructors, public properties, and interfaces for serialization and routing. Multicast routing requires only the [event type's interfaces](message-dispatchers.md#multicast-operations).
 
-Core stores the assembly-qualified event type name for multicast operations. Outbox replay resolves that name without running the publishing handler. Keep the event type and its interfaces available in every deployment that can replay the stored operation, even if that deployment stops publishing the event.
+Core stores the assembly-qualified event type name for multicast operations. Outbox replay resolves that name without running the publishing handler:
+
+1. Replay looks for a type registered with its hierarchy, by assembly-qualified name and then by full name. `AddMessageType<TMessage>()` and generated handler registrations call `RegisterMessageTypeWithHierarchy`, whose parameter requires the interfaces that routing needs.
+2. When the `NServiceBus.EnableStrictRegisteredOnlyMessageMetadata` switch is off, replay falls back to `Type.GetType`.
+3. When the switch is on, replay fails for an event type that the deployment no longer registers. The NServiceBus targets turn the switch on for trimmed and Native AOT publishing, so the linker removes the fallback.
+
+In every mode, replay fails if a later deployment deletes an event type while stored operations for it are pending.
 
 ## Unsupported paths
 

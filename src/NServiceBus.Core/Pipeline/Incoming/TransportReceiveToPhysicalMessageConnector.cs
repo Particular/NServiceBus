@@ -12,11 +12,13 @@ using Outbox;
 using Pipeline;
 using Routing;
 using Transport;
+using Unicast.Messages;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 using TransportOperation = Outbox.TransportOperation;
 
 partial class TransportReceiveToPhysicalMessageConnector(
     IOutboxStorage outboxStorage,
+    MessageMetadataRegistry messageMetadataRegistry,
     PipelineMetrics pipelineMetrics,
     UsageReportingMessageCounter usageReportingMessageCounter,
     ILogger<TransportReceiveToPhysicalMessageConnector> logger)
@@ -147,7 +149,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         return this.Fork(batchDispatchContext);
     }
 
-    static void ConvertToPendingOperations(OutboxMessage deduplicationEntry, PendingTransportOperations pendingTransportOperations)
+    void ConvertToPendingOperations(OutboxMessage deduplicationEntry, PendingTransportOperations pendingTransportOperations)
     {
         foreach (var operation in deduplicationEntry.TransportOperations)
         {
@@ -186,8 +188,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         }
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Typed publish calls preserve the event's interfaces. Core stores its assembly-qualified name for replay. See docs/trimming-and-aot.md for deployment requirements.")]
-    static AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
+    AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
     {
         if (options is not null)
         {
@@ -198,12 +199,34 @@ partial class TransportReceiveToPhysicalMessageConnector(
 
             if (options.Remove("EventType", out var eventType))
             {
-                return new MulticastAddressTag(Type.GetType(eventType, true));
+                return new MulticastAddressTag(ResolveEventType(eventType));
             }
         }
 
         throw new Exception("Could not find routing strategy to deserialize");
     }
+
+    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+    Type ResolveEventType(string eventType)
+    {
+        var registeredType = messageMetadataRegistry.GetRegisteredRoutingType(eventType);
+        if (registeredType is not null)
+        {
+            return registeredType;
+        }
+
+        if (!AppContextSwitches.IsStrictRegisteredOnlyMessageMetadataEnabled)
+        {
+            return LoadEventType(eventType);
+        }
+
+        throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because strict registered-only message metadata is enabled. Register the event type with 'AddMessageType<TMessage>()'.");
+    }
+
+    // Trimmed and Native AOT publishes enable the strict switch, so the linker removes the only call.
+    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Reached only when strict registered-only message metadata is disabled.")]
+    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+    static Type LoadEventType(string eventType) => Type.GetType(eventType, true)!;
 
     [LoggerMessage(LogLevel.Information, "Outbox duplicate detected for message '{MessageId}'. Skipping handler execution")]
     partial void LogOutboxDuplicateDetectedForMessageMessageIdSkippingHandlerExecution(string messageId);

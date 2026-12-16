@@ -37,11 +37,11 @@ public partial class MessageMetadataRegistry
         this.isMessageType = isMessageType;
         this.allowDynamicTypeLoading = allowDynamicTypeLoading;
 
-        foreach (var (messageType, parentMessages) in preRegisteredMessagesWithHierarchy)
+        foreach (var (routingType, parentMessages) in preRegisteredMessagesWithHierarchy)
         {
-            if (isMessageType(messageType))
+            if (isMessageType(routingType.Type))
             {
-                RegisterMessageTypeWithHierarchyCore(messageType, parentMessages);
+                RegisterMessageTypeWithHierarchyCore(routingType.Type, parentMessages);
             }
         }
         preRegisteredMessagesWithHierarchy.Clear();
@@ -169,11 +169,11 @@ public partial class MessageMetadataRegistry
     /// </summary>
     /// <param name="messageType">The potential message type that is checked against the convention when the registry is initialized.</param>
     /// <param name="parentMessages">The potential parent message hierarchy that is checked against the convention when the registry is initialized.</param>
-    public void RegisterMessageTypeWithHierarchy(Type messageType, IEnumerable<Type> parentMessages)
+    public void RegisterMessageTypeWithHierarchy([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)
     {
         if (!initialized)
         {
-            preRegisteredMessagesWithHierarchy.Add((messageType, parentMessages));
+            preRegisteredMessagesWithHierarchy.Add((new RoutingType { Type = messageType }, parentMessages));
         }
         else
         {
@@ -259,8 +259,40 @@ public partial class MessageMetadataRegistry
         return false;
     }
 
-    void RegisterMessageTypeWithHierarchyCore(Type messageType, IEnumerable<Type> parentMessages)
+    /// <summary>
+    /// Resolves a message type identifier to a type registered with its hierarchy, without loading types at runtime.
+    /// </summary>
+    /// <param name="messageTypeIdentifier">The assembly-qualified or full name of the message type.</param>
+    /// <returns>The registered type, or <c>null</c> when no type was registered with its hierarchy under that name.</returns>
+    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+    internal Type GetRegisteredRoutingType(string messageTypeIdentifier)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(messageTypeIdentifier);
+
+        if (routingTypes.TryGetValue(messageTypeIdentifier, out var routingType))
+        {
+            return routingType.Type;
+        }
+
+        var messageTypeFullName = AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(messageTypeIdentifier);
+        foreach (var candidate in routingTypes.Values)
+        {
+            if (candidate.Type.FullName.AsSpan().SequenceEqual(messageTypeFullName))
+            {
+                return candidate.Type;
+            }
+        }
+
+        return null;
+    }
+
+    void RegisterMessageTypeWithHierarchyCore([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)
+    {
+        if (messageType.AssemblyQualifiedName is { } assemblyQualifiedName)
+        {
+            routingTypes.TryAdd(assemblyQualifiedName, new RoutingType { Type = messageType });
+        }
+
         if (messages.ContainsKey(messageType.TypeHandle))
         {
             return;
@@ -330,7 +362,8 @@ public partial class MessageMetadataRegistry
     /// enforced against the strict policy.
     /// </summary>
     internal bool StrictRegisteredOnlyMode { get; set; }
-    readonly List<(Type MessageType, IEnumerable<Type> Hierarchy)> preRegisteredMessagesWithHierarchy = [];
+    readonly List<(RoutingType MessageType, IEnumerable<Type> Hierarchy)> preRegisteredMessagesWithHierarchy = [];
+    readonly ConcurrentDictionary<string, RoutingType> routingTypes = new();
     readonly List<Type> preRegisteredMessageTypes = [];
     readonly ConcurrentDictionary<RuntimeTypeHandle, MessageMetadata> messages = new();
     readonly ConcurrentDictionary<string, Type> cachedTypes = new();
@@ -338,4 +371,11 @@ public partial class MessageMetadataRegistry
     bool allowDynamicTypeLoading;
 
     static readonly ILog Logger = LogManager.GetLogger<MessageMetadataRegistry>();
+
+    // Wraps the type so the linker keeps the annotation through collections.
+    readonly record struct RoutingType
+    {
+        [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+        public Type Type { get; init; }
+    }
 }
