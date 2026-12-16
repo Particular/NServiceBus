@@ -9,7 +9,7 @@ The support was completed in [#7929](https://github.com/Particular/NServiceBus/p
 - `NServiceBus.Core.csproj` sets `IsAotCompatible`, which enables the trim and AOT analyzers. Release builds treat analyzer warnings as errors. Some diagnostics appear only at publish time.
 - `TrimmedEndpointTests` publishes and runs `src/TrimmedEndpoint` with trimming and Native AOT. The trimmed publish roots `NServiceBus.Core` so ILLink checks paths the sample does not use. The Native AOT publish checks the paths the sample reaches.
 - `PackageConsumerTests` publishes and runs a trimmed endpoint that consumes the NuGet package.
-- Both fixtures set `TrimmerSingleWarn=false` and fail on IL2xxx or IL3xxx warnings attributed to Core. They also check the consumer's call sites for IL2026 and, for Native AOT, IL3050.
+- Both fixtures set `TrimmerSingleWarn=false`. The rooted trimmed publish fails on any IL2xxx or IL3xxx warning. The other publishes fail on those warnings when they come from Core or from source packages compiled into it. All of them also check the consumer's call sites for IL2026 and, for Native AOT, IL3050.
 - `NServiceBus.props` makes `PublishTrimmed`, `PublishAot`, `IsAotCompatible`, `IsTrimmable`, and `EnableTrimAnalyzer` visible to the NServiceBus analyzers in consuming projects.
 
 ## Multicast routing and outbox replay
@@ -18,9 +18,9 @@ Typed publish calls preserve constructors, public properties, and interfaces for
 
 Core stores the assembly-qualified event type name for multicast operations. Outbox replay resolves that name without running the publishing handler:
 
-1. Replay looks for a type registered with its hierarchy, by assembly-qualified name and then by full name. `AddMessageType<TMessage>()` and generated handler registrations call `RegisterMessageTypeWithHierarchy`, whose parameter requires the interfaces that routing needs.
-2. When the `NServiceBus.EnableStrictRegisteredOnlyMessageMetadata` switch is off, replay falls back to `Type.GetType`.
-3. When the switch is on, replay fails for an event type that the deployment no longer registers. The NServiceBus targets turn the switch on for trimmed and Native AOT publishing, so the linker removes the fallback.
+1. Replay looks for a type registered with its hierarchy, by assembly-qualified name and then by full name and assembly name, so a different assembly version still matches. `AddMessageType<TMessage>()` and generated handler registrations call `RegisterMessageTypeWithHierarchy`, whose parameter requires the interfaces that routing needs.
+2. Outside strict registered-only mode, replay falls back to `Type.GetType`.
+3. In strict registered-only mode, replay fails for an event type that is not registered with its hierarchy. [Enclosed message types](enclosed-message-types.md) describes when strict mode is on.
 
 In every mode, replay fails if a later deployment deletes an event type while stored operations for it are pending.
 

@@ -120,7 +120,19 @@ public class MessageMetadataRegistryCacheOnlyLookupTests
             Assert.That(registry.GetRegisteredRoutingType(typeof(MyMessage).AssemblyQualifiedName!), Is.EqualTo(typeof(MyMessage)));
             Assert.That(registry.GetRegisteredRoutingType(typeof(MyMessage).FullName!), Is.EqualTo(typeof(MyMessage)));
             Assert.That(registry.GetRegisteredRoutingType(typeof(OtherMessage).AssemblyQualifiedName!), Is.Null);
+            Assert.That(registry.GetRegisteredRoutingType($"{typeof(MyMessage).FullName}, OtherAssembly"), Is.Null);
         }
+    }
+
+    [Test]
+    public void Should_return_routing_type_registered_with_hierarchy_after_bare_registration()
+    {
+        var registry = new MessageMetadataRegistry();
+        registry.Initialize(new Conventions().IsMessageType, true);
+        registry.RegisterMessageTypes([typeof(MyMessage)]);
+        registry.RegisterMessageTypeWithHierarchy(typeof(MyMessage), []);
+
+        Assert.That(registry.GetRegisteredRoutingType(typeof(MyMessage).AssemblyQualifiedName!), Is.EqualTo(typeof(MyMessage)));
     }
 
     public class MyMessage : IMessage;

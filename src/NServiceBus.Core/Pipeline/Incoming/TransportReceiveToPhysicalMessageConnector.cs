@@ -215,16 +215,15 @@ partial class TransportReceiveToPhysicalMessageConnector(
             return registeredType;
         }
 
-        if (!AppContextSwitches.IsStrictRegisteredOnlyMessageMetadataEnabled)
+        if (!messageMetadataRegistry.StrictRegisteredOnlyMode)
         {
             return LoadEventType(eventType);
         }
 
-        throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because strict registered-only message metadata is enabled. Register the event type with 'AddMessageType<TMessage>()'.");
+        throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because the endpoint runs in strict registered-only message metadata mode. Register the event type with 'AddMessageType<TMessage>()'.");
     }
 
-    // Trimmed and Native AOT publishes enable the strict switch, so the linker removes the only call.
-    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Reached only when strict registered-only message metadata is disabled.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Outside strict registered-only mode Core loads message types by name, as the metadata registry does. Strict mode resolves events only from hierarchy registrations, which preserve their interfaces.")]
     [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
     static Type LoadEventType(string eventType) => Type.GetType(eventType, true)!;
 

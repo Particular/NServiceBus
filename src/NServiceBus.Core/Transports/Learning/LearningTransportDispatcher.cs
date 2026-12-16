@@ -186,7 +186,7 @@ class LearningTransportDispatcher : IMessageDispatcher
         return eventTypeNames;
     }
 
-    static HashSet<string> InferEventTypeNames([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type messageType)
+    static HashSet<string> InferEventTypeNames([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType)
     {
         var allEventTypeNames = new HashSet<string>(StringComparer.Ordinal);
 

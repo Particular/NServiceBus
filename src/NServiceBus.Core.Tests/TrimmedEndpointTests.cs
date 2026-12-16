@@ -34,7 +34,8 @@ public partial class TrimmedEndpointTests
 
             Assert.That(publishResult.ExitCode, Is.Zero, $"Publish failed:{Environment.NewLine}{publishResult.Output}");
 
-            PublishWarnings.AssertNoCoreWarnings(publishResult.Output);
+            // Core is rooted, so any warning comes from Core, a source package compiled into it, or the sample.
+            PublishWarnings.AssertNoWarnings(publishResult.Output);
             var sampleTrimWarnings = FindSampleWarnings(publishResult.Output, sampleProject, "IL2026");
             Assert.That(sampleTrimWarnings, Is.Empty, "IL2026 warnings were emitted for the sample source, including generated code. Interception of AddMessageType/AddHandler may have failed, or generated registrations keep members annotated with RequiresUnreferencedCode.");
 

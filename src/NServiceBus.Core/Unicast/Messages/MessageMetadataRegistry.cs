@@ -262,8 +262,8 @@ public partial class MessageMetadataRegistry
     /// <summary>
     /// Resolves a message type identifier to a type registered with its hierarchy, without loading types at runtime.
     /// </summary>
-    /// <param name="messageTypeIdentifier">The assembly-qualified or full name of the message type.</param>
-    /// <returns>The registered type, or <c>null</c> when no type was registered with its hierarchy under that name.</returns>
+    /// <param name="messageTypeIdentifier">The assembly-qualified or full name of the message type. An assembly-qualified name matches a type with the same full name and assembly name, regardless of version.</param>
+    /// <returns>The registered type, or <c>null</c> when no type, or more than one type, matches.</returns>
     [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
     internal Type GetRegisteredRoutingType(string messageTypeIdentifier)
     {
@@ -275,15 +275,34 @@ public partial class MessageMetadataRegistry
         }
 
         var messageTypeFullName = AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(messageTypeIdentifier);
-        foreach (var candidate in routingTypes.Values)
+        var assemblyName = GetAssemblyName(messageTypeIdentifier.AsSpan(messageTypeFullName.Length));
+
+        RoutingType? match = null;
+        foreach (var entry in routingTypes)
         {
-            if (candidate.Type.FullName.AsSpan().SequenceEqual(messageTypeFullName))
+            var candidate = entry.Value;
+            if (!candidate.Type.FullName.AsSpan().SequenceEqual(messageTypeFullName) ||
+                (!assemblyName.IsEmpty && !candidate.Type.Assembly.GetName().Name.AsSpan().SequenceEqual(assemblyName)))
             {
-                return candidate.Type;
+                continue;
             }
+
+            if (match.HasValue)
+            {
+                return null;
+            }
+
+            match = candidate;
         }
 
-        return null;
+        return match?.Type;
+    }
+
+    static ReadOnlySpan<char> GetAssemblyName(ReadOnlySpan<char> assemblyPart)
+    {
+        assemblyPart = assemblyPart.TrimStart().TrimStart(',').TrimStart();
+        var endOfName = assemblyPart.IndexOf(',');
+        return (endOfName < 0 ? assemblyPart : assemblyPart[..endOfName]).TrimEnd();
     }
 
     void RegisterMessageTypeWithHierarchyCore([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)

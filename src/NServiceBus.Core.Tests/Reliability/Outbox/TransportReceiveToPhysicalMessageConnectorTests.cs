@@ -109,38 +109,54 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     }
 
     [Test]
-    public async Task Should_resolve_stored_event_by_full_name_when_registered_with_hierarchy()
+    public async Task Should_resolve_stored_event_with_another_assembly_version_when_registered_with_hierarchy()
     {
-        UseRegistry(Registration.Hierarchy);
+        UseRegistry(Registration.Hierarchy, strict: true);
 
-        await Invoke(StoreEvent($"{typeof(MyEvent).FullName}, RenamedAssembly, Version=9.9.9.9, Culture=neutral, PublicKeyToken=null"));
-        var routing = ReplayedRouting();
+        await Invoke(StoreEvent($"{typeof(MyEvent).FullName}, {typeof(MyEvent).Assembly.GetName().Name}, Version=9.9.9.9, Culture=neutral, PublicKeyToken=null"));
 
-        Assert.That(routing.MessageType, Is.EqualTo(typeof(MyEvent)));
+        Assert.That(ReplayedRouting().MessageType, Is.EqualTo(typeof(MyEvent)));
+    }
+
+    [Test]
+    public void Should_not_resolve_stored_event_by_full_name_from_another_assembly()
+    {
+        UseRegistry(Registration.Hierarchy, strict: true);
+
+        Assert.ThrowsAsync<TypeLoadException>(() => Invoke(StoreEvent($"{typeof(MyEvent).FullName}, OtherAssembly, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null")));
     }
 
     [TestCase(Registration.Hierarchy, true)]
-    [TestCase(Registration.Bare, false)]
     [TestCase(Registration.None, false)]
-    [NonParallelizable]
-    public async Task Should_only_resolve_hierarchy_registrations_when_strict_switch_is_enabled(Registration registration, bool resolves)
+    public async Task Should_only_resolve_hierarchy_registrations_in_strict_mode(Registration registration, bool resolves)
     {
-        UseRegistry(registration);
+        UseRegistry(registration, strict: true);
+
+        if (resolves)
+        {
+            await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
+            Assert.That(ReplayedRouting().MessageType, Is.EqualTo(typeof(MyEvent)));
+        }
+        else
+        {
+            Assert.ThrowsAsync<TypeLoadException>(() => Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!)));
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task Should_load_bare_registered_event_when_strict_switch_is_enabled_but_registry_is_not_strict()
+    {
         AppContext.SetSwitch(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName, true);
         AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
 
         try
         {
-            if (resolves)
-            {
-                await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
-                var routing = ReplayedRouting();
-                Assert.That(routing.MessageType, Is.EqualTo(typeof(MyEvent)));
-            }
-            else
-            {
-                Assert.ThrowsAsync<TypeLoadException>(() => Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!)));
-            }
+            UseRegistry(Registration.Bare);
+
+            await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
+
+            Assert.That(ReplayedRouting().MessageType, Is.EqualTo(typeof(MyEvent)));
         }
         finally
         {
@@ -172,9 +188,9 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         return routing!;
     }
 
-    void UseRegistry(Registration registration)
+    void UseRegistry(Registration registration, bool strict = false)
     {
-        registry = new MessageMetadataRegistry();
+        registry = new MessageMetadataRegistry { StrictRegisteredOnlyMode = strict };
         if (registration == Registration.Hierarchy)
         {
             registry.RegisterMessageTypeWithHierarchy(typeof(MyEvent), []);
@@ -183,7 +199,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         {
             registry.RegisterMessageTypes([typeof(MyEvent)]);
         }
-        registry.Initialize(_ => true, allowDynamicTypeLoading: true);
+        registry.Initialize(_ => true, allowDynamicTypeLoading: !strict);
 
         behavior = new TransportReceiveToPhysicalMessageConnector(fakeOutbox, registry, new PipelineMetrics(fakeMeterFactory, "queue", "disc"), usageReportingMessageCounter, NullLogger<TransportReceiveToPhysicalMessageConnector>.Instance);
     }
