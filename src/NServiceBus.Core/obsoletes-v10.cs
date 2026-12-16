@@ -918,11 +918,6 @@ namespace NServiceBus
 
     // The pre-v11 transport parent span. Up to v10.2 a transport could put its own span in the receive
     // ContextBag, and the incoming message span became its child. The NonDurable transport uses this.
-    // MainPipelineExecutor calls LegacyStartIncomingPipelineActivity for such a message while
-    // V11BehaviorSwitch.UseV11Behavior is off, so the trace shape does not change in a minor version.
-    // In v11 a transport makes its span Activity.Current instead.
-    // In v11: delete this class and the IActivityFactory, NoOpActivityFactory and ActivityFactory partials below.
-    // In MainPipelineExecutor keep only the call to StartIncomingPipelineActivity.
     static class LegacyTransportParentSpan
     {
         public static bool TryGet(ContextBag transportContext, [NotNullWhen(true)] out Activity? transportActivity)

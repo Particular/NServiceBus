@@ -30,7 +30,7 @@ class MainPipelineExecutor(
             using var incomingMessageHandle = envelopeUnwrapper.UnwrapEnvelope(messageContext);
             IncomingMessage message = incomingMessageHandle;
 
-            using var activity = LegacyTransportParentSpan.TryGet(messageContext.Extensions, out var transportActivity) // removed in v11, see obsoletes-v10.cs
+            using var activity = LegacyTransportParentSpan.TryGet(messageContext.Extensions, out var transportActivity)
                 ? activityFactory.LegacyStartIncomingPipelineActivity(message, transportActivity)
                 : activityFactory.StartIncomingPipelineActivity(message, messageContext.ReceiveAddress);
 

@@ -143,8 +143,6 @@ namespace NServiceBus.Core.Tests.Pipeline
                 Assert.That(receivePipeline.PipelineAcitivty.Status, Is.EqualTo(ActivityStatusCode.Ok));
             }
 
-            // Covers LegacyTransportParentSpan: while V11BehaviorSwitch is off, an Activity in the receive ContextBag
-            // is the parent of the incoming message span, as in v10.2. In v11: delete these two tests and their helpers.
             [Test]
             public async Task Should_parent_on_the_transport_span_in_the_context_bag_and_link_the_sender()
             {
@@ -201,6 +199,20 @@ namespace NServiceBus.Core.Tests.Pipeline
                 activity.Stop();
                 return activity;
             }
+        }
+    }
+}
+
+namespace NServiceBus.Core.Tests.Recoverability
+{
+    using System.Diagnostics;
+    using NServiceBus.Transport;
+
+    public partial class RecoverabilityExecutorTests
+    {
+        sealed partial class ThrowingEnricherActivityFactory
+        {
+            public Activity LegacyStartIncomingPipelineActivity(IncomingMessage message, Activity transportActivity) => inner.LegacyStartIncomingPipelineActivity(message, transportActivity);
         }
     }
 }
