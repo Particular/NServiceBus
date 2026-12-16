@@ -114,9 +114,14 @@ namespace NServiceBus.Core.Tests.Reliability.Outbox
 
 namespace NServiceBus.Core.Tests.Pipeline
 {
+    using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Linq;
     using System.Threading.Tasks;
     using Microsoft.Extensions.DependencyInjection;
+    using NServiceBus.Extensibility;
+    using NServiceBus.Transport;
     using NUnit.Framework;
 
     public partial class MainPipelineExecutorTests
@@ -136,6 +141,65 @@ namespace NServiceBus.Core.Tests.Pipeline
                 await executor.Invoke(CreateMessageContext());
 
                 Assert.That(receivePipeline.PipelineAcitivty.Status, Is.EqualTo(ActivityStatusCode.Ok));
+            }
+
+            // Covers LegacyTransportParentSpan: while V11BehaviorSwitch is off, an Activity in the receive ContextBag
+            // is the parent of the incoming message span, as in v10.2. In v11: delete these two tests and their helpers.
+            [Test]
+            public async Task Should_parent_on_the_transport_span_in_the_context_bag_and_link_the_sender()
+            {
+                var sendActivity = CreateCompletedActivity("send activity");
+                var transportActivity = CreateCompletedActivity("transport process activity");
+                var receivePipeline = new ActivityTrackingReceivePipeline();
+                var serviceCollection = new ServiceCollection();
+                await using var serviceProvider = serviceCollection.BuildServiceProvider();
+                var executor = CreateMainPipelineExecutor(serviceProvider, receivePipeline);
+
+                await executor.Invoke(CreateMessageContextWithTransportActivity(sendActivity, transportActivity));
+
+                var activity = receivePipeline.PipelineAcitivty;
+                Assert.That(activity, Is.Not.Null, "should create activity for receive pipeline");
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(activity.ParentId, Is.EqualTo(transportActivity.Id), "should use the transport span as parent, not the sender span");
+                    Assert.That(activity.Links.Single().Context.SpanId, Is.EqualTo(sendActivity.SpanId), "should link to the sender span");
+                    Assert.That(activity.DisplayName, Is.EqualTo("process message"));
+                }
+            }
+
+            [Test]
+            [OpenTelemetryV11Defaults]
+            public async Task Should_ignore_the_transport_span_in_the_context_bag_with_v11_behavior()
+            {
+                var sendActivity = CreateCompletedActivity("send activity");
+                var transportActivity = CreateCompletedActivity("transport process activity");
+                var receivePipeline = new ActivityTrackingReceivePipeline();
+                var serviceCollection = new ServiceCollection();
+                await using var serviceProvider = serviceCollection.BuildServiceProvider();
+                var executor = CreateMainPipelineExecutor(serviceProvider, receivePipeline);
+
+                await executor.Invoke(CreateMessageContextWithTransportActivity(sendActivity, transportActivity));
+
+                var activity = receivePipeline.PipelineAcitivty;
+                Assert.That(activity, Is.Not.Null, "should create activity for receive pipeline");
+                Assert.That(activity.ParentId, Is.EqualTo(sendActivity.Id), "with the v11 switch a transport makes its span Activity.Current instead");
+            }
+
+            static MessageContext CreateMessageContextWithTransportActivity(Activity sendActivity, Activity transportActivity)
+            {
+                var transportContext = new ContextBag();
+                transportContext.Set(transportActivity);
+                var messageHeaders = new Dictionary<string, string> { { Headers.NServiceBusDiagnosticsTraceParent, sendActivity.Id } };
+                return new MessageContext(Guid.NewGuid().ToString(), messageHeaders, Array.Empty<byte>(), new TransportTransaction(), "receiver", transportContext);
+            }
+
+            static Activity CreateCompletedActivity(string activityName)
+            {
+                var activity = new Activity(activityName);
+                activity.SetIdFormat(ActivityIdFormat.W3C);
+                activity.Start();
+                activity.Stop();
+                return activity;
             }
         }
     }

@@ -15,7 +15,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
 {
     public InstrumentationOptions Options { get; } = options;
 
-    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId, Activity? legacyTransportActivity = null)
+    static Activity? StartActivityFromIncomingMessage(ActivitySource activitySource, string activityName, Dictionary<string, string> headers, string nativeMessageId)
     {
         // CreateActivity is a no-op if there are no listeners but we are doing a fast path check
         // here nonetheless to avoid having to parse headers, access the extension bag, etc.
@@ -29,17 +29,7 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
 
         Activity? activity;
 
-        if (legacyTransportActivity != null) // remove this branch in v11, see LegacyTransportParentSpan in obsoletes-v10.cs
-        {
-            // Pre-v11 default: a transport that puts its own span in the ContextBag gets it as the parent,
-            // as in v10.2, and the span links to the NSB sender span. With the v11 switch the transport makes
-            // its span Activity.Current instead.
-            ActivityLink[]? links = senderContextExists && senderContext.SpanId != legacyTransportActivity.SpanId
-                ? [new ActivityLink(senderContext)]
-                : null;
-            activity = activitySource.CreateActivity(activityName, ActivityKind.Consumer, legacyTransportActivity.Context, links: links);
-        }
-        else if (senderContextExists) // create a child from a logical send
+        if (senderContextExists) // create a child from a logical send
         {
             startNewTrace = headers.TryGetValue(Headers.StartNewTrace, out var startNewTraceHeaderValue)
                             && string.Equals(startNewTraceHeaderValue, bool.TrueString, StringComparison.OrdinalIgnoreCase);
@@ -144,14 +134,13 @@ sealed partial class ActivityFactory(InstrumentationOptions options) : IActivity
         return false;
     }
 
-    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, Activity? legacyTransportActivity)
+    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress)
     {
         var activity = StartActivityFromIncomingMessage(
             ActivitySources.Main,
             ActivityNames.IncomingMessageActivityName,
             message.Headers,
-            message.NativeMessageId,
-            legacyTransportActivity); // remove in v11, see LegacyTransportParentSpan in obsoletes-v10.cs
+            message.NativeMessageId);
 
         if (activity is null)
         {

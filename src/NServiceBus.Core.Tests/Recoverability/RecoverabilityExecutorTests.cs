@@ -304,7 +304,8 @@ public class RecoverabilityExecutorTests
     {
         readonly ActivityFactory inner = new(new InstrumentationOptions());
 
-        public Activity StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, Activity legacyTransportActivity) => inner.StartIncomingPipelineActivity(message, receiveAddress, legacyTransportActivity);
+        public Activity StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress) => inner.StartIncomingPipelineActivity(message, receiveAddress);
+        public Activity LegacyStartIncomingPipelineActivity(IncomingMessage message, Activity transportActivity) => inner.LegacyStartIncomingPipelineActivity(message, transportActivity); // removed in v11, see obsoletes-v10.cs
         public Activity StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext) => inner.StartOutgoingPipelineActivity(activityName, displayName, outgoingContext);
         public Activity StartHandlerActivity(MessageHandler messageHandler) => inner.StartHandlerActivity(messageHandler);
         public Activity StartRecoverabilityActivity(ErrorContext context) => inner.StartRecoverabilityActivity(context);

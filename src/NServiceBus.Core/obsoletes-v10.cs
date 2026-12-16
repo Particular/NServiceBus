@@ -667,8 +667,10 @@ namespace NServiceBus
     using System.Diagnostics.Metrics;
     using System.Linq;
     using System.Threading.Tasks;
+    using NServiceBus.Extensibility;
     using NServiceBus.Pipeline;
     using NServiceBus.Settings;
+    using NServiceBus.Transport;
 
     // =============================================================================
     // OPENTELEMETRY V11 BEHAVIOR OPT-IN. EVERYTHING IN THIS BLOCK IS REMOVED IN v11.
@@ -750,7 +752,6 @@ namespace NServiceBus
     // RoutingToDispatchConnector, TransportReceiveToPhysicalMessageConnector and
     // PipelineMetrics are the production call sites. Delete the pre-v11 default tests
     // (ContextPropagationDefaultBehaviorTests, LegacyContextPropagationTests, TransportParentSpanDefaultBehaviorTests,
-    // LegacyTransportParentSpanTests,
     // the "Default_..." tests in HandlerActivitySourceTests, PipelineMetricsTests.Should_not_advise_bucket_boundaries,
     // the "Should_report_..._unwrapping_metric" tests in When_envelope_handler_succeeds/_fails, the tests without
     // OpenTelemetryV11Defaults in When_message_is_processed_successfully/When_message_processing_fails; move
@@ -917,21 +918,70 @@ namespace NServiceBus
 
     // The pre-v11 transport parent span. Up to v10.2 a transport could put its own span in the receive
     // ContextBag, and the incoming message span became its child. The NonDurable transport uses this.
-    // ActivityFactory keeps this behavior while V11BehaviorSwitch.UseV11Behavior is off, so the trace shape
-    // does not change in a minor version. In v11 a transport makes its span Activity.Current instead.
-    // In v11: delete this class, its call in MainPipelineExecutor, the legacyTransportActivity parameter of
-    // IActivityFactory.StartIncomingPipelineActivity and of ActivityFactory.StartActivityFromIncomingMessage,
-    // the branch that uses it, and LegacyTransportParentSpanTests.
+    // MainPipelineExecutor calls LegacyStartIncomingPipelineActivity for such a message while
+    // V11BehaviorSwitch.UseV11Behavior is off, so the trace shape does not change in a minor version.
+    // In v11 a transport makes its span Activity.Current instead.
+    // In v11: delete this class and the IActivityFactory, NoOpActivityFactory and ActivityFactory partials below.
+    // In MainPipelineExecutor keep only the call to StartIncomingPipelineActivity.
     static class LegacyTransportParentSpan
     {
-        public static Activity? Get(Extensibility.ContextBag transportContext)
+        public static bool TryGet(ContextBag transportContext, [NotNullWhen(true)] out Activity? transportActivity)
         {
-            if (V11BehaviorSwitch.UseV11Behavior)
+            transportActivity = null;
+            return !V11BehaviorSwitch.UseV11Behavior && transportContext.TryGet(out transportActivity);
+        }
+    }
+
+    partial interface IActivityFactory
+    {
+        Activity? LegacyStartIncomingPipelineActivity(IncomingMessage message, Activity transportActivity);
+    }
+
+    partial class NoOpActivityFactory
+    {
+        public Activity? LegacyStartIncomingPipelineActivity(IncomingMessage message, Activity transportActivity) => null;
+    }
+
+    partial class ActivityFactory
+    {
+        public Activity? LegacyStartIncomingPipelineActivity(IncomingMessage message, Activity transportActivity)
+        {
+            if (!ActivitySources.Main.HasListeners())
             {
                 return null;
             }
 
-            return transportContext.TryGet<Activity>(out var transportActivity) ? transportActivity : null;
+            var senderContextExists = TryParseSenderContext(message.Headers, out var senderContext);
+
+            ActivityLink[]? links = senderContextExists && senderContext.SpanId != transportActivity.SpanId
+                ? [new ActivityLink(senderContext)]
+                : null;
+
+            var activity = ActivitySources.Main.CreateActivity(ActivityNames.IncomingMessageActivityName, ActivityKind.Consumer, transportActivity.Context, links: links);
+
+            if (activity is null)
+            {
+                return null;
+            }
+
+            activity.SetIdFormat(ActivityIdFormat.W3C);
+            activity.DisplayName = ActivityDisplayNames.ProcessMessage;
+            activity.AddTag(ActivityTags.NativeMessageId, message.NativeMessageId);
+
+            if (activity.IsAllDataRequested)
+            {
+                ActivityDecorator.PromoteHeadersToTags(activity, message.Headers);
+            }
+
+            activity.Start();
+
+            if (senderContextExists)
+            {
+                ContextPropagation.PropagateTraceStateFromHeaders(activity, message.Headers);
+                ContextPropagation.PropagateBaggageFromHeaders(activity, message.Headers);
+            }
+
+            return activity;
         }
     }
 
