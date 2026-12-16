@@ -3,6 +3,7 @@
 namespace NServiceBus.Core.Tests.Host;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -10,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NServiceBus;
+using NServiceBus.Transport;
 using NUnit.Framework;
 
 [TestFixture]
@@ -106,6 +108,29 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
     }
 
     [Test]
+    public void Should_throw_when_same_transport_instance_is_used_by_two_endpoints()
+    {
+        var transport = new LearningTransport();
+        var services = new ServiceCollection();
+
+        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: transport), "Sales");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: transport), "Billing"));
+
+        Assert.That(ex!.Message, Does.Contain("This transport instance is already used by endpoint 'Sales'. Each endpoint requires its own transport instance."));
+    }
+
+    [Test]
+    public void Should_accept_distinct_transport_instances_that_are_equal()
+    {
+        var services = new ServiceCollection();
+
+        services.AddNServiceBusEndpoint(CreateConfig("Sales", transport: new AlwaysEqualTransport()), "Sales");
+
+        Assert.DoesNotThrow(() => services.AddNServiceBusEndpoint(CreateConfig("Billing", transport: new AlwaysEqualTransport()), "Billing"));
+    }
+
+    [Test]
     public async Task Should_unregister_endpoint_log_slots_when_service_provider_is_disposed()
     {
         var storageDirectory = Path.Combine(Path.GetTempPath(), $"{nameof(ServiceCollectionExtensions_AddEndpoint_Tests)}-{Guid.NewGuid():N}");
@@ -149,11 +174,23 @@ public class ServiceCollectionExtensions_AddEndpoint_Tests
         }
     }
 
-    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null)
+    // Distinct instances are equal by Equals and GetHashCode, so only reference identity tells them apart.
+    sealed class AlwaysEqualTransport() : TransportDefinition(TransportTransactionMode.ReceiveOnly, true, true, true)
+    {
+        public override Task<TransportInfrastructure> Initialize(HostSettings hostSettings, ReceiveSettings[] receivers, string[] sendingAddresses, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+
+        public override IReadOnlyCollection<TransportTransactionMode> GetSupportedTransactionModes() => [TransportTransactionMode.ReceiveOnly];
+
+        public override bool Equals(object? obj) => obj is AlwaysEqualTransport;
+
+        public override int GetHashCode() => 42;
+    }
+
+    static EndpointConfiguration CreateConfig(string endpointName, bool assemblyScanningEnabled = false, string? storageDirectory = null, TransportDefinition? transport = null)
     {
         var config = new EndpointConfiguration(endpointName);
         config.UseSerialization<SystemJsonSerializer>();
-        config.UseTransport(storageDirectory is null ? new LearningTransport() : new LearningTransport { StorageDirectory = storageDirectory });
+        config.UseTransport(transport ?? (storageDirectory is null ? new LearningTransport() : new LearningTransport { StorageDirectory = storageDirectory }));
         config.AssemblyScanner().Disable = !assemblyScanningEnabled;
         return config;
     }
