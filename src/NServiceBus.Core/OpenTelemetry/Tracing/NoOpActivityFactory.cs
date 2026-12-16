@@ -9,12 +9,12 @@ using Extensibility;
 using Pipeline;
 using Transport;
 
-sealed class NoOpActivityFactory : IActivityFactory
+sealed partial class NoOpActivityFactory : IActivityFactory
 {
     NoOpActivityFactory() { }
     public static readonly NoOpActivityFactory Instance = new();
 
-    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, Activity? legacyTransportActivity) => null;
+    public Activity? StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress) => null;
 
     public Activity? StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext) => null;
 

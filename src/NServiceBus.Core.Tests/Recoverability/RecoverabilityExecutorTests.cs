@@ -16,7 +16,7 @@ using Pipeline;
 using Transport;
 
 [TestFixture]
-public class RecoverabilityExecutorTests
+public partial class RecoverabilityExecutorTests
 {
     [Test]
     public async Task Should_share_error_context_extensions()
@@ -300,11 +300,11 @@ public class RecoverabilityExecutorTests
         Assert.That(exception.Message, Is.EqualTo("dispatch failed"));
     }
 
-    sealed class ThrowingEnricherActivityFactory : IActivityFactory
+    sealed partial class ThrowingEnricherActivityFactory : IActivityFactory
     {
         readonly ActivityFactory inner = new(new InstrumentationOptions());
 
-        public Activity StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress, Activity legacyTransportActivity) => inner.StartIncomingPipelineActivity(message, receiveAddress, legacyTransportActivity);
+        public Activity StartIncomingPipelineActivity(IncomingMessage message, string receiveAddress) => inner.StartIncomingPipelineActivity(message, receiveAddress);
         public Activity StartOutgoingPipelineActivity(string activityName, string displayName, IBehaviorContext outgoingContext) => inner.StartOutgoingPipelineActivity(activityName, displayName, outgoingContext);
         public Activity StartHandlerActivity(MessageHandler messageHandler) => inner.StartHandlerActivity(messageHandler);
         public Activity StartRecoverabilityActivity(ErrorContext context) => inner.StartRecoverabilityActivity(context);
