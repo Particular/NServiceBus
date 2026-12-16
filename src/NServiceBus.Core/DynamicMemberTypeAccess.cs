@@ -9,7 +9,7 @@ static class DynamicMemberTypeAccess
                                                           | DynamicallyAccessedMemberTypes.PublicProperties
                                                           | DynamicallyAccessedMemberTypes.Interfaces;
 
-    public const DynamicallyAccessedMemberTypes MessageRouting = Message;
+    public const DynamicallyAccessedMemberTypes MessageRouting = DynamicallyAccessedMemberTypes.Interfaces;
 
     public const DynamicallyAccessedMemberTypes SagaData = DynamicallyAccessedMemberTypes.PublicConstructors
                                                            | DynamicallyAccessedMemberTypes.PublicProperties;

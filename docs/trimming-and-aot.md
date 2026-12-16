@@ -14,9 +14,9 @@ The support was completed in [#7929](https://github.com/Particular/NServiceBus/p
 
 ## Multicast routing and outbox replay
 
-`DynamicMemberTypeAccess.MessageRouting` defines the member requirements for `MulticastRoutingStrategy`, `MulticastAddressTag`, and `MulticastTransportOperation`. It matches `Message`: public and nonpublic constructors, public properties, and interfaces. Narrowing it would weaken the guarantee that `MulticastTransportOperation.MessageType` gives transports. The Learning transport needs only interfaces to infer event names when the enclosed message types header is missing.
+Typed publish calls preserve constructors, public properties, and interfaces for serialization and routing. Multicast routing requires only the [event type's interfaces](message-dispatchers.md#multicast-operations).
 
-Core stores the assembly-qualified event type name for multicast operations. Replay resolves that name without running the publishing handler. Keep the event type and its message members available in every deployment that can replay the stored operation. Publishing the event preserves them in the publishing build, but a later build may remove them if it drops the event.
+Core stores the assembly-qualified event type name for multicast operations. Outbox replay resolves that name without running the publishing handler. Keep the event type and its interfaces available in every deployment that can replay the stored operation, even if that deployment stops publishing the event.
 
 ## Unsupported paths
 

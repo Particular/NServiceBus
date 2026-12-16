@@ -186,7 +186,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         }
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "MulticastAddressTag preserves the event's message members when publishing. Core stores that type's assembly-qualified name for replay. See docs/trimming-and-aot.md for deployment requirements.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Typed publish calls preserve the event's interfaces. Core stores its assembly-qualified name for replay. See docs/trimming-and-aot.md for deployment requirements.")]
     static AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
     {
         if (options is not null)
