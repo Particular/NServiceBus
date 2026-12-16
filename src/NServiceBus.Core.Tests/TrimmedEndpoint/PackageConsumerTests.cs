@@ -71,6 +71,7 @@ public class PackageConsumerTests
                     <Nullable>enable</Nullable>
                     <ImplicitUsings>enable</ImplicitUsings>
                     <PublishTrimmed>true</PublishTrimmed>
+                    <TrimmerSingleWarn>false</TrimmerSingleWarn>
                   </PropertyGroup>
                   <ItemGroup>
                     <PackageReference Include="NServiceBus" Version="{{packageVersion}}" />
@@ -147,6 +148,7 @@ public class PackageConsumerTests
 
             // The AddMessageType/AddHandler calls must be intercepted; otherwise the RequiresUnreferencedCode
             // fallback surfaces as IL2026 at the consumer's own call sites.
+            PublishWarnings.AssertNoCoreWarnings(publishResult.Output);
             var consumerTrimWarnings = publishResult.Output.Split(Environment.NewLine)
                 .Where(line => line.Contains("Program.cs") && line.Contains("IL2026"))
                 .ToArray();

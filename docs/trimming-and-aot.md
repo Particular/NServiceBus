@@ -6,9 +6,10 @@ The support was completed in [#7929](https://github.com/Particular/NServiceBus/p
 
 ## How compatibility is enforced
 
-- `NServiceBus.Core.csproj` sets `IsAotCompatible`, which enables the trim and AOT analyzers. Release builds treat warnings as errors, so a trim or AOT warning in Core fails the CI build.
-- `TrimmedEndpointTests` publishes `src/TrimmedEndpoint` trimmed and as Native AOT, runs it, and checks that the source-generated interceptors removed the IL2026 warnings from the sample's call sites.
-- `PackageConsumerTests` runs the same check against a project that consumes the NuGet package.
+- `NServiceBus.Core.csproj` sets `IsAotCompatible`, which enables the trim and AOT analyzers. Release builds treat analyzer warnings as errors. Some diagnostics appear only at publish time.
+- `TrimmedEndpointTests` publishes and runs `src/TrimmedEndpoint` with trimming and Native AOT. The trimmed publish roots `NServiceBus.Core` so ILLink checks paths the sample does not use. The Native AOT publish checks the paths the sample reaches.
+- `PackageConsumerTests` publishes and runs a trimmed endpoint that consumes the NuGet package.
+- Both fixtures set `TrimmerSingleWarn=false` and fail on IL2xxx or IL3xxx warnings attributed to Core. They also check the consumer's call sites for IL2026 and, for Native AOT, IL3050.
 - `NServiceBus.props` makes `PublishTrimmed`, `PublishAot`, `IsAotCompatible`, `IsTrimmable`, and `EnableTrimAnalyzer` visible to the NServiceBus analyzers in consuming projects.
 
 ## Multicast routing and outbox replay

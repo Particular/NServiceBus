@@ -10,6 +10,7 @@
     <NoWarn>$(NoWarn);CS0618;CA2007;CA1050;CA2211</NoWarn>
     <!-- Project-local so the property does not flow to referenced projects (the netstandard2.0 analyzer cannot be trimmed or AOT-compiled). -->
     <PublishTrimmed>true</PublishTrimmed>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <!-- Set by the AOT validation test via -p:RunAotValidation=true; stays project-local so it does not flow to the analyzer project. -->
     <PublishAot Condition="'$(RunAotValidation)' == 'true'">true</PublishAot>
   </PropertyGroup>
@@ -20,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NServiceBus.Core\NServiceBus.Core.csproj" />
+    <TrimmerRootAssembly Include="NServiceBus.Core" Condition="'$(RunAotValidation)' != 'true'" />
   </ItemGroup>
 
   <Import Project="..\NServiceBus.Core\NServiceBus.props" />

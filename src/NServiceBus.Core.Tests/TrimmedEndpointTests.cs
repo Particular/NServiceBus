@@ -34,10 +34,7 @@ public partial class TrimmedEndpointTests
 
             Assert.That(publishResult.ExitCode, Is.Zero, $"Publish failed:{Environment.NewLine}{publishResult.Output}");
 
-            // The AddMessageType and AddHandler calls in the sample are intercepted by source generators. If they
-            // were not intercepted, the RequiresUnreferencedCode fallback would surface as IL2026 trim warnings at
-            // the sample's own call sites. Trim warnings inside NServiceBus.Core itself fail the Core build via
-            // EnableTrimAnalyzer.
+            PublishWarnings.AssertNoCoreWarnings(publishResult.Output);
             var sampleTrimWarnings = FindSampleWarnings(publishResult.Output, sampleProject, "IL2026");
             Assert.That(sampleTrimWarnings, Is.Empty, "IL2026 warnings were emitted for the sample source, including generated code. Interception of AddMessageType/AddHandler may have failed, or generated registrations keep members annotated with RequiresUnreferencedCode.");
 
@@ -89,6 +86,8 @@ public partial class TrimmedEndpointTests
                 cancellationToken);
 
             Assert.That(publishResult.ExitCode, Is.Zero, $"NativeAOT publish failed:{Environment.NewLine}{publishResult.Output}");
+
+            PublishWarnings.AssertNoCoreWarnings(publishResult.Output);
 
             // The sample source must not rely on dynamic code: any IL2026/IL3050 at the sample's own call sites
             // or in the code generated into it would indicate an intercepted registration fell back to reflection
