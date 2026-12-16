@@ -24,7 +24,7 @@ public class EndpointRunner(
     Func<CancellationToken, Task>? endpointHandle;
     EndpointCustomizationConfiguration? configuration;
     ScenarioContext? scenarioContext;
-    KeyedServiceCollectionAdapter? services;
+    IServiceCollection? services;
     RunDescriptor? runDescriptor;
     IServiceProvider? serviceProvider;
 
@@ -61,7 +61,7 @@ public class EndpointRunner(
 
             behavior.CustomConfig.ForEach(customAction => customAction(endpointConfiguration, scenarioContext));
 
-            services = (KeyedServiceCollectionAdapter)settingsHolder.GetOrCreateKeyedServiceCollection(runDescriptor.Services, Name);
+            services = settingsHolder.GetOrCreateKeyedServiceCollection(runDescriptor.Services, Name);
             endpointConfiguration.Settings.Set("NServiceBus.Hosting.DisableAssemblyScanningValidation", bool.TrueString);
 
             behavior.ServicesBeforeStart.ForEach(customAction => customAction(services, scenarioContext));
@@ -100,7 +100,7 @@ public class EndpointRunner(
         ScenarioContext.CurrentEndpoint = configuration.EndpointName;
         try
         {
-            serviceProvider = new KeyedServiceProviderAdapter(runDescriptor.ServiceProvider, Name, services);
+            serviceProvider = runDescriptor.ServiceProvider.GetKeyedServiceProvider(services);
 
             foreach (var action in behavior.ResolvesBeforeStart)
             {
