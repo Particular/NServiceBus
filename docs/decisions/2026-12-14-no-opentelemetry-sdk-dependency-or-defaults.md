@@ -70,8 +70,8 @@ The OpenTelemetry configuration can be in a project that does not reference the 
    - It turns on the instrumentation by default ([2026-01-07](2026-01-07-opentelemetry-enabled-by-default.md)).
    - It advises on histogram bucket boundaries, and declares units ([2026-11-05](2026-11-05-metric-bucket-advice-and-count-units.md)).
    - It filters header tags through an allow-list ([2022-07-15](2022-07-15-message-headers-become-span-tags-through-an-allow-list.md)).
-3. Core MUST NOT register a tracer provider, a meter provider, an exporter, a sampler, or a resource attribute. Core MUST NOT subscribe to its own sources.
-4. NServiceBus MUST NOT ship a registration extension method or a registration package. The user configures NServiceBus like each other OpenTelemetry source in the process: `AddSource` for the activity sources, and `AddMeter` for the meter. The reasons:
+3. Core won't register a tracer provider, a meter provider, an exporter, a sampler, or a resource attribute. Core does not subscribe to its own sources.
+4. NServiceBus won't ship a registration extension method or a registration package. The user configures NServiceBus like each other OpenTelemetry source in the process: `AddSource` for the activity sources, and `AddMeter` for the meter. The reasons:
    - An extension method only calls `AddSource` and `AddMeter`. The OpenTelemetry .NET guidance makes a registration extension method optional when the library holds no state that belongs to the provider. NServiceBus holds no such state, because its telemetry options are on the endpoint configuration.
    - The user still writes the rest of the OpenTelemetry configuration: the resource, the exporters, and the other libraries in the process. An extension method replaces two lines of approximately 20 and would require a dependency on an additional package. It does not remove one of the other lines.
    - An extension method does not remove the need for documentation. The user must know that the extension method exists, which package contains it, and which package version agrees with the NServiceBus version. The documentation that gives this information can also give the source and meter names.
@@ -146,7 +146,7 @@ Not rejected:
 
 - The integration already depends on the OpenTelemetry SDK. The dependency stays out of Core, as decision 1 requires.
 - The integration sets no defaults for the SDK setup, as decision 2 requires.
-- Particular ships no Aspire client integration for NServiceBus now. This decision does not create one.
+- Particular ships no Aspire client integration (similar to [Aspire.RabbitMQ.Client](https://aspire.dev/integrations/messaging/rabbitmq/rabbitmq-get-started/#why-use-rabbitmq-with-aspire)) for NServiceBus for the moment. This decision does not create one.
 
 If Particular builds an Aspire client integration for NServiceBus, that integration SHOULD register the sources. It SHOULD have a flag to turn this off, such as `DisableTracing`.
 
