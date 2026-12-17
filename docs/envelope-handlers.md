@@ -23,7 +23,7 @@ An envelope handler should return `null` when it cannot unwrap a message, includ
 ## Inputs
 
 - `nativeMessageId`: the native message ID from the transport. Core keeps it as the incoming message's native ID whether or not an envelope handler unwraps the message.
-- `incomingHeaders`: the transport's header dictionary. Core passes the same instance to every envelope handler and uses it as the message headers when no envelope handler unwraps the message. Do not modify it.
+- `incomingHeaders`: the transport's header dictionary. Core passes the same instance to every envelope handler and uses it as the message headers when no envelope handler unwraps the message. Do not modify it. It contains only what the transport maps from the native message, so a native property that the transport does not map, such as a content type, is not available to the envelope handler.
 - `incomingBody`: the body as the transport received it. The span is valid only during the call.
 - `extensions`: the `ContextBag` that the transport passed in `MessageContext`. The pipeline contexts for the message are children of this bag, so behaviors can read a value that an envelope handler sets in it.
 - `bodyWriter`: see [The body buffer](#the-body-buffer).
