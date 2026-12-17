@@ -7,6 +7,8 @@ using NServiceBus.Pipeline;
 
 using NServiceBus.Configuration.AdvancedExtensibility;
 
+using var temporaryStorage = new TemporaryStorage();
+
 var configuration = new EndpointConfiguration("TrimmedEndpoint");
 string? startupDiagnostics = null;
 configuration.CustomDiagnosticsWriter((diagnostics, _) =>
@@ -19,9 +21,9 @@ configuration.UseSerialization<SystemJsonSerializer>().Options(new JsonSerialize
 {
     TypeInfoResolver = TrimmedEndpointJsonContext.Default
 });
-var storageDirectory = Path.Combine(Path.GetTempPath(), "nservicebus-learning-trimmed");
+var storageDirectory = Path.Combine(temporaryStorage.Path, "transport");
 configuration.UseTransport<LearningTransport>().StorageDirectory(storageDirectory);
-configuration.UsePersistence<LearningPersistence>();
+configuration.UsePersistence<LearningPersistence>().SagaStorageDirectory(Path.Combine(temporaryStorage.Path, "sagas"));
 // The learning saga persister serializes saga data with System.Text.Json; provide source-generated metadata for AOT.
 configuration.GetSettings().Set("LearningSagaPersistence.SerializerOptions", new JsonSerializerOptions
 {
@@ -46,40 +48,45 @@ configuration.RegisterMessageMutator(new ReplacesOutgoingMessage());
 configuration.AddSaga<OrderSaga>();
 
 var endpoint = await Endpoint.Start(configuration);
-IMessageSession session = endpoint;
-
-// Generated handler path.
-await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
-await WaitFor(() => MyHandler.Invoked);
-
-// Saga start + timeout path.
-await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
-await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
-
-// Saga handle path (correlated via OrderId).
-await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
-await WaitFor(() => OrderSaga.Handled);
-
-// Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
-await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
-
-// Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
-// generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
-await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
-
-// NServiceBus.targets disables Core's reflection-based features for trimmed/AOT applications: sending an
-// unregistered message type has to fail with an actionable error instead of being registered on demand.
 var strictModeVerified = false;
 try
 {
-    await session.SendLocal<UnregisteredMessage>(new UnregisteredMessage());
-}
-catch (Exception ex)
-{
-    strictModeVerified = ContainsStrictModeMessage(ex);
-}
+    IMessageSession session = endpoint;
 
-await endpoint.Stop();
+    // Generated handler path.
+    await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
+    await WaitFor(() => MyHandler.Invoked);
+
+    // Saga start + timeout path.
+    await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
+    await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
+
+    // Saga handle path (correlated via OrderId).
+    await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
+    await WaitFor(() => OrderSaga.Handled);
+
+    // Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
+    await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
+
+    // Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
+    // generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
+    await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
+
+    // NServiceBus.targets disables Core's reflection-based features for trimmed/AOT applications: sending an
+    // unregistered message type has to fail with an actionable error instead of being registered on demand.
+    try
+    {
+        await session.SendLocal<UnregisteredMessage>(new UnregisteredMessage());
+    }
+    catch (Exception ex)
+    {
+        strictModeVerified = ContainsStrictModeMessage(ex);
+    }
+}
+finally
+{
+    await endpoint.Stop();
+}
 
 // Publishing to an interface subscriber and replaying that publish from the outbox resolves the stored event type through the registry.
 var outboxReplayVerified = await OutboxReplayScenario.Run();
