@@ -32,6 +32,8 @@ When the header is missing or no entry resolves, which includes a header that ha
 2. Core loads the type by name with `Type.GetType`, but only when dynamic type loading is enabled and strict registered-only mode is off. Dynamic type loading is enabled unless `DisableDynamicTypeLoading()` is called. Strict registered-only mode is on when assembly scanning is disabled and the application runs without dynamic code support or sets the `NServiceBus.EnableStrictRegisteredOnlyMessageMetadata` switch, which the NServiceBus build targets set for trimmed and Native AOT publishing. A loaded type resolves only if it matches the message conventions. Core then registers it together with its hierarchy.
 3. When Core does not load the type by name, or loading finds no type, Core removes the assembly part and compares the full name with the full names of registered message types. A registered type with the same full name matches, even when it is in a different assembly or version.
 
+Step 2 makes a second attempt before step 3. When `Type.GetType` finds no type for the exact name, Core repeats the lookup with the version removed from every assembly name in the entry, including the assembly names of generic type arguments. The simple name and culture of each assembly still have to match. An entry from a sender with a newer contracts assembly therefore resolves to the type in the receiver's assembly. When the exact lookup throws instead, Core logs a warning and continues with step 3.
+
 Writers can rely on these results:
 
 - With dynamic type loading enabled and strict mode off, an assembly-qualified name resolves when the assembly can be loaded and the type matches the message conventions, even if nothing registered the type.
