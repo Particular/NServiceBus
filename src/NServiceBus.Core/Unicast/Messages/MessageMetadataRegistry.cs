@@ -287,7 +287,7 @@ public partial class MessageMetadataRegistry
             return routingType.Type;
         }
 
-        var messageTypeFullName = AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(messageTypeIdentifier);
+        var messageTypeFullName = AssemblyQualifiedNameParser.GetRegisteredTypeNameWithoutAssembly(messageTypeIdentifier);
         var assemblyName = AssemblyQualifiedNameParser.GetAssemblyName(messageTypeIdentifier.AsSpan(messageTypeFullName.Length));
 
         RoutingType? match = null;

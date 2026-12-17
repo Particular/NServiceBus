@@ -89,6 +89,8 @@ public class MessageMetadataRegistryRoutingTypeTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(registry.GetRegisteredRoutingType(registeredType.AssemblyQualifiedName!), Is.EqualTo(registeredType));
+            Assert.That(registry.GetRegisteredRoutingType(registeredType.FullName!), Is.EqualTo(registeredType));
+            Assert.That(registry.GetRegisteredRoutingType(WithAnotherVersion(registeredType)), Is.EqualTo(registeredType));
             Assert.That(registry.GetRegisteredRoutingType(@"N.A\,B, EventsA, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"), Is.Null);
         }
     }

@@ -1,5 +1,7 @@
 namespace NServiceBus.Core.Tests.Sagas;
 
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Threading.Tasks;
 using NServiceBus.Sagas;
 using NUnit.Framework;
@@ -71,6 +73,26 @@ public class SagaMetadataCollectionTypeNameTests
 
         Assert.That(collection.TryFindByTypeName(typeof(NamedSaga).AssemblyQualifiedName!, out var metadata), Is.True);
         Assert.That(metadata!.SagaType, Is.EqualTo(typeof(NamedSaga)));
+    }
+
+    [Test]
+    public void Should_resolve_saga_with_escaped_comma_only_in_the_matching_assembly()
+    {
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("SagasB"), AssemblyBuilderAccess.Run);
+        var sagaType = assembly.DefineDynamicModule("SagasB").DefineType("N.A,B", TypeAttributes.Public, typeof(NamedSaga)).CreateType();
+        Assert.That(sagaType.AssemblyQualifiedName, Does.StartWith(@"N.A\,B, SagasB,"));
+        var collection = new SagaMetadataCollection { TypesInAnotherLoadContext.CreateSagaMetadata(sagaType) };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(collection.TryFindByTypeName(sagaType.AssemblyQualifiedName!, out var exact), Is.True);
+            Assert.That(exact?.SagaType, Is.EqualTo(sagaType));
+            Assert.That(collection.TryFindByTypeName(sagaType.FullName!, out var fullName), Is.True);
+            Assert.That(fullName?.SagaType, Is.EqualTo(sagaType));
+            Assert.That(collection.TryFindByTypeName(@"N.A\,B, SagasB, Version=9.9.9.9, Culture=neutral, PublicKeyToken=null", out var skewed), Is.True);
+            Assert.That(skewed?.SagaType, Is.EqualTo(sagaType));
+            Assert.That(collection.TryFindByTypeName(@"N.A\,B, SagasA, Version=9.9.9.9, Culture=neutral, PublicKeyToken=null", out _), Is.False);
+        }
     }
 
     static SagaMetadataCollection CreateCollectionWithCopy(bool registerOriginalFirst)

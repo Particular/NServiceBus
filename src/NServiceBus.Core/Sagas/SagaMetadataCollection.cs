@@ -103,7 +103,7 @@ public partial class SagaMetadataCollection : IEnumerable<SagaMetadata>
             return sagaMetadata is not null;
         }
 
-        var sagaTypeFullName = AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(sagaTypeName);
+        var sagaTypeFullName = AssemblyQualifiedNameParser.GetRegisteredTypeNameWithoutAssembly(sagaTypeName);
         var assemblyName = AssemblyQualifiedNameParser.GetAssemblyName(sagaTypeName.AsSpan(sagaTypeFullName.Length));
 
         sagaMetadata = null;
