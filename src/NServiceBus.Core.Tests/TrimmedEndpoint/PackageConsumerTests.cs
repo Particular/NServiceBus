@@ -81,7 +81,7 @@ public partial class PackageConsumerTests
         var publish = await PublishConsumer("default", "", cancellationToken);
 
         PublishWarnings.AssertNoCoreWarnings(publish.Output);
-        AssertNoConsumerTrimWarnings(publish.Output);
+        AssertNoConsumerTrimWarnings(publish.Output, publish.ProjectDirectory);
 
         Assert.That(await ReadReflectionEnabledSwitch(publish.Directory, cancellationToken), Is.False, "NServiceBus.targets must disable reflection for a trimmed executable.");
 
@@ -104,7 +104,7 @@ public partial class PackageConsumerTests
     {
         var publish = await PublishConsumer("reflection-enabled", "-p:NServiceBusReflectionEnabled=true", cancellationToken);
 
-        AssertNoConsumerTrimWarnings(publish.Output);
+        AssertNoConsumerTrimWarnings(publish.Output, publish.ProjectDirectory);
         Assert.That(FindCoreTrimWarnings(publish.Output), Is.EquivalentTo(ExpectedOptInCoreWarnings), "The opt-in publish must report IL2026 for exactly the Core call sites that the NServiceBus.IsReflectionEnabled switch guards.");
 
         Assert.That(await ReadReflectionEnabledSwitch(publish.Directory, cancellationToken), Is.True, "An explicit NServiceBusReflectionEnabled value must win over the trimmed default.");
@@ -170,16 +170,14 @@ public partial class PackageConsumerTests
 
         Assert.That(publishResult.ExitCode, Is.Zero, $"Consumer publish failed:{Environment.NewLine}{publishResult.Output}");
 
-        return new PublishedConsumer(publishOutput, publishResult.Output);
+        return new PublishedConsumer(publishOutput, consumer, publishResult.Output);
     }
 
     // The AddMessageType/AddHandler/AddSaga calls must be intercepted; otherwise the RequiresUnreferencedCode
     // fallback surfaces as IL2026 at the consumer's own call sites.
-    static void AssertNoConsumerTrimWarnings(string output)
+    static void AssertNoConsumerTrimWarnings(string output, string projectDirectory)
     {
-        var consumerTrimWarnings = output.Split(Environment.NewLine)
-            .Where(line => line.Contains("Program.cs") && line.Contains("IL2026"))
-            .ToArray();
+        var consumerTrimWarnings = PublishWarnings.FindConsumerWarnings(output, projectDirectory, "IL2026");
         Assert.That(consumerTrimWarnings, Is.Empty, "Packaged interceptor support did not suppress IL2026 for the consumer source.");
     }
 
@@ -436,7 +434,7 @@ public partial class PackageConsumerTests
         }
         """;
 
-    sealed record PublishedConsumer(string Directory, string Output);
+    sealed record PublishedConsumer(string Directory, string ProjectDirectory, string Output);
 
     sealed record ProcessResult(int ExitCode, string Output);
 }

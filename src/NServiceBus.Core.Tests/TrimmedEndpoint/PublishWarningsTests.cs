@@ -1,6 +1,7 @@
 namespace NServiceBus.Core.Tests.TrimmedEndpoint;
 
 using System;
+using System.Linq;
 using NUnit.Framework;
 
 [TestFixture]
@@ -20,5 +21,42 @@ public class PublishWarningsTests
             .And.Some.Contains("warning IL4000:")
             .And.Some.Contains("warning IL2026:")
             .And.Some.Contains("warning IL3050:"));
+    }
+
+    [Test]
+    public void Should_attribute_core_and_source_package_warnings_without_matching_unrelated_callers()
+    {
+        var core = new[]
+        {
+            "/repo/src/NServiceBus.Core/Foo.cs(1,2): warning IL2110: Method 'X' has a problem.",
+            @"C:\repo\src\NServiceBus.Core\Foo.cs(1,2): warning IL2057: Method 'X' has a problem.",
+            "/home/user/.nuget/packages/fastexpressioncompiler.internal.src/1.0/src/Foo.cs(1,2): warning IL2026: X",
+            @"C:\users\u\.nuget\packages\particular.licensing.sources\1.0\Foo.cs(1,2): warning IL3050: X",
+            "ILLink : Trim analysis warning IL2110: NServiceBus.KeyedServiceCollectionAdapter.UnsafeAccessor.GetImplementationType(ServiceDescriptor): Field 'Microsoft.Extensions.DependencyInjection.ServiceDescriptor._implementationType' is accessed via reflection.",
+            "ILC : Trim analysis warning IL2057: NServiceBus.TransportReceiveToPhysicalMessageConnector.DeserializeRoutingStrategy(Dictionary`2<String,String>): Unrecognized value passed to 'System.Type.GetType(String,Boolean)'.",
+            "NServiceBus.Foo.Bar(): Trim analysis warning IL2057: X",
+            "warning IL2057: Method 'NServiceBus.Foo.Bar()' has a problem.",
+            "warning IL2026: Assembly 'NServiceBus.Core' produced trim warnings."
+        };
+        var unrelated = new[]
+        {
+            "/src/Other/Program.cs(1,2): warning IL2026: Other.Main(): Calls NServiceBus.Foo.Bar().",
+            "warning IL2057: Other.Foo(): Calls NServiceBus.Foo.Bar().",
+            "/src/NServiceBus.Core/Foo.cs(1,2): warning IL4000: X",
+            "/src/NServiceBus.CoreExtra/Foo.cs(1,2): warning IL2026: X"
+        };
+        Assert.That(PublishWarnings.FindCoreWarnings(string.Join("\n", core.Concat(unrelated))), Is.EquivalentTo(core));
+    }
+
+    [TestCase("/var/tmp/Sample", "/private/var/tmp/Sample/Generated.g.cs(1,1): warning IL2026: X", "/var/tmp/Other/Generated.g.cs(1,1): warning IL2026: X")]
+    [TestCase("/src/Sample", "/src/Sample/obj/Release/generated/Generator.g.cs(2,4): warning IL2026: X", "/src/SampleOther/Program.cs(1,1): warning IL2026: X")]
+    [TestCase(@"C:\src\Sample", @"C:\src\Sample\obj\generated\Generator.g.cs(2,4): warning IL3050: X", @"C:\src\SampleOther\Program.cs(1,1): warning IL3050: X")]
+    public void Should_find_consumer_warnings_including_generated_files(string directory, string expected, string unrelated)
+    {
+        var output = string.Join("\r\n", expected, expected, unrelated,
+            "/src/Other/Program.cs(1,1): warning IL2026: X",
+            "warning IL2026: NServiceBus.Foo(): X",
+            directory + "/Program.cs(1,1): warning IL4000: X");
+        Assert.That(PublishWarnings.FindConsumerWarnings(output, directory, "IL2026", "IL3050"), Is.EqualTo(new[] { expected }));
     }
 }
