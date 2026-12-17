@@ -89,7 +89,7 @@ class XmlDeserialization(IMessageMapper mapper, XmlSerializerCache cache, bool s
     }
 
     static bool ContainsAnyMessageTypesToDeserialize(IList<Type> messageTypesToDeserialize)
-        => messageTypesToDeserialize != null && messageTypesToDeserialize.Any();
+        => messageTypesToDeserialize != null && messageTypesToDeserialize.Count > 0;
 
     void ProcessChildNodes(IList<Type> messageTypesToDeserialize, XmlDocument doc, List<object> result)
     {
