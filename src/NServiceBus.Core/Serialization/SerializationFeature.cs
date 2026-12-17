@@ -48,6 +48,12 @@ sealed class SerializationFeature : Feature
             });
         }
 
+        if (additionalDeserializers.TrueForAll(d => d.ContentType != SagaTimeoutHeaders.ControlContentType))
+        {
+            // Core owns the wire format of control commands, whichever serializer the endpoint uses.
+            additionalDeserializers.Add(new SagaTimeoutControlSerializer());
+        }
+
         var allowMessageTypeInference = settings.IsMessageTypeInferenceEnabled();
         var resolver = new MessageDeserializerResolver(mainSerializer, additionalDeserializers);
         var logicalMessageFactory = new LogicalMessageFactory(messageMetadataRegistry, mapper);

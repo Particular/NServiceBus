@@ -46,15 +46,18 @@ public sealed class Sagas : Feature
         context.Pipeline.Register("InvokeSaga", b => new SagaPersistenceBehavior(b.GetRequiredService<ISagaPersister>(), sagaIdGenerator, sagaMetaModel, b, b.GetRequiredService<PipelineMetrics>(), SagaTimeoutBehaviorDependencies.Create(b)), "Invokes the saga logic");
         if (timeoutManagement.PersistenceSupportsTimeoutManagement)
         {
-            // Rejects control messages on the main queue and other messages on the control queue, and applies the control commands when the control receiver exists.
-            context.Pipeline.Register("SagaTimeoutControl", sp => new SagaTimeoutControlBehavior(
+            // Control commands are deserialized by Core and handled by internal handlers in the handler stage, so the outbox, the storage session and the persistence behaviors apply.
+            var messageMetadataRegistry = context.Settings.Get<MessageMetadataRegistry>();
+            messageMetadataRegistry.AddInfrastructureMessageType(SagaTimeoutWireNames.RescheduleTimeout, typeof(RescheduleTimeoutCommandDto));
+            messageMetadataRegistry.AddInfrastructureMessageType(SagaTimeoutWireNames.CancelTimeout, typeof(CancelTimeoutCommandDto));
+            context.Receiving.MessageHandlerRegistry.AddInfrastructureHandler<RescheduleTimeoutHandler, RescheduleTimeoutCommandDto>();
+            context.Receiving.MessageHandlerRegistry.AddInfrastructureHandler<CancelTimeoutHandler, CancelTimeoutCommandDto>();
+            context.Services.AddSingleton(sp => new SagaTimeoutControlProcessor(
                 sp.GetRequiredService<ISagaPersister>(),
                 SagaTimeoutBehaviorDependencies.Create(sp),
                 sagaMetaModel,
                 sp.GetRequiredService<SagaTimeoutSerializer>(),
-                sp.GetRequiredService<MessageMetadataRegistry>(),
-                sp.GetService<ISagaTimeoutRouting>(),
-                sp.GetService<SagaTimeoutControlReceiverInfo>()?.ReceiverName), "Applies saga timeout control commands and rejects control messages on the wrong queue");
+                sp.GetRequiredService<MessageMetadataRegistry>()));
         }
 
         context.Pipeline.Register("AttachSagaDetailsToOutGoingMessage", new AttachSagaDetailsToOutGoingMessageBehavior(), "Makes sure that outgoing messages have saga info attached to them");

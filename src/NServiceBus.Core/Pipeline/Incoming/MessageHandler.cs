@@ -28,6 +28,11 @@ public partial class MessageHandler
     internal virtual bool IsTimeoutHandler { get; } = false;
 
     /// <summary>
+    /// True for handlers that are part of Core, such as the saga timeout control handlers.
+    /// </summary>
+    internal bool IsInfrastructureHandler { get; set; }
+
+    /// <summary>
     /// Invokes the message handler.
     /// </summary>
     /// <param name="message">the message to pass to the handler.</param>

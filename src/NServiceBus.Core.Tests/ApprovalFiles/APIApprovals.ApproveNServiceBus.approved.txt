@@ -392,6 +392,7 @@ namespace NServiceBus
         public const string HttpFrom = "NServiceBus.From";
         public const string HttpTo = "NServiceBus.To";
         public const string ImmediateRetries = "NServiceBus.FLRetries";
+        public const string InfrastructureMessage = "NServiceBus.InfrastructureMessage";
         public const string IsDeferredMessage = "NServiceBus.IsDeferredMessage";
         public const string IsSagaTimeoutMessage = "NServiceBus.IsSagaTimeoutMessage";
         public const string MessageId = "NServiceBus.MessageId";
@@ -682,6 +683,13 @@ namespace NServiceBus
         [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
             "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
         public void ApplyTags(ref System.Diagnostics.TagList tagList, System.ReadOnlySpan<string> tagKeys) { }
+    }
+    public static class InfrastructureMessageExtensions
+    {
+        extension(NServiceBus.Pipeline.IIncomingContext context)
+        {
+            public bool IsInfrastructureMessage() { }
+        }
     }
     public static class InstallConfigExtensions
     {

@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -8,7 +8,6 @@ static class SagaTimeoutHeaders
     public const string TimeoutId = "NServiceBus.SagaTimeouts.TimeoutId";
     public const string MessageId = "NServiceBus.SagaTimeouts.MessageId";
     public const string Routing = "NServiceBus.SagaTimeouts.Routing";
-    public const string Control = "NServiceBus.SagaTimeouts.Control";
 
     public const string ProtocolName = "saga-timeouts";
     public const string ProtocolMajor = "1";

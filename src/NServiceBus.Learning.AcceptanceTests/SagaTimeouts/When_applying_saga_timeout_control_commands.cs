@@ -14,6 +14,7 @@ using NServiceBus.Configuration.AdvancedExtensibility;
 using EndpointTemplates;
 using NServiceBus.Features;
 using Microsoft.Extensions.DependencyInjection;
+using NServiceBus.MessageMutator;
 using NServiceBus.Pipeline;
 using NServiceBus.Routing;
 using NServiceBus.Transport;
@@ -40,6 +41,9 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
             Assert.That(rescheduled.Body["version"]!.GetValue<long>(), Is.EqualTo(2));
             Assert.That(rescheduled.Body["timeoutId"]!.GetValue<string>(), Is.EqualTo(requested.Body["timeoutId"]!.GetValue<string>()));
             Assert.That(context.FiredName, Is.EqualTo("edited"), "The operator's payload is what fires");
+            Assert.That(context.LogicalMessageTypes, Does.Contain("RescheduleTimeoutCommandDto"), "A user behavior at the logical stage sees the control command");
+            Assert.That(context.MutatorSawBusinessMessage, Is.True, "Mutators run for business messages");
+            Assert.That(context.MutatorSawControlMessage, Is.False, "Incoming mutators step aside for control messages");
         }
     }
 
@@ -90,8 +94,60 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
             .Run();
 
         var failure = context.FailedMessages.Values.Single().Single();
-        Assert.That(failure.Exception.Message, Does.Contain("control message"));
+        Assert.That(failure.Exception.Message, Does.Contain("infrastructure message"));
         Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False, "No retries for an unrecoverable rejection");
+    }
+
+    [Test]
+    public async Task A_business_message_on_the_control_queue_should_be_rejected_as_unrecoverable()
+    {
+        Requires.DelayedDelivery();
+
+        var context = await Scenario.Define<Context>(c => c.SendBusinessMessageToControlQueue = true)
+            .WithEndpoint<FakeTimeoutManagement>()
+            .WithEndpoint<ControlledEndpoint>(b => b.When(session => session.SendLocal(new StartSaga { CorrelationId = Guid.NewGuid() })).DoNotFailOnErrorMessages())
+            .Done(c => !c.FailedMessages.IsEmpty)
+            .Run();
+
+        var failure = context.FailedMessages.Values.Single().Single();
+        Assert.That(failure.Exception.Message, Does.Contain("is not an infrastructure message"));
+        Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False, "No retries for an unrecoverable rejection");
+    }
+
+    [Test]
+    public async Task A_business_message_with_the_infrastructure_header_on_the_main_queue_should_be_rejected_before_any_mutator_runs()
+    {
+        Requires.DelayedDelivery();
+
+        var context = await Scenario.Define<Context>(c => c.SendMarkedBusinessMessageToMainQueue = true)
+            .WithEndpoint<FakeTimeoutManagement>()
+            .WithEndpoint<ControlledEndpoint>(b => b.When(session => session.SendLocal(new StartSaga { CorrelationId = Guid.NewGuid() })).DoNotFailOnErrorMessages())
+            .Done(c => !c.FailedMessages.IsEmpty)
+            .Run();
+
+        var failure = context.FailedMessages.Values.Single().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure.Exception.Message, Does.Contain("infrastructure message"));
+            Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False);
+            Assert.That(context.MutatorSawControlMessage, Is.False, "The guard rejects the message before incoming mutators run");
+        }
+    }
+
+    [Test]
+    public async Task A_control_command_with_an_invalid_body_should_go_to_the_error_queue_without_retries()
+    {
+        Requires.DelayedDelivery();
+
+        var context = await Scenario.Define<Context>(c => c.SendInvalidBody = true)
+            .WithEndpoint<FakeTimeoutManagement>()
+            .WithEndpoint<ControlledEndpoint>(b => b.When(session => session.SendLocal(new StartSaga { CorrelationId = Guid.NewGuid() })).DoNotFailOnErrorMessages())
+            .Done(c => !c.FailedMessages.IsEmpty)
+            .Run();
+
+        var failure = context.FailedMessages.Values.Single().Single();
+        Assert.That(failure.Exception, Is.InstanceOf<MessageDeserializationException>());
+        Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False);
     }
 
     public record ReceivedEvent(string Type, JsonNode Body);
@@ -104,6 +160,12 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
         public int CommandVersion { get; set; } = 1;
         public bool Cancel { get; set; }
         public bool SendControlToMainQueue { get; set; }
+        public bool SendBusinessMessageToControlQueue { get; set; }
+        public bool SendMarkedBusinessMessageToMainQueue { get; set; }
+        public bool SendInvalidBody { get; set; }
+        public ConcurrentQueue<string> LogicalMessageTypes { get; } = new();
+        public bool MutatorSawControlMessage { get; set; }
+        public bool MutatorSawBusinessMessage { get; set; }
         public IMessageDispatcher Dispatcher { get; set; }
         public string MainQueue { get; set; }
         public int Sent;
@@ -162,10 +224,28 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
                     [Headers.EnclosedMessageTypes] = wireName,
                     [Headers.ContentType] = "application/vnd.particular.control+json",
                     ["NServiceBus.SagaTimeouts.Protocol"] = "saga-timeouts/1.0",
-                    ["NServiceBus.SagaTimeouts.Control"] = "true"
+                    ["NServiceBus.InfrastructureMessage"] = "true"
                 };
-                var destination = testContext.SendControlToMainQueue ? testContext.MainQueue : requested["controlQueue"]!.GetValue<string>();
-                var message = new OutgoingMessage(Guid.NewGuid().ToString(), headers, Encoding.UTF8.GetBytes(common.ToJsonString()));
+                var destination = testContext.SendControlToMainQueue || testContext.SendMarkedBusinessMessageToMainQueue ? testContext.MainQueue : requested["controlQueue"]!.GetValue<string>();
+                var body = testContext.SendInvalidBody ? "{ \"operationId\": " : common.ToJsonString();
+                if (testContext.SendMarkedBusinessMessageToMainQueue)
+                {
+                    // a business message that claims to be an infrastructure message, on the main queue
+                    headers[Headers.ContentType] = "application/json";
+                    headers[Headers.EnclosedMessageTypes] = typeof(StartSaga).FullName;
+                    body = "{}";
+                }
+
+                if (testContext.SendBusinessMessageToControlQueue)
+                {
+                    // a business message, without the control marker, on the control queue
+                    headers.Remove("NServiceBus.InfrastructureMessage");
+                    headers[Headers.ContentType] = "application/json";
+                    headers[Headers.EnclosedMessageTypes] = typeof(StartSaga).FullName;
+                    body = "{}";
+                }
+
+                var message = new OutgoingMessage(Guid.NewGuid().ToString(), headers, Encoding.UTF8.GetBytes(body));
                 await testContext.Dispatcher.Dispatch(new TransportOperations(new TransportOperation(message, new UnicastAddressTag(destination))), new TransportTransaction());
             }
         }
@@ -178,7 +258,46 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
             c.ReportSagaTimeoutsToServiceControl(Conventions.EndpointNamingConvention(typeof(FakeTimeoutManagement)));
             c.GetSettings().Set("ControlTestContext", r.ScenarioContext);
             c.EnableFeature<CaptureDispatcher>();
+            var testContext = (Context)r.ScenarioContext;
+            c.Pipeline.Register(new RecordLogicalStage(testContext), "Records the messages that reach the logical stage");
+            c.RegisterMessageMutator(new RecordingMutator(testContext));
         });
+
+        class RecordLogicalStage(Context testContext) : Behavior<IIncomingLogicalMessageContext>
+        {
+            public override Task Invoke(IIncomingLogicalMessageContext context, Func<Task> next)
+            {
+                testContext.LogicalMessageTypes.Enqueue(context.Message.MessageType.Name);
+                return next();
+            }
+        }
+
+        class RecordingMutator(Context testContext) : NServiceBus.MessageMutator.IMutateIncomingTransportMessages, NServiceBus.MessageMutator.IMutateIncomingMessages
+        {
+            public Task MutateIncoming(NServiceBus.MessageMutator.MutateIncomingTransportMessageContext context)
+            {
+                Record(context.Headers);
+                return Task.CompletedTask;
+            }
+
+            public Task MutateIncoming(NServiceBus.MessageMutator.MutateIncomingMessageContext context)
+            {
+                Record(context.Headers);
+                return Task.CompletedTask;
+            }
+
+            void Record(Dictionary<string, string> headers)
+            {
+                if (headers.ContainsKey("NServiceBus.InfrastructureMessage"))
+                {
+                    testContext.MutatorSawControlMessage = true;
+                }
+                else
+                {
+                    testContext.MutatorSawBusinessMessage = true;
+                }
+            }
+        }
 
         class CaptureDispatcher : Feature
         {
