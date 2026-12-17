@@ -8,6 +8,7 @@ using NServiceBus.Pipeline;
 using NServiceBus.Configuration.AdvancedExtensibility;
 
 using var temporaryStorage = new TemporaryStorage();
+KeyedDependencyInjectionScenario.Run();
 
 var configuration = new EndpointConfiguration("TrimmedEndpoint");
 string? startupDiagnostics = null;
