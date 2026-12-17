@@ -688,7 +688,6 @@ namespace NServiceBus
     {
         extension(NServiceBus.Pipeline.IIncomingContext context)
         {
-            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0002")]
             public bool IsInfrastructureMessage() { }
         }
     }

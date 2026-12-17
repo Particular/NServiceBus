@@ -67,8 +67,11 @@ public static partial class Headers
     public const string ControlMessageHeader = "NServiceBus.ControlMessage";
 
     /// <summary>
-    /// Header that tells that the message was sent by Particular infrastructure, for example ServiceControl, and is not a business message.
-    /// Unlike <see cref="ControlMessageHeader"/>, which marks header-only messages such as subscriptions, an infrastructure message has a body and is handled by Core.
+    /// Header that marks a message that Particular infrastructure, for example ServiceControl, sent to the endpoint. An infrastructure message is not a business message.
+    /// Core handles it and only accepts it on the infrastructure receiver, for example the control queue of saga timeouts. It rejects a message that carries the header
+    /// on any other queue as unrecoverable before any behavior, mutator or handler runs. A message without the header on the infrastructure receiver is rejected the same way.
+    /// Unlike <see cref="ControlMessageHeader"/>, which marks header-only messages such as subscriptions, an infrastructure message has a body.
+    /// The value is <c>true</c>. Use <see cref="InfrastructureMessageExtensions.IsInfrastructureMessage"/> to test an incoming message.
     /// </summary>
     public const string InfrastructureMessage = "NServiceBus.InfrastructureMessage";
 

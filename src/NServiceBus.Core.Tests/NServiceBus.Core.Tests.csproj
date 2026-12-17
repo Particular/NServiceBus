@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>..\NServiceBusTests.snk</AssemblyOriginatorKeyFile>
-    <NoWarn>$(NoWarn);NSBEXP0001;NSBEXP0002</NoWarn>
+    <NoWarn>$(NoWarn);NSBEXP0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

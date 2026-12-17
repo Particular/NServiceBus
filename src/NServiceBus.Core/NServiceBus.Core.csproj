@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <!-- Core consumes its own experimental saga timeout types -->
-    <NoWarn>$(NoWarn);NSBEXP0001;NSBEXP0002</NoWarn>
+    <NoWarn>$(NoWarn);NSBEXP0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
