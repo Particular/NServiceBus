@@ -170,7 +170,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         return transportOperations;
     }
 
-    static void SerializeRoutingStrategy(AddressTag addressTag, Dictionary<string, string> options)
+    static void SerializeRoutingStrategy(AddressTag addressTag, DispatchProperties options)
     {
         switch (addressTag)
         {
@@ -185,7 +185,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         }
     }
 
-    static AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
+    static AddressTag DeserializeRoutingStrategy(DispatchProperties? options)
     {
         if (options is not null)
         {
