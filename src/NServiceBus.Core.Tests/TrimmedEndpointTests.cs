@@ -5,39 +5,30 @@ namespace NServiceBus.Core.Tests.TrimmedEndpoint;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 
 [TestFixture]
-public partial class TrimmedEndpointTests
+public class TrimmedEndpointTests
 {
     [Test]
     [CancelAfter(600_000)]
     public async Task Scanner_disabled_endpoint_publishes_trimmed_and_processes_a_message(CancellationToken cancellationToken = default)
     {
-        var sampleProject = Path.GetFullPath(Path.Combine(
-            TestContext.CurrentContext.TestDirectory,
-            "..", "..", "..", "..",
-            "TrimmedEndpoint",
-            "TrimmedEndpoint.csproj"));
-
-        var publishOutput = Path.Combine(Path.GetTempPath(), "nservicebus-trimmed-tests", Guid.NewGuid().ToString("N"));
+        var artifacts = Directory.CreateTempSubdirectory("nsb-trimmed-").FullName;
+        var publishOutput = Path.Combine(artifacts, "published");
         try
         {
             var publishResult = await RunProcess("dotnet",
-                $"publish \"{sampleProject}\" -c Release -p:TreatWarningsAsErrors=false -o \"{publishOutput}\" --nologo",
+                $"publish \"{SampleProject}\" -c Release --artifacts-path \"{artifacts}\" -p:GeneratePackageOnBuild=false -p:TreatWarningsAsErrors=false -o \"{publishOutput}\" --nologo",
                 cancellationToken);
 
             Assert.That(publishResult.ExitCode, Is.Zero, $"Publish failed:{Environment.NewLine}{publishResult.Output}");
 
-            // Core is rooted, so any warning comes from Core, a source package compiled into it, or the sample.
+            Assert.That(publishResult.Output, Does.Contain("Optimizing assemblies for size"), "ILLink did not run.");
             PublishWarnings.AssertNoWarnings(publishResult.Output);
-            var sampleTrimWarnings = FindSampleWarnings(publishResult.Output, sampleProject, "IL2026");
-            Assert.That(sampleTrimWarnings, Is.Empty, "IL2026 warnings were emitted for the sample source, including generated code. Interception of AddMessageType/AddHandler may have failed, or generated registrations keep members annotated with RequiresUnreferencedCode.");
 
             var executable = Path.Combine(publishOutput, OperatingSystem.IsWindows() ? "TrimmedEndpoint.exe" : "TrimmedEndpoint");
             var runResult = await RunProcess(executable, "", cancellationToken);
@@ -51,14 +42,7 @@ public partial class TrimmedEndpointTests
         }
         finally
         {
-            try
-            {
-                Directory.Delete(publishOutput, recursive: true);
-            }
-            catch
-            {
-                // best-effort cleanup
-            }
+            DeleteArtifacts(artifacts);
         }
     }
 
@@ -74,27 +58,25 @@ public partial class TrimmedEndpointTests
             return;
         }
 
-        var sampleProject = Path.GetFullPath(Path.Combine(
-            TestContext.CurrentContext.TestDirectory,
-            "..", "..", "..", "..",
-            "TrimmedEndpoint",
-            "TrimmedEndpoint.csproj"));
-
-        var publishOutput = Path.Combine(Path.GetTempPath(), "nservicebus-aot-tests", Guid.NewGuid().ToString("N"));
+        var artifacts = Directory.CreateTempSubdirectory("nsb-aot-").FullName;
+        var publishOutput = Path.Combine(artifacts, "published");
         try
         {
             var publishResult = await RunProcess("dotnet",
-                $"publish \"{sampleProject}\" -c Release -p:RunAotValidation=true -p:TreatWarningsAsErrors=false -r {runtimeIdentifier} -o \"{publishOutput}\" --nologo",
+                $"publish \"{SampleProject}\" -c Release --artifacts-path \"{artifacts}\" -p:GeneratePackageOnBuild=false -p:RunAotValidation=true -p:TreatWarningsAsErrors=false -r {runtimeIdentifier} -o \"{publishOutput}\" --nologo",
                 cancellationToken);
 
             Assert.That(publishResult.ExitCode, Is.Zero, $"NativeAOT publish failed:{Environment.NewLine}{publishResult.Output}");
 
+            Assert.That(publishResult.Output, Does.Contain("Generating native code"), "Native compilation did not run.");
             PublishWarnings.AssertNoCoreWarnings(publishResult.Output);
 
             // The sample source must not rely on dynamic code: any IL2026/IL3050 at the sample's own call sites
             // or in the code generated into it would indicate an intercepted registration fell back to reflection
             // or keeps members annotated with RequiresUnreferencedCode.
-            var sampleAotWarnings = FindSampleWarnings(publishResult.Output, sampleProject, "IL2026", "IL3050");
+            var sampleAotWarnings = PublishWarnings.FindConsumerWarnings(publishResult.Output, SampleDirectory, "IL2026", "IL3050");
+            var generatedWarnings = PublishWarnings.FindConsumerWarnings(publishResult.Output, Path.Combine(artifacts, "obj", "TrimmedEndpoint"), "IL2026", "IL3050");
+            Assert.That(generatedWarnings, Is.Empty);
             Assert.That(sampleAotWarnings, Is.Empty, "IL2026/IL3050 warnings were emitted for the sample source, including generated code. Interception of AddMessageType/AddHandler/AddSaga may have failed, or generated registrations keep members annotated with RequiresUnreferencedCode.");
 
             var executable = Path.Combine(publishOutput, OperatingSystem.IsWindows() ? "TrimmedEndpoint.exe" : "TrimmedEndpoint");
@@ -109,36 +91,26 @@ public partial class TrimmedEndpointTests
         }
         finally
         {
-            try
-            {
-                Directory.Delete(publishOutput, recursive: true);
-            }
-            catch
-            {
-                // best-effort cleanup
-            }
+            DeleteArtifacts(artifacts);
         }
     }
 
-    // Warnings carry the path of the file they are attributed to, for example Program.cs or a generated file under
-    // the project's obj folder. Warnings attributed to files outside the sample project, such as NServiceBus.Core
-    // sources, are ignored.
-    static string[] FindSampleWarnings(string publishOutput, string sampleProject, params string[] warningCodes)
+    static void DeleteArtifacts(string artifacts)
     {
-        var sampleDirectory = Path.GetDirectoryName(sampleProject)! + Path.DirectorySeparatorChar;
-
-        return [.. publishOutput.Split(Environment.NewLine)
-            .Where(line => warningCodes.Any(line.Contains))
-            .Where(line =>
-            {
-                var match = WarningFilePath().Match(line);
-                return match.Success && match.Groups["path"].Value.StartsWith(sampleDirectory, StringComparison.OrdinalIgnoreCase);
-            })
-            .Distinct()];
+        try
+        {
+            Directory.Delete(artifacts, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            TestContext.Progress.WriteLine($"Failed to delete publish artifacts in {artifacts}: {ex.Message}");
+        }
     }
 
-    [GeneratedRegex(@"^\s*(?<path>.+?)\(\d+(,\d+)*\): ")]
-    private static partial Regex WarningFilePath();
+    static readonly string SampleDirectory = Path.GetFullPath(Path.Combine(
+        TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "TrimmedEndpoint"));
+
+    static readonly string SampleProject = Path.Combine(SampleDirectory, "TrimmedEndpoint.csproj");
 
     static string? RuntimeIdentifierForCurrentPlatform()
     {
