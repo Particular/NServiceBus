@@ -94,7 +94,7 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
             .Run();
 
         var failure = context.FailedMessages.Values.Single().Single();
-        Assert.That(failure.Exception.Message, Does.Contain("control message"));
+        Assert.That(failure.Exception.Message, Does.Contain("infrastructure message"));
         Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False, "No retries for an unrecoverable rejection");
     }
 
@@ -110,7 +110,7 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
             .Run();
 
         var failure = context.FailedMessages.Values.Single().Single();
-        Assert.That(failure.Exception.Message, Does.Contain("not a saga timeout control message"));
+        Assert.That(failure.Exception.Message, Does.Contain("is not an infrastructure message"));
         Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False, "No retries for an unrecoverable rejection");
     }
 
@@ -128,7 +128,7 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
         var failure = context.FailedMessages.Values.Single().Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(failure.Exception.Message, Does.Contain("control message"));
+            Assert.That(failure.Exception.Message, Does.Contain("infrastructure message"));
             Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False);
             Assert.That(context.MutatorSawControlMessage, Is.False, "The guard rejects the message before incoming mutators run");
         }

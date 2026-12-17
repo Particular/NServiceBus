@@ -58,12 +58,6 @@ public sealed class Sagas : Feature
                 sagaMetaModel,
                 sp.GetRequiredService<SagaTimeoutSerializer>(),
                 sp.GetRequiredService<MessageMetadataRegistry>()));
-
-            // Runs before the outbox: a rejected message leaves no outbox record and the routing is known before a connection opens.
-            context.Pipeline.Register("SagaTimeoutControlGuard", sp => new SagaTimeoutControlGuardBehavior(
-                sp.GetService<SagaTimeoutControlReceiverInfo>()?.ReceiverName,
-                sp.GetService<ISagaTimeoutRouting>(),
-                sp.GetService<SagaTimeoutReporter>() ?? SagaTimeoutReporter.Disabled), "Rejects saga timeout control messages on the wrong queue and applies the persistence routing of control commands");
         }
 
         context.Pipeline.Register("AttachSagaDetailsToOutGoingMessage", new AttachSagaDetailsToOutGoingMessageBehavior(), "Makes sure that outgoing messages have saga info attached to them");

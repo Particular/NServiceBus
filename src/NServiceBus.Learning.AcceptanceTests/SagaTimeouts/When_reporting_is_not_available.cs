@@ -60,7 +60,7 @@ public class When_reporting_is_not_available : NServiceBusAcceptanceTest
             .Run();
 
         var failure = context.FailedMessages.Values.Single().Single();
-        Assert.That(failure.Exception.Message, Does.Contain("control message"));
+        Assert.That(failure.Exception.Message, Does.Contain("infrastructure message"));
     }
 
     public class Context : ScenarioContext

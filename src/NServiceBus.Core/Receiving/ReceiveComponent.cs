@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using MicrosoftLoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
 using Outbox;
 using Pipeline;
+using Sagas;
 using Transport;
 using Unicast;
 using ILoggerFactory = Logging.ILoggerFactory;
@@ -65,6 +66,12 @@ partial class ReceiveComponent
             var transport = configuration.TransportSeam.GetTransportInfrastructure(sp);
             return transport.Receivers[MainReceiverId].Subscriptions;
         });
+
+        // Runs before the outbox on every endpoint: the infrastructure message marker is only accepted on the infrastructure receiver.
+        pipelineSettings.Register("InfrastructureMessageGuard", static sp => new InfrastructureMessageGuardBehavior(
+            sp.GetService<SagaTimeoutControlReceiverInfo>()?.ReceiverName,
+            sp.GetService<ISagaTimeoutRouting>(),
+            sp.GetService<SagaTimeoutReporter>() ?? SagaTimeoutReporter.Disabled), "Rejects infrastructure messages that did not arrive through the infrastructure receiver and applies the persistence routing of control commands");
 
         pipelineSettings.Register("TransportReceiveToPhysicalMessageProcessingConnector", static b =>
         {

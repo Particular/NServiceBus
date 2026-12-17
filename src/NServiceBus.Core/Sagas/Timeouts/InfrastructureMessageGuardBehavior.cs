@@ -9,31 +9,34 @@ using Pipeline;
 using Sagas;
 
 /// <summary>
-/// Runs before the outbox, so a rejected message leaves no outbox record and the persistence routing is known before the first connection opens.
-/// It rejects control messages on the main queue and other messages on the control queue as unrecoverable, checks the protocol, and applies the
-/// persistence routing of a control command.
+/// Accepts the <c>NServiceBus.InfrastructureMessage</c> marker only on the infrastructure receiver, the control receiver of saga timeouts, and
+/// rejects every other message that carries it as unrecoverable. It is registered on every endpoint that receives messages, so no sender can make a
+/// message skip the incoming mutators of Core by adding the header. It also rejects messages without the marker on the infrastructure receiver.
+/// It runs before the outbox, so a rejected message leaves no outbox record and the persistence routing of a control command is known before a connection opens.
 /// </summary>
-sealed class SagaTimeoutControlGuardBehavior(string? controlReceiverName, ISagaTimeoutRouting? routing, SagaTimeoutReporter reporter)
+sealed class InfrastructureMessageGuardBehavior(string? controlReceiverName, ISagaTimeoutRouting? routing, SagaTimeoutReporter reporter)
     : IBehavior<ITransportReceiveContext, ITransportReceiveContext>
 {
-    public async Task Invoke(ITransportReceiveContext context, Func<ITransportReceiveContext, Task> next)
+    public Task Invoke(ITransportReceiveContext context, Func<ITransportReceiveContext, Task> next)
     {
         var headers = context.Message.Headers;
-        var isControl = headers.TryGetValue(Headers.InfrastructureMessage, out var marker) && string.Equals(marker, bool.TrueString, StringComparison.OrdinalIgnoreCase);
-        var receivedOnControlQueue = controlReceiverName is not null && context.Extensions.TryGet<ReceivedByMainPipelineReceiver>(out var receiver) && receiver.Name == controlReceiverName;
+        var isInfrastructureMessage = headers.TryGetValue(Headers.InfrastructureMessage, out var marker) && string.Equals(marker, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+        var receivedOnInfrastructureReceiver = controlReceiverName is not null && context.Extensions.TryGet<ReceivedByMainPipelineReceiver>(out var receiver) && receiver.Name == controlReceiverName;
 
-        if (isControl != receivedOnControlQueue)
+        if (isInfrastructureMessage != receivedOnInfrastructureReceiver)
         {
-            throw new SagaTimeoutControlException(isControl
-                ? $"Message '{context.Message.MessageId}' is a saga timeout control message but was received on the main input queue."
-                : $"Message '{context.Message.MessageId}' is not a saga timeout control message but was received on the control queue.");
+            throw new SagaTimeoutControlException(isInfrastructureMessage
+                ? $"Message '{context.Message.MessageId}' is an infrastructure message ('{Headers.InfrastructureMessage}') but was received outside the infrastructure receiver."
+                : $"Message '{context.Message.MessageId}' is not an infrastructure message but was received on the infrastructure receiver (the control queue of saga timeouts).");
         }
 
-        if (!isControl)
-        {
-            await next(context).ConfigureAwait(false);
-            return;
-        }
+        // The common path is one header lookup and no allocation.
+        return isInfrastructureMessage ? InvokeSagaTimeoutControl(context, next) : next(context);
+    }
+
+    async Task InvokeSagaTimeoutControl(ITransportReceiveContext context, Func<ITransportReceiveContext, Task> next)
+    {
+        var headers = context.Message.Headers;
 
         if (!headers.TryGetValue(SagaTimeoutHeaders.Protocol, out var protocol) || !protocol.StartsWith($"{SagaTimeoutHeaders.ProtocolName}/{SagaTimeoutHeaders.ProtocolMajor}.", StringComparison.Ordinal))
         {
