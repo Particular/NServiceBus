@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus.Sagas;
 
@@ -43,6 +43,11 @@ public partial class SagaMetadata
     /// The type for this saga.
     /// </summary>
     public Type SagaType { get; }
+
+    /// <summary>
+    /// Set by generated registration code when the saga calls timeout management APIs that need a persistence with timeout management support.
+    /// </summary>
+    internal bool UsesTimeoutManagementApis { get; set; }
 
     internal ISagaNotFoundHandlerInvocation NotFoundHandler { get; }
 

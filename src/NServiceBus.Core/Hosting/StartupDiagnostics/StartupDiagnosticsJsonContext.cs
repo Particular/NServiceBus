@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -36,6 +36,9 @@ using Hosting.Helpers;
 [JsonSerializable(typeof(ReceiveComponentManifestMessageType.SchemaProperty[]))]
 [JsonSerializable(typeof(ReceiveComponentManifestMessageType.SchemaProperty))]
 [JsonSerializable(typeof(Dictionary<string, List<string>>))]
+[JsonSerializable(typeof(SagaTimeoutManagementDiagnostics))]
+[JsonSerializable(typeof(SagaTimeoutSagaDiagnostics))]
+[JsonSerializable(typeof(Dictionary<string, SagaTimeoutSagaDiagnostics>))]
 sealed partial class StartupDiagnosticsJsonContext : JsonSerializerContext
 {
 }

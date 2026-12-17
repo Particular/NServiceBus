@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -113,6 +113,13 @@ partial class ReceiveComponent
                 errorQueue));
         }
 
+        receiveSettings.AddRange(configuration.MainPipelineReceivers.Select(definition => new ReceiveSettings(
+            definition.Name,
+            definition.Address,
+            false,
+            configuration.PurgeOnStartup,
+            errorQueue)));
+
         receiveSettings.AddRange(configuration.SatelliteDefinitions.Select(definition => new ReceiveSettings(
             definition.Name,
             definition.ReceiveAddress,
@@ -226,6 +233,22 @@ partial class ReceiveComponent
                 cancellationToken).ConfigureAwait(false);
 
             receivers.Add(instancePump);
+        }
+
+        foreach (var extraReceiver in configuration.MainPipelineReceivers)
+        {
+            var extraLogSlot = new EndpointSatelliteLogSlot(endpointLogSlot, extraReceiver.Name);
+            var extraPump = CreateReceiver(consecutiveFailuresConfiguration, transportInfrastructure.Receivers[extraReceiver.Name], extraLogSlot, slotFactory, manageSlotLifecycle: true);
+            var extraPipelineExecutor = new MainPipelineExecutor(builder, pipelineCache, messageOperations, configuration.PipelineCompletedSubscribers, receivePipeline, activityFactory, pipelineMetrics, envelopeUnwrapper);
+            var markingExecutor = new MarkingPipelineExecutor(extraPipelineExecutor, extraReceiver.Name);
+
+            await extraPump.Initialize(
+                extraReceiver.RuntimeSettings,
+                markingExecutor.Invoke,
+                recoverabilityPipelineExecutor.Invoke,
+                cancellationToken).ConfigureAwait(false);
+
+            receivers.Add(extraPump);
         }
 
         foreach (var satellite in configuration.SatelliteDefinitions)
