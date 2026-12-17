@@ -144,6 +144,24 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         }
     }
 
+    [Test]
+    public async Task Should_load_stored_event_by_name_when_distinct_registered_types_share_it()
+    {
+        UseRegistry(Registration.HierarchyOfCopyAndOriginal);
+
+        await Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!));
+
+        Assert.That(ReplayedRouting().MessageType, Is.EqualTo(typeof(MyEvent)));
+    }
+
+    [Test]
+    public void Should_not_resolve_stored_event_whose_name_distinct_registered_types_share_when_reflection_is_disabled()
+    {
+        UseRegistry(Registration.HierarchyOfCopyAndOriginal, strict: true);
+
+        Assert.ThrowsAsync<TypeLoadException>(() => Invoke(StoreEvent(typeof(MyEvent).AssemblyQualifiedName!)));
+    }
+
     TestableTransportReceiveContext StoreEvent(string eventType)
     {
         var messageId = "id";
@@ -179,6 +197,12 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
         {
             registry.RegisterMessageTypeWithHierarchy(typeof(MyEvent), []);
         }
+        else if (registration == Registration.HierarchyOfCopyAndOriginal)
+        {
+            // The copy is registered first, so resolving to the original proves that replay loaded the type by name.
+            registry.RegisterMessageTypeWithHierarchy(TypesInAnotherLoadContext.GetCopyOf(typeof(MyEvent)), []);
+            registry.RegisterMessageTypeWithHierarchy(typeof(MyEvent), []);
+        }
         else if (registration == Registration.Bare)
         {
             registry.RegisterMessageTypes([typeof(MyEvent)]);
@@ -191,6 +215,7 @@ public partial class TransportReceiveToPhysicalMessageConnectorTests
     public enum Registration
     {
         Hierarchy,
+        HierarchyOfCopyAndOriginal,
         Bare,
         None
     }

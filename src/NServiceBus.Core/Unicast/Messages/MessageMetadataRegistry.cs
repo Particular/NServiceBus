@@ -281,6 +281,7 @@ public partial class MessageMetadataRegistry
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(messageTypeIdentifier);
 
+        // An ambiguous entry has no type, so an exact hit on it returns null.
         if (routingTypes.TryGetValue(messageTypeIdentifier, out var routingType))
         {
             return routingType.Type;
@@ -293,13 +294,17 @@ public partial class MessageMetadataRegistry
         foreach (var entry in routingTypes)
         {
             var candidate = entry.Value;
-            if (!candidate.Type.FullName.AsSpan().SequenceEqual(messageTypeFullName) ||
-                (!assemblyName.IsEmpty && !candidate.Type.Assembly.GetName().Name.AsSpan().SequenceEqual(assemblyName)))
+            var (candidateFullName, candidateAssemblyName) = candidate.Type is { } candidateType
+                ? (candidateType.FullName, candidateType.Assembly.GetName().Name)
+                : (candidate.AmbiguousFullName, candidate.AmbiguousAssemblyName);
+
+            if (!candidateFullName.AsSpan().SequenceEqual(messageTypeFullName) ||
+                (!assemblyName.IsEmpty && !candidateAssemblyName.AsSpan().SequenceEqual(assemblyName)))
             {
                 continue;
             }
 
-            if (match.HasValue)
+            if (match.HasValue || candidate.Type is null)
             {
                 return null;
             }
@@ -310,11 +315,36 @@ public partial class MessageMetadataRegistry
         return match?.Type;
     }
 
+    // Copies of an assembly in different load contexts have distinct types with the same assembly-qualified name.
+    void AddRoutingType([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, string assemblyQualifiedName)
+    {
+        var routingType = new RoutingType { Type = messageType };
+        while (!routingTypes.TryAdd(assemblyQualifiedName, routingType))
+        {
+            if (!routingTypes.TryGetValue(assemblyQualifiedName, out var existing))
+            {
+                continue;
+            }
+
+            if (existing.Type is null || existing.Type == messageType)
+            {
+                return;
+            }
+
+            // The colliding types share their full name and assembly name, so the marker keeps them for version-tolerant lookups.
+            var ambiguous = new RoutingType { AmbiguousFullName = messageType.FullName, AmbiguousAssemblyName = messageType.Assembly.GetName().Name };
+            if (routingTypes.TryUpdate(assemblyQualifiedName, ambiguous, existing))
+            {
+                return;
+            }
+        }
+    }
+
     void RegisterMessageTypeWithHierarchyCore([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)
     {
         if (messageType.AssemblyQualifiedName is { } assemblyQualifiedName)
         {
-            routingTypes.TryAdd(assemblyQualifiedName, new RoutingType { Type = messageType });
+            AddRoutingType(messageType, assemblyQualifiedName);
         }
 
         if (messages.ContainsKey(messageType.TypeHandle))
@@ -395,9 +425,14 @@ public partial class MessageMetadataRegistry
         public IEnumerable<Type> Hierarchy { get; init; }
     }
 
+    // An entry without a type marks an assembly-qualified name that distinct types share.
     readonly record struct RoutingType
     {
         [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
         public Type Type { get; init; }
+
+        public string AmbiguousFullName { get; init; }
+
+        public string AmbiguousAssemblyName { get; init; }
     }
 }

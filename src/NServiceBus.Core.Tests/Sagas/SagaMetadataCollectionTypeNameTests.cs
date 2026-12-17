@@ -75,12 +75,12 @@ public class SagaMetadataCollectionTypeNameTests
 
     static SagaMetadataCollection CreateCollectionWithCopy(bool registerOriginalFirst)
     {
-        var copyType = SagaTypesInAnotherLoadContext.GetCopyOf(typeof(NamedSaga));
+        var copyType = TypesInAnotherLoadContext.GetCopyOf(typeof(NamedSaga));
         Assert.That(copyType, Is.Not.EqualTo(typeof(NamedSaga)));
         Assert.That(copyType.AssemblyQualifiedName, Is.EqualTo(typeof(NamedSaga).AssemblyQualifiedName));
 
         var original = SagaMetadata.Create<NamedSaga>();
-        var copy = SagaTypesInAnotherLoadContext.CreateMetadata(copyType);
+        var copy = TypesInAnotherLoadContext.CreateSagaMetadata(copyType);
 
         return registerOriginalFirst ? [original, copy] : [copy, original];
     }

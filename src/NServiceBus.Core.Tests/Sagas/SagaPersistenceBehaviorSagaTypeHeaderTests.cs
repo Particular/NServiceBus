@@ -150,7 +150,7 @@ public class SagaPersistenceBehaviorSagaTypeHeaderTests
     }
 
     static SagaMetadata CopyOfSagaThatSentRequest() =>
-        SagaTypesInAnotherLoadContext.CreateMetadata(SagaTypesInAnotherLoadContext.GetCopyOf(typeof(SagaThatSentRequest)));
+        TypesInAnotherLoadContext.CreateSagaMetadata(TypesInAnotherLoadContext.GetCopyOf(typeof(SagaThatSentRequest)));
 
     sealed class Invocation(RecordingSagaPersister persister)
     {
