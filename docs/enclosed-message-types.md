@@ -38,6 +38,16 @@ Writers can rely on these results:
 - With dynamic type loading disabled, or in strict registered-only mode, only registered types resolve. A message type is registered when the endpoint has a message handler for it, when assembly scanning finds it, or when code registers it with `AddMessageType<TMessage>()` or `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`. In strict registered-only mode, the registration must include the hierarchy, which `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`, generated handler registrations, and `AddMessageType<TMessage>()` calls that the NServiceBus source generator intercepts provide.
 - A full name without an assembly part resolves only to a registered type. `Type.GetType` searches only Core and the core library for a name without an assembly.
 
+## Contract versions without assembly scanning
+
+Registering a handler for `IOrderShipped` registers the interface, not every class that implements it. This applies to manual and source-generated handler registration.
+
+Suppose a publisher sends `OrderShipped` from version 1.1 of a contracts assembly. The subscriber has version 1.0 and handles `IOrderShipped`. If .NET cannot load version 1.1, the full name fallback finds `OrderShipped` only if the registry already contains it. Loading version 1.0 of the assembly does not register its types.
+
+The order of incoming messages matters. A successful dynamic lookup can register `OrderShipped` before a newer version arrives. Conversely, the registry caches a failed lookup under the original header entry. Registering the type later under a different assembly-qualified name does not clear that miss.
+
+For [independent deployments](https://docs.particular.net/nservicebus/messaging/sharing-contracts#versioning), keep the assembly version stable as the package version changes. Starting in 10.3, the subscriber can call `AddMessageType<OrderShipped>()` before startup so resolution does not depend on which message arrives first.
+
 ## Base types and interfaces
 
 Core finds message handlers from the deserialized type and invokes every handler whose message type is assignable from it. A writer only needs the concrete type in the header when the receiver can resolve and deserialize it. Include base types or interfaces that receivers can deserialize as fallbacks when those receivers do not know the concrete type.

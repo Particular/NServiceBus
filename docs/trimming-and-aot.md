@@ -58,6 +58,8 @@ With reflection disabled:
 
 The source generator registers the hierarchy when it intercepts `AddMessageType<TMessage>()`, `AddHandler<THandler>()`, or `AddSaga<TSaga>()`. Code that registers metadata directly can call `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`.
 
+Registering a handler for an interface does not register its implementations. If the serializer needs a concrete event type, register that type with `AddMessageType<TMessage>()`. See [Contract versions without assembly scanning](enclosed-message-types.md#contract-versions-without-assembly-scanning).
+
 A registration without a hierarchy fails when Core initializes the registry or processes a later registration. Sending an unregistered type fails on first use. [Enclosed message types](enclosed-message-types.md) calls this strict registered-only mode.
 
 ### Resolving saga and message headers
