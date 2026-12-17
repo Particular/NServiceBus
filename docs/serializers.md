@@ -20,6 +20,8 @@ The main serializer serializes every outgoing message.
 
 For an incoming message, Core uses the additional deserializer whose `ContentType` equals the `NServiceBus.ContentType` header. The comparison is ordinal and case-sensitive. When the header is missing, empty, or matches no additional deserializer, Core uses the main serializer. Endpoint startup fails when two additional deserializers have the same `ContentType`.
 
+Core reads the content type only from the message headers. A message from a native producer has `NServiceBus.ContentType` only when the transport sets it, for example from a native content-type property, or when an [envelope handler](envelope-handlers.md#the-returned-headers) sets it. Without it, Core uses the main serializer.
+
 Before it calls `Deserialize`, Core sets `NServiceBus.ContentType` to the content type of the serializer it chose, so that later behaviors can read it.
 
 ## Serialize
