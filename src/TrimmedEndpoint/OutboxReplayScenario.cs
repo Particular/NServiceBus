@@ -9,38 +9,41 @@ using NServiceBus.Persistence;
 using NServiceBus.Pipeline;
 using NServiceBus.Routing;
 
-// Sagas and the outbox must share a persistence, so the outbox runs in its own endpoint.
+// Sagas and the outbox must share a persistence, so the outbox runs in its own endpoints.
 static class OutboxReplayScenario
 {
     public static async Task<bool> Run(CancellationToken cancellationToken = default)
     {
         var storageDirectory = Path.Combine(Path.GetTempPath(), "nservicebus-learning-trimmed-outbox", Guid.NewGuid().ToString("N"));
 
-        // The subscriber has no outbox, because an outbox would deduplicate the replayed event, which keeps its message id.
+        // The Learning transport routes events to subscribers of their interfaces; other transports can require configuration for that.
         var subscriberConfiguration = CreateConfiguration("TrimmedEndpoint.OutboxReplaySubscriber", storageDirectory);
         subscriberConfiguration.AddHandler<OrderAcceptedSubscriber>();
         subscriberConfiguration.AddMessageType<OrderAccepted>();
 
         var publisherConfiguration = CreateConfiguration("TrimmedEndpoint.OutboxReplayPublisher", storageDirectory);
-        publisherConfiguration.UsePersistence<UndispatchedOutboxPersistence>();
+        publisherConfiguration.UsePersistence<InMemoryOutboxPersistence>();
         publisherConfiguration.EnableOutbox();
         // Replay resolves the stored event type name through this registration.
         publisherConfiguration.AddMessageType<OrderAccepted>();
         publisherConfiguration.AddHandler<AcceptOrderHandler>();
-        publisherConfiguration.Pipeline.Register(new PublishedEventTypeRecorder(), "Records the event type of each dispatched multicast operation, including replayed ones");
+        // The retry finds the stored, undispatched outbox record and dispatches its operations without invoking the handler.
+        publisherConfiguration.Recoverability()
+            .Immediate(immediate => immediate.NumberOfRetries(1))
+            .Delayed(delayed => delayed.NumberOfRetries(0));
+        publisherConfiguration.Pipeline.Register(new FailFirstDispatchBehavior(), "Fails the first dispatch of the published event and records the event type of the replayed dispatch");
 
         var subscriber = await Endpoint.Start(subscriberConfiguration, cancellationToken);
         var publisher = await Endpoint.Start(publisherConfiguration, cancellationToken);
         try
         {
-            // The second message has the same id, so the outbox replays the stored publish instead of invoking the handler.
-            var messageId = Guid.NewGuid().ToString();
+            var options = new SendOptions();
+            options.RouteToThisEndpoint();
+            await publisher.Send<AcceptOrder>(new AcceptOrder { OrderId = "order-1" }, options, cancellationToken);
 
-            await publisher.Send<AcceptOrder>(new AcceptOrder { OrderId = "order-1" }, SendToSelf(messageId), cancellationToken);
-            await WaitFor(() => OrderAcceptedSubscriber.Received == 1, cancellationToken);
-
-            await publisher.Send<AcceptOrder>(new AcceptOrder { OrderId = "order-1" }, SendToSelf(messageId), cancellationToken);
-            await WaitFor(() => OrderAcceptedSubscriber.Received == 2, cancellationToken);
+            await WaitFor(() => OrderAcceptedSubscriber.Received >= 1, cancellationToken);
+            // A second delivery would show up here.
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
         }
         finally
         {
@@ -56,12 +59,17 @@ static class OutboxReplayScenario
         {
         }
 
-        // The handler ran once, so the second multicast dispatch is the replay, whose event type the registry resolved from the stored name.
-        if (AcceptOrderHandler.Invoked != 1 || OrderAcceptedSubscriber.Received != 2 ||
-            PublishedEventTypeRecorder.ResolvedToOrderAccepted != 2 || PublishedEventTypeRecorder.ResolvedToOtherType != 0)
+        // Only the outbox replay dispatches without invoking the handler again, so the replayed multicast operation was built from the stored event type name.
+        if (AcceptOrderHandler.Invoked != 1 ||
+            FailFirstDispatchBehavior.FailedFirstDispatches != 1 ||
+            FailFirstDispatchBehavior.ReplayedOrderAccepted != 1 ||
+            FailFirstDispatchBehavior.ReplayedOtherType != 0 ||
+            OrderAcceptedSubscriber.Received != 1)
         {
-            Console.Error.WriteLine($"AcceptOrderHandlerInvoked={AcceptOrderHandler.Invoked} OrderAcceptedReceived={OrderAcceptedSubscriber.Received} " +
-                $"MulticastResolvedToOrderAccepted={PublishedEventTypeRecorder.ResolvedToOrderAccepted} MulticastResolvedToOtherType={PublishedEventTypeRecorder.ResolvedToOtherType}");
+            Console.Error.WriteLine(
+                $"AcceptOrderHandlerInvoked={AcceptOrderHandler.Invoked} FailedFirstDispatches={FailFirstDispatchBehavior.FailedFirstDispatches} " +
+                $"ReplayedOrderAccepted={FailFirstDispatchBehavior.ReplayedOrderAccepted} ReplayedOtherType={FailFirstDispatchBehavior.ReplayedOtherType} " +
+                $"OrderAcceptedReceived={OrderAcceptedSubscriber.Received}");
             return false;
         }
 
@@ -81,14 +89,6 @@ static class OutboxReplayScenario
         transport.StorageDirectory(storageDirectory);
         transport.Transactions(TransportTransactionMode.ReceiveOnly);
         return configuration;
-    }
-
-    static SendOptions SendToSelf(string messageId)
-    {
-        var options = new SendOptions();
-        options.RouteToThisEndpoint();
-        options.SetMessageId(messageId);
-        return options;
     }
 
     static async Task WaitFor(Func<bool> condition, CancellationToken cancellationToken)
@@ -114,32 +114,44 @@ public class AcceptOrderHandler : IHandleMessages<AcceptOrder>
     }
 }
 
-public sealed class PublishedEventTypeRecorder : Behavior<IBatchDispatchContext>
+// Throws before the first dispatch reaches the transport, so the outbox keeps the record undispatched until the retry replays it.
+public sealed class FailFirstDispatchBehavior : Behavior<IBatchDispatchContext>
 {
-    static int resolvedToOrderAccepted;
-    static int resolvedToOtherType;
+    static int dispatchAttempts;
+    static int failedFirstDispatches;
+    static int replayedOrderAccepted;
+    static int replayedOtherType;
 
-    public static int ResolvedToOrderAccepted => Volatile.Read(ref resolvedToOrderAccepted);
+    public static int FailedFirstDispatches => Volatile.Read(ref failedFirstDispatches);
 
-    public static int ResolvedToOtherType => Volatile.Read(ref resolvedToOtherType);
+    public static int ReplayedOrderAccepted => Volatile.Read(ref replayedOrderAccepted);
+
+    public static int ReplayedOtherType => Volatile.Read(ref replayedOtherType);
 
     public override Task Invoke(IBatchDispatchContext context, Func<Task> next)
     {
-        foreach (var operation in context.Operations)
+        var multicastOperations = context.Operations.Select(operation => operation.AddressTag).OfType<MulticastAddressTag>().ToArray();
+        if (multicastOperations.Length == 0)
         {
-            if (operation.AddressTag is not MulticastAddressTag multicast)
-            {
-                continue;
-            }
+            return next();
+        }
 
+        if (Interlocked.Increment(ref dispatchAttempts) == 1)
+        {
+            Interlocked.Increment(ref failedFirstDispatches);
+            throw new InvalidOperationException("Simulated failure of the first dispatch.");
+        }
+
+        foreach (var multicast in multicastOperations)
+        {
             // The transport uses the hierarchy header when present, so only this check shows that routing got the intended type and its interfaces.
             if (multicast.MessageType == typeof(OrderAccepted) && Array.IndexOf(multicast.MessageType.GetInterfaces(), typeof(IOrderAccepted)) >= 0)
             {
-                Interlocked.Increment(ref resolvedToOrderAccepted);
+                Interlocked.Increment(ref replayedOrderAccepted);
             }
             else
             {
-                Interlocked.Increment(ref resolvedToOtherType);
+                Interlocked.Increment(ref replayedOtherType);
             }
         }
 
@@ -182,47 +194,63 @@ public partial class OutboxReplayJsonContext : JsonSerializerContext
 {
 }
 
-// Keeps every outbox record undispatched, so a message with a known id replays its stored operations.
-public sealed class UndispatchedOutboxPersistence : PersistenceDefinition, IPersistenceDefinitionFactory<UndispatchedOutboxPersistence>
+public sealed class InMemoryOutboxPersistence : PersistenceDefinition, IPersistenceDefinitionFactory<InMemoryOutboxPersistence>
 {
-    UndispatchedOutboxPersistence() => Supports<StorageType.Outbox, UndispatchedOutboxFeature>();
+    InMemoryOutboxPersistence() => Supports<StorageType.Outbox, InMemoryOutboxFeature>();
 
-    static UndispatchedOutboxPersistence IPersistenceDefinitionFactory<UndispatchedOutboxPersistence>.Create() => new();
+    static InMemoryOutboxPersistence IPersistenceDefinitionFactory<InMemoryOutboxPersistence>.Create() => new();
 }
 
-public sealed class UndispatchedOutboxFeature : Feature
+public sealed class InMemoryOutboxFeature : Feature
 {
-    public UndispatchedOutboxFeature() => DependsOn<NServiceBus.Features.Outbox>();
+    public InMemoryOutboxFeature() => DependsOn<NServiceBus.Features.Outbox>();
 
-    protected override void Setup(FeatureConfigurationContext context) => context.Services.AddSingleton<IOutboxStorage>(new UndispatchedOutboxStorage());
+    protected override void Setup(FeatureConfigurationContext context) => context.Services.AddSingleton<IOutboxStorage>(new InMemoryOutboxStorage());
 }
 
-sealed class UndispatchedOutboxStorage : IOutboxStorage
+sealed class InMemoryOutboxStorage : IOutboxStorage
 {
     public Task<OutboxMessage?> Get(string messageId, ContextBag context, CancellationToken cancellationToken = default) =>
-        Task.FromResult(messages.TryGetValue(messageId, out var message) ? message : null);
+        Task.FromResult(records.TryGetValue(messageId, out var record) ? record : null);
 
     public Task Store(OutboxMessage message, IOutboxTransaction transaction, ContextBag context, CancellationToken cancellationToken = default)
     {
-        messages[message.MessageId] = message;
+        ((InMemoryOutboxTransaction)transaction).Enlist(() => records.TryAdd(message.MessageId, message));
         return Task.CompletedTask;
     }
 
-    public Task SetAsDispatched(string messageId, ContextBag context, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    // A dispatched record has no operations left to replay.
+    public Task SetAsDispatched(string messageId, ContextBag context, CancellationToken cancellationToken = default)
+    {
+        records[messageId] = new OutboxMessage(messageId, []);
+        return Task.CompletedTask;
+    }
 
     public Task<IOutboxTransaction> BeginTransaction(ContextBag context, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IOutboxTransaction>(new NoOpOutboxTransaction());
+        Task.FromResult<IOutboxTransaction>(new InMemoryOutboxTransaction());
 
-    readonly ConcurrentDictionary<string, OutboxMessage> messages = new();
+    readonly ConcurrentDictionary<string, OutboxMessage> records = new();
 
-    sealed class NoOpOutboxTransaction : IOutboxTransaction
+    sealed class InMemoryOutboxTransaction : IOutboxTransaction
     {
-        public Task Commit(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public void Enlist(Action action) => actions.Add(action);
+
+        public Task Commit(CancellationToken cancellationToken = default)
+        {
+            foreach (var action in actions)
+            {
+                action();
+            }
+
+            return Task.CompletedTask;
+        }
 
         public void Dispose()
         {
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        readonly List<Action> actions = [];
     }
 }
