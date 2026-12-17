@@ -81,6 +81,9 @@ catch (Exception ex)
 
 await endpoint.Stop();
 
+// Publishing to an interface subscriber and replaying that publish from the outbox resolves the stored event type through the registry.
+var outboxReplayVerified = await OutboxReplayScenario.Run();
+
 var startupDiagnosticsVerified = false;
 if (startupDiagnostics is not null)
 {
@@ -130,6 +133,12 @@ if (!ReplacesIncomingMessageInstance.Replaced || !MyHandler.ReceivedReplacedInst
 {
     Console.Error.WriteLine($"IncomingReplaced={ReplacesIncomingMessageInstance.Replaced} HandlerReceivedReplacedInstance={MyHandler.ReceivedReplacedInstance} OutgoingReplaced={ReplacesOutgoingMessage.Replaced}");
     return 6;
+}
+
+if (!outboxReplayVerified)
+{
+    Console.Error.WriteLine("The outbox did not replay the stored publish to the interface subscriber.");
+    return 7;
 }
 
 Console.WriteLine("TRIM-VALIDATION-SUCCESS");
