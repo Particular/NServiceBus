@@ -144,7 +144,6 @@ public partial class PackageConsumerTests
                 <LangVersion>preview</LangVersion>
                 <Nullable>enable</Nullable>
                 <ImplicitUsings>enable</ImplicitUsings>
-                <PublishTrimmed>true</PublishTrimmed>
                 <TrimmerSingleWarn>false</TrimmerSingleWarn>
               </PropertyGroup>
               <ItemGroup>
@@ -153,11 +152,20 @@ public partial class PackageConsumerTests
             </Project>
             """, cancellationToken);
 
+        // NuGet imports NServiceBus.targets before the consumer's Directory.Build.targets.
+        await File.WriteAllTextAsync(Path.Combine(consumer, "Directory.Build.targets"), """
+            <Project>
+              <PropertyGroup>
+                <PublishTrimmed>true</PublishTrimmed>
+              </PropertyGroup>
+            </Project>
+            """, cancellationToken);
+
         await File.WriteAllTextAsync(Path.Combine(consumer, "Program.cs"), ConsumerProgram, cancellationToken);
 
         var consumerProject = Path.Combine(consumer, "PackageConsumer.csproj");
         var publishResult = await RunProcess("dotnet",
-            $"publish \"{consumerProject}\" -c Release -p:TreatWarningsAsErrors=false {additionalArguments} -p:RestorePackagesPath=\"{packagesDir}\" -o \"{publishOutput}\" --nologo",
+            $"publish \"{consumerProject}\" -c Release --self-contained true -p:TreatWarningsAsErrors=false {additionalArguments} -p:RestorePackagesPath=\"{packagesDir}\" -o \"{publishOutput}\" --nologo",
             cancellationToken);
 
         Assert.That(publishResult.ExitCode, Is.Zero, $"Consumer publish failed:{Environment.NewLine}{publishResult.Output}");

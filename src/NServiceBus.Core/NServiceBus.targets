@@ -7,7 +7,7 @@
     compiler remove those features: assembly scanning and the discovery of scanned types, type loading by name,
     runtime message hierarchy inference, the Reflection.Emit message mapper, and FastExpressionCompiler.
 
-    The property is only defaulted for executables so the runtime configuration never leaks into referenced
+    The switch is only defaulted for executables so the runtime configuration never leaks into referenced
     library projects, even when PublishTrimmed/PublishAot flow as MSBuild global properties. An explicit value
     always wins. Setting it to true keeps the reflection-based features and reports their trim warnings at publish.
     Under Native AOT, true enables type loading by name and hierarchy inference; assembly scanning still requires
@@ -15,12 +15,10 @@
 
     See docs/trimming-and-aot.md in the NServiceBus repository.
   -->
-  <PropertyGroup Condition="('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And ('$(PublishTrimmed)' == 'true' Or '$(PublishAot)' == 'true')">
-    <NServiceBusReflectionEnabled Condition="'$(NServiceBusReflectionEnabled)' == ''">false</NServiceBusReflectionEnabled>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(NServiceBusReflectionEnabled)' != ''">
-    <RuntimeHostConfigurationOption Include="NServiceBus.IsReflectionEnabled" Value="$(NServiceBusReflectionEnabled)" Trim="true" />
+  <!-- Item evaluation sees publish properties set in Directory.Build.targets after NuGet imports this file. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="NServiceBus.IsReflectionEnabled" Value="$(NServiceBusReflectionEnabled)" Trim="true" Condition="'$(NServiceBusReflectionEnabled)' != ''" />
+    <RuntimeHostConfigurationOption Include="NServiceBus.IsReflectionEnabled" Value="false" Trim="true" Condition="'$(NServiceBusReflectionEnabled)' == '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And ('$(PublishTrimmed)' == 'true' Or '$(PublishAot)' == 'true')" />
   </ItemGroup>
 
 </Project>
