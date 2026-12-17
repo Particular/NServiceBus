@@ -175,7 +175,7 @@ public class When_reporting_is_not_available : NServiceBusAcceptanceTest
                     [Headers.EnclosedMessageTypes] = "NServiceBus.SagaTimeouts.CancelTimeout",
                     [Headers.ContentType] = "application/vnd.particular.control+json",
                     ["NServiceBus.SagaTimeouts.Protocol"] = "saga-timeouts/1.0",
-                    ["NServiceBus.SagaTimeouts.Control"] = "true"
+                    ["NServiceBus.InfrastructureMessage"] = "true"
                 };
                 var controlMessage = new OutgoingMessage(Guid.NewGuid().ToString(), headers, Encoding.UTF8.GetBytes("{}"));
                 await testContext.Dispatcher.Dispatch(new TransportOperations(new TransportOperation(controlMessage, new UnicastAddressTag(testContext.MainQueue))), new TransportTransaction(), context.CancellationToken);

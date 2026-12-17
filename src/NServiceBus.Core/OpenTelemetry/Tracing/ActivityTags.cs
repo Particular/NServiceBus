@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -21,6 +21,7 @@ static class ActivityTags
     public const string ReplyToAddress = "nservicebus.reply_to_address";
     public const string NServiceBusVersion = "nservicebus.version";
     public const string ControlMessageHeader = "nservicebus.control_message";
+    public const string InfrastructureMessage = "nservicebus.infrastructure_message";
     public const string SagaType = "nservicebus.saga.saga_type";
     public const string OriginatingSagaId = "nservicebus.originating_saga_id";
     public const string OriginatingSagaType = "nservicebus.originating_saga_type";

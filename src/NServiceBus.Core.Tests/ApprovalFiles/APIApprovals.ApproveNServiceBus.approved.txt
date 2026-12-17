@@ -392,6 +392,7 @@ namespace NServiceBus
         public const string HttpFrom = "NServiceBus.From";
         public const string HttpTo = "NServiceBus.To";
         public const string ImmediateRetries = "NServiceBus.FLRetries";
+        public const string InfrastructureMessage = "NServiceBus.InfrastructureMessage";
         public const string IsDeferredMessage = "NServiceBus.IsDeferredMessage";
         public const string IsSagaTimeoutMessage = "NServiceBus.IsSagaTimeoutMessage";
         public const string MessageId = "NServiceBus.MessageId";
@@ -682,6 +683,14 @@ namespace NServiceBus
         [System.Obsolete("Add metric tags through the IMetricsTags returned by the MetricTags extension pro" +
             "perty on IBehaviorContext. Will be removed in version 11.0.0.", true)]
         public void ApplyTags(ref System.Diagnostics.TagList tagList, System.ReadOnlySpan<string> tagKeys) { }
+    }
+    public static class InfrastructureMessageExtensions
+    {
+        extension(NServiceBus.Pipeline.IIncomingContext context)
+        {
+            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0002")]
+            public bool IsInfrastructureMessage() { }
+        }
     }
     public static class InstallConfigExtensions
     {
@@ -1214,14 +1223,6 @@ namespace NServiceBus
         [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Saga discovery using assembly scanning might require access to unreferenced code.")]
         public static void AddSaga<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.None | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicParameterlessConstructor | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicConstructors | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicMethods | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.Interfaces)]  TSaga>(this NServiceBus.EndpointConfiguration config)
             where TSaga : NServiceBus.Saga, NServiceBus.IHandleMessages { }
-    }
-    public static class SagaTimeoutContextExtensions
-    {
-        extension(NServiceBus.Pipeline.IIncomingContext context)
-        {
-            [System.Diagnostics.CodeAnalysis.Experimental("NSBEXP0001")]
-            public bool IsControlMessage() { }
-        }
     }
     public static class SagaTimeoutReportingConfigurationExtensions
     {

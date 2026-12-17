@@ -4,6 +4,7 @@ Headers.CorrelationId: NServiceBus.CorrelationId -> nservicebus.correlation_id
 Headers.ReplyToAddress: NServiceBus.ReplyToAddress -> nservicebus.reply_to_address
 Headers.NServiceBusVersion: NServiceBus.Version -> nservicebus.version
 Headers.ControlMessageHeader: NServiceBus.ControlMessage -> nservicebus.control_message
+Headers.InfrastructureMessage: NServiceBus.InfrastructureMessage -> nservicebus.infrastructure_message
 Headers.SagaType: NServiceBus.SagaType -> nservicebus.saga.saga_type
 Headers.OriginatingSagaId: NServiceBus.OriginatingSagaId -> nservicebus.originating_saga_id
 Headers.OriginatingSagaType: NServiceBus.OriginatingSagaType -> nservicebus.originating_saga_type

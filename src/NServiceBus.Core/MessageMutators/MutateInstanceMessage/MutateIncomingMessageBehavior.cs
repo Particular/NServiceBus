@@ -14,7 +14,7 @@ using Pipeline;
 class MutateIncomingMessageBehavior(HashSet<IMutateIncomingMessages> mutators)
     : IBehavior<IIncomingLogicalMessageContext, IIncomingLogicalMessageContext>
 {
-    public Task Invoke(IIncomingLogicalMessageContext context, Func<IIncomingLogicalMessageContext, Task> next) => hasIncomingMessageMutators && !context.IsControlMessage() ? InvokeIncomingMessageMutators(context, next) : next(context);
+    public Task Invoke(IIncomingLogicalMessageContext context, Func<IIncomingLogicalMessageContext, Task> next) => hasIncomingMessageMutators && !context.IsInfrastructureMessage() ? InvokeIncomingMessageMutators(context, next) : next(context);
 
     async Task InvokeIncomingMessageMutators(IIncomingLogicalMessageContext context, Func<IIncomingLogicalMessageContext, Task> next)
     {

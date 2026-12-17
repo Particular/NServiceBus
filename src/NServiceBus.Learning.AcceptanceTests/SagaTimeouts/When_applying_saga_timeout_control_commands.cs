@@ -115,6 +115,26 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
     }
 
     [Test]
+    public async Task A_business_message_with_the_infrastructure_header_on_the_main_queue_should_be_rejected_before_any_mutator_runs()
+    {
+        Requires.DelayedDelivery();
+
+        var context = await Scenario.Define<Context>(c => c.SendMarkedBusinessMessageToMainQueue = true)
+            .WithEndpoint<FakeTimeoutManagement>()
+            .WithEndpoint<ControlledEndpoint>(b => b.When(session => session.SendLocal(new StartSaga { CorrelationId = Guid.NewGuid() })).DoNotFailOnErrorMessages())
+            .Done(c => !c.FailedMessages.IsEmpty)
+            .Run();
+
+        var failure = context.FailedMessages.Values.Single().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure.Exception.Message, Does.Contain("control message"));
+            Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False);
+            Assert.That(context.MutatorSawControlMessage, Is.False, "The guard rejects the message before incoming mutators run");
+        }
+    }
+
+    [Test]
     public async Task A_control_command_with_an_invalid_body_should_go_to_the_error_queue_without_retries()
     {
         Requires.DelayedDelivery();
@@ -141,6 +161,7 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
         public bool Cancel { get; set; }
         public bool SendControlToMainQueue { get; set; }
         public bool SendBusinessMessageToControlQueue { get; set; }
+        public bool SendMarkedBusinessMessageToMainQueue { get; set; }
         public bool SendInvalidBody { get; set; }
         public ConcurrentQueue<string> LogicalMessageTypes { get; } = new();
         public bool MutatorSawControlMessage { get; set; }
@@ -203,14 +224,22 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
                     [Headers.EnclosedMessageTypes] = wireName,
                     [Headers.ContentType] = "application/vnd.particular.control+json",
                     ["NServiceBus.SagaTimeouts.Protocol"] = "saga-timeouts/1.0",
-                    ["NServiceBus.SagaTimeouts.Control"] = "true"
+                    ["NServiceBus.InfrastructureMessage"] = "true"
                 };
-                var destination = testContext.SendControlToMainQueue ? testContext.MainQueue : requested["controlQueue"]!.GetValue<string>();
+                var destination = testContext.SendControlToMainQueue || testContext.SendMarkedBusinessMessageToMainQueue ? testContext.MainQueue : requested["controlQueue"]!.GetValue<string>();
                 var body = testContext.SendInvalidBody ? "{ \"operationId\": " : common.ToJsonString();
+                if (testContext.SendMarkedBusinessMessageToMainQueue)
+                {
+                    // a business message that claims to be an infrastructure message, on the main queue
+                    headers[Headers.ContentType] = "application/json";
+                    headers[Headers.EnclosedMessageTypes] = typeof(StartSaga).FullName;
+                    body = "{}";
+                }
+
                 if (testContext.SendBusinessMessageToControlQueue)
                 {
                     // a business message, without the control marker, on the control queue
-                    headers.Remove("NServiceBus.SagaTimeouts.Control");
+                    headers.Remove("NServiceBus.InfrastructureMessage");
                     headers[Headers.ContentType] = "application/json";
                     headers[Headers.EnclosedMessageTypes] = typeof(StartSaga).FullName;
                     body = "{}";
@@ -259,7 +288,7 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
 
             void Record(Dictionary<string, string> headers)
             {
-                if (headers.ContainsKey("NServiceBus.SagaTimeouts.Control"))
+                if (headers.ContainsKey("NServiceBus.InfrastructureMessage"))
                 {
                     testContext.MutatorSawControlMessage = true;
                 }

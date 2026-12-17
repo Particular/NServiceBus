@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -19,7 +19,7 @@ sealed class SagaTimeoutControlGuardBehavior(string? controlReceiverName, ISagaT
     public async Task Invoke(ITransportReceiveContext context, Func<ITransportReceiveContext, Task> next)
     {
         var headers = context.Message.Headers;
-        var isControl = headers.TryGetValue(SagaTimeoutHeaders.Control, out var marker) && string.Equals(marker, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+        var isControl = headers.TryGetValue(Headers.InfrastructureMessage, out var marker) && string.Equals(marker, bool.TrueString, StringComparison.OrdinalIgnoreCase);
         var receivedOnControlQueue = controlReceiverName is not null && context.Extensions.TryGet<ReceivedByMainPipelineReceiver>(out var receiver) && receiver.Name == controlReceiverName;
 
         if (isControl != receivedOnControlQueue)

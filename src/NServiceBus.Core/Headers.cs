@@ -67,6 +67,12 @@ public static partial class Headers
     public const string ControlMessageHeader = "NServiceBus.ControlMessage";
 
     /// <summary>
+    /// Header that tells that the message was sent by Particular infrastructure, for example ServiceControl, and is not a business message.
+    /// Unlike <see cref="ControlMessageHeader"/>, which marks header-only messages such as subscriptions, an infrastructure message has a body and is handled by Core.
+    /// </summary>
+    public const string InfrastructureMessage = "NServiceBus.InfrastructureMessage";
+
+    /// <summary>
     /// Type of the saga that this message is targeted for.
     /// </summary>
     public const string SagaType = "NServiceBus.SagaType";

@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -35,6 +35,7 @@ static class ActivityDecorator
         { Headers.ReplyToAddress, ActivityTags.ReplyToAddress },
         { Headers.NServiceBusVersion, ActivityTags.NServiceBusVersion },
         { Headers.ControlMessageHeader, ActivityTags.ControlMessageHeader },
+        { Headers.InfrastructureMessage, ActivityTags.InfrastructureMessage },
         { Headers.SagaType, ActivityTags.SagaType },
         { Headers.OriginatingSagaId, ActivityTags.OriginatingSagaId },
         { Headers.OriginatingSagaType, ActivityTags.OriginatingSagaType },

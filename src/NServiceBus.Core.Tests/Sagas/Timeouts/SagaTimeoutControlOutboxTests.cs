@@ -108,7 +108,7 @@ public class SagaTimeoutControlOutboxTests
             [Headers.EnclosedMessageTypes] = "NServiceBus.SagaTimeouts.RescheduleTimeout",
             [Headers.ContentType] = "application/vnd.particular.control+json",
             ["NServiceBus.SagaTimeouts.Protocol"] = "saga-timeouts/1.0",
-            ["NServiceBus.SagaTimeouts.Control"] = "true",
+            ["NServiceBus.InfrastructureMessage"] = "true",
             ["NServiceBus.SagaTimeouts.Routing"] = "tenant-a"
         };
         var message = new OutgoingMessage(messageId, headers, Encoding.UTF8.GetBytes(body.ToJsonString()));

@@ -13,7 +13,7 @@ using Pipeline;
 class MutateIncomingTransportMessageBehavior(HashSet<IMutateIncomingTransportMessages> mutators)
     : IBehavior<IIncomingPhysicalMessageContext, IIncomingPhysicalMessageContext>
 {
-    public Task Invoke(IIncomingPhysicalMessageContext context, Func<IIncomingPhysicalMessageContext, Task> next) => hasIncomingTransportMessageMutators && !context.IsControlMessage() ? InvokeIncomingTransportMessagesMutators(context, next) : next(context);
+    public Task Invoke(IIncomingPhysicalMessageContext context, Func<IIncomingPhysicalMessageContext, Task> next) => hasIncomingTransportMessageMutators && !context.IsInfrastructureMessage() ? InvokeIncomingTransportMessagesMutators(context, next) : next(context);
 
     async Task InvokeIncomingTransportMessagesMutators(IIncomingPhysicalMessageContext context, Func<IIncomingPhysicalMessageContext, Task> next)
     {
