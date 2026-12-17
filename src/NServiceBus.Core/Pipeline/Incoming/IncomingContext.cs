@@ -19,8 +19,6 @@ abstract class IncomingContext : BehaviorContext, IIncomingContext
         MessageHeaders = headers;
     }
 
-    MessageOperations MessageOperations => Extensions.Get<MessageOperations>();
-
     public string MessageId { get; }
 
     public string ReplyToAddress { get; }

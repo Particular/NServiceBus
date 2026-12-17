@@ -22,6 +22,8 @@ class OutgoingLogicalMessageContext : OutgoingContext, IOutgoingLogicalMessageCo
 
     public OutgoingLogicalMessage Message { get; private set; }
 
+    internal bool SkipSerialization { get; set; }
+
     public IReadOnlyCollection<RoutingStrategy> RoutingStrategies { get; }
 
     [PreObsolete("https://github.com/Particular/NServiceBus/issues/7906",

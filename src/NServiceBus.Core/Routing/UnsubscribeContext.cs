@@ -14,10 +14,12 @@ class UnsubscribeContext : BehaviorContext, IUnsubscribeContext
         ArgumentNullException.ThrowIfNull(extensions);
 
         Merge(extensions);
-        Set(ExtendableOptions.OperationPropertiesKey, extensions);
+        OperationProperties = extensions;
 
         EventType = eventType;
     }
 
     public Type EventType { get; }
+
+    public ContextBag OperationProperties { get; }
 }

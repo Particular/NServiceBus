@@ -32,26 +32,26 @@ public static class ExtendableOptionsExtensions
     /// <summary>
     /// Get readonly access to the <see cref="ContextBag"/> used by the <see cref="ExtendableOptions"/> to capture any operation properties.
     /// </summary>
-    public static IReadOnlyContextBag GetOperationProperties(this IOutgoingContext behaviorContext) => GetOperationPropertiesInternal(behaviorContext);
+    public static IReadOnlyContextBag GetOperationProperties(this IOutgoingContext behaviorContext) => GetOperationProperties(behaviorContext, (behaviorContext as OutgoingContext)?.OperationProperties);
 
     /// <summary>
     /// Get readonly access to the <see cref="ContextBag"/> used by the <see cref="ExtendableOptions"/> to capture any operation properties.
     /// </summary>
-    public static IReadOnlyContextBag GetOperationProperties(this IUnsubscribeContext behaviorContext) => GetOperationPropertiesInternal(behaviorContext);
+    public static IReadOnlyContextBag GetOperationProperties(this IUnsubscribeContext behaviorContext) => GetOperationProperties(behaviorContext, (behaviorContext as UnsubscribeContext)?.OperationProperties);
 
     /// <summary>
     /// Get readonly access to the <see cref="ContextBag"/> used by the <see cref="ExtendableOptions"/> to capture any operation properties.
     /// </summary>
-    public static IReadOnlyContextBag GetOperationProperties(this ISubscribeContext behaviorContext) => GetOperationPropertiesInternal(behaviorContext);
+    public static IReadOnlyContextBag GetOperationProperties(this ISubscribeContext behaviorContext) => GetOperationProperties(behaviorContext, (behaviorContext as SubscribeContext)?.OperationProperties);
 
     /// <summary>
     /// Get readonly access to the <see cref="ContextBag"/> used by the <see cref="ExtendableOptions"/> to capture any operation properties.
     /// </summary>
-    public static IReadOnlyContextBag GetOperationProperties(this IRoutingContext behaviorContext) => GetOperationPropertiesInternal(behaviorContext);
+    public static IReadOnlyContextBag GetOperationProperties(this IRoutingContext behaviorContext) => GetOperationProperties(behaviorContext, (behaviorContext as OutgoingContext)?.OperationProperties);
 
-    static ContextBag GetOperationPropertiesInternal(this IBehaviorContext behaviorContext)
+    static ContextBag GetOperationProperties(IBehaviorContext behaviorContext, ContextBag? operationProperties)
     {
         ArgumentNullException.ThrowIfNull(behaviorContext);
-        return behaviorContext.Extensions.TryGet(ExtendableOptions.OperationPropertiesKey, out ContextBag? context) ? context : behaviorContext.Extensions; // fallback behavior, e.g. when invoking the outgoing pipeline without using MessageOperation API.
+        return operationProperties ?? behaviorContext.Extensions; // fallback behavior, e.g. when invoking the outgoing pipeline without using MessageOperation API.
     }
 }

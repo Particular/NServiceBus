@@ -22,6 +22,12 @@ public static class SerializationContextExtensions
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        if (context is OutgoingLogicalMessageContext coreContext)
+        {
+            coreContext.SkipSerialization = true;
+            return;
+        }
+
         // Prefix the setting key with the current message id to prevent the setting from leaking to nested send operations for different messages
         context.Extensions.Set($"{context.MessageId}:MessageSerialization.Skip", true);
     }
@@ -32,6 +38,12 @@ public static class SerializationContextExtensions
     public static bool ShouldSkipSerialization(this IOutgoingLogicalMessageContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        if (context is OutgoingLogicalMessageContext coreContext)
+        {
+            return coreContext.SkipSerialization;
+        }
+
         if (context.Extensions.TryGet($"{context.MessageId}:MessageSerialization.Skip", out bool shouldSkipSerialization))
         {
             return shouldSkipSerialization;

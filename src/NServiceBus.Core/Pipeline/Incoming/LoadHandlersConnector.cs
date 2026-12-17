@@ -23,7 +23,10 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
     {
         ValidateTransactionMode(context);
 
-        var storageSession = context.Builder.GetService<ICompletableSynchronizedStorageSession>()
+        // Builder is a keyed lookup up the parent chain, so read it once and not once per handler.
+        var builder = context.Builder;
+
+        var storageSession = builder.GetService<ICompletableSynchronizedStorageSession>()
                              ?? NoOpCompletableSynchronizedStorageSession.Instance;
 
         await using (storageSession.ConfigureAwait(false))
@@ -52,7 +55,7 @@ class LoadHandlersConnector(MessageHandlerRegistry messageHandlerRegistry, IActi
 
             foreach (var messageHandler in handlersToInvoke)
             {
-                messageHandler.Initialize(context.Builder);
+                messageHandler.Initialize(builder);
 
                 var handlingContext = this.CreateInvokeHandlerContext(messageHandler, storageSession, context);
 
