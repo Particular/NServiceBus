@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Particular.Obsoletes;
 using Pipeline;
 using Settings;
+using Support;
 
 /// <summary>
 /// Configuration used to create an endpoint instance.
@@ -126,7 +127,7 @@ public class EndpointConfiguration : ExposeSettings
     {
         Settings.SetDefault(conventionsBuilder.Conventions);
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             InvokeDiscoveredInitializers(availableTypes);
         }
@@ -180,7 +181,7 @@ public class EndpointConfiguration : ExposeSettings
 
     static IMessageMapper CreateDefaultMessageMapper()
     {
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {

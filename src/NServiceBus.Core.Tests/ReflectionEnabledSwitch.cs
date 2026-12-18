@@ -1,13 +1,14 @@
 namespace NServiceBus.Core.Tests;
 
 using System;
+using Support;
 
 // Tests that use this helper must be [NonParallelizable] because the switch is process-wide.
 static class ReflectionEnabledSwitch
 {
     public static IDisposable Set(bool isEnabled)
     {
-        AppContext.SetSwitch(AppContextSwitches.ReflectionEnabledSwitchName, isEnabled);
+        AppContext.SetSwitch(RuntimeEnvironment.ReflectionEnabledSwitchName, isEnabled);
         return new Restore();
     }
 
@@ -18,6 +19,6 @@ static class ReflectionEnabledSwitch
 
     sealed class Restore : IDisposable
     {
-        public void Dispose() => AppContext.SetSwitch(AppContextSwitches.ReflectionEnabledSwitchName, true);
+        public void Dispose() => AppContext.SetSwitch(RuntimeEnvironment.ReflectionEnabledSwitchName, true);
     }
 }

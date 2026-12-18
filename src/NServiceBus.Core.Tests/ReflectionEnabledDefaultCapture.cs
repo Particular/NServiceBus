@@ -1,6 +1,7 @@
 using System;
 using NServiceBus;
 using NServiceBus.Core.Tests;
+using NServiceBus.Support;
 using NUnit.Framework;
 
 #pragma warning disable CA1050 // Outside any namespace so NUnit runs it before every fixture in the assembly.
@@ -11,7 +12,7 @@ public class ReflectionEnabledDefaultCapture
     [OneTimeSetUp]
     public void Capture()
     {
-        ReflectionEnabledSwitch.WasSetBeforeTests = AppContext.TryGetSwitch(AppContextSwitches.ReflectionEnabledSwitchName, out _);
-        ReflectionEnabledSwitch.IsEnabledBeforeTests = AppContextSwitches.IsReflectionEnabled;
+        ReflectionEnabledSwitch.WasSetBeforeTests = AppContext.TryGetSwitch(RuntimeEnvironment.ReflectionEnabledSwitchName, out _);
+        ReflectionEnabledSwitch.IsEnabledBeforeTests = RuntimeEnvironment.IsReflectionEnabled;
     }
 }

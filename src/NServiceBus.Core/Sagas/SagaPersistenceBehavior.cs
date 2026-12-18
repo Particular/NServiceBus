@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Logging;
 using Pipeline;
 using Sagas;
+using Support;
 
 class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdGenerator, SagaMetadataCollection sagaMetadataCollection, IServiceProvider serviceProvider, PipelineMetrics pipelineMetrics)
     : IBehavior<IInvokeHandlerContext, IInvokeHandlerContext>
@@ -174,7 +175,7 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
     // Synchronous because ILLink does not reliably remove guarded branches inside async state machines.
     internal static Type LoadSagaTypeFromHeader(string sagaTypeName)
     {
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             return LoadSagaType(sagaTypeName);
         }

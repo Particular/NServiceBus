@@ -3,7 +3,6 @@
 namespace NServiceBus;
 
 using System;
-using System.Diagnostics.CodeAnalysis;
 using Particular.Obsoletes;
 
 static class AppContextSwitches
@@ -47,15 +46,4 @@ static class AppContextSwitches
     }
 
     internal static void ResetUseV2DeterministicGuid() => cachedUseV2DeterministicGuid = SwitchState.Unchecked;
-
-    // See docs/trimming-and-aot.md#reflection-based-features for what the switch gates.
-    public const string ReflectionEnabledSwitchName = "NServiceBus.IsReflectionEnabled";
-
-    // Guard with this property alone and nest other checks; see docs/trimming-and-aot.md.
-    [FeatureSwitchDefinition(ReflectionEnabledSwitchName)]
-    [FeatureGuard(typeof(RequiresUnreferencedCodeAttribute))]
-#pragma warning disable IL4000 // NServiceBus.targets turns the switch off for trimmed and Native AOT publishing.
-    public static bool IsReflectionEnabled =>
-        !AppContext.TryGetSwitch(ReflectionEnabledSwitchName, out var isEnabled) || isEnabled;
-#pragma warning restore IL4000
 }

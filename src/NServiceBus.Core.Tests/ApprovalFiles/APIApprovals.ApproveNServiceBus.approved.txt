@@ -2714,6 +2714,10 @@ namespace NServiceBus.Support
 {
     public static class RuntimeEnvironment
     {
+        public const string ReflectionEnabledSwitchName = "NServiceBus.IsReflectionEnabled";
+        [System.Diagnostics.CodeAnalysis.FeatureGuard(typeof(System.Diagnostics.CodeAnalysis.RequiresUnreferencedCodeAttribute))]
+        [System.Diagnostics.CodeAnalysis.FeatureSwitchDefinition("NServiceBus.IsReflectionEnabled")]
+        public static bool IsReflectionEnabled { get; }
         public static string MachineName { get; }
     }
 }

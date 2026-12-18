@@ -1,6 +1,7 @@
 namespace NServiceBus.Core.Tests.Host;
 
 using NUnit.Framework;
+using Support;
 
 [TestFixture]
 [NonParallelizable]
@@ -21,7 +22,7 @@ public class AppContextSwitchesTests
     {
         using (ReflectionEnabledSwitch.Set(true))
         {
-            Assert.That(AppContextSwitches.IsReflectionEnabled, Is.True);
+            Assert.That(RuntimeEnvironment.IsReflectionEnabled, Is.True);
         }
     }
 
@@ -30,7 +31,7 @@ public class AppContextSwitchesTests
     {
         using (ReflectionEnabledSwitch.Set(false))
         {
-            Assert.That(AppContextSwitches.IsReflectionEnabled, Is.False);
+            Assert.That(RuntimeEnvironment.IsReflectionEnabled, Is.False);
         }
     }
 }
