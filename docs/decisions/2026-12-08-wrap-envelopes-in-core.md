@@ -50,7 +50,7 @@ Every CloudEvents protocol binding that defines both content modes says that "th
 
 The binding follows from the protocol, and it defines what binary mode looks like: the attribute prefix, how values are encoded, and where `datacontenttype` goes. HTTP percent-encodes `ce-` header values, AMQP uses native AMQP types or canonical strings, and the Google Pub/Sub binding uses canonical strings without percent-encoding. Some protocols carry only structured mode, such as NATS before 2.2 and MQTT 3.1.1. CloudEvents defines no binding for Amazon SQS or for a SQL table.
 
-In NServiceBus, the transport's mapping of string headers to native metadata determines the binding. `TransportDefinition` reports delayed delivery, publish/subscribe, time to be received, and transaction modes, and nothing about that mapping ([code](../../src/NServiceBus.Core/Transports/TransportDefinition.cs)).
+In NServiceBus, the transport's mapping of string headers to native metadata determines the binding. `TransportDefinition` reports delayed delivery, publish/subscribe, time to be received, and transaction modes, and nothing about that mapping.
 
 The content mode is therefore a choice for the sender, and the binding is not. Structured mode puts the whole event in the body, and every transport carries the body unchanged, so structured mode needs nothing from the transport. Binary mode exists only where the transport maps headers to a binding, and that mapping decides whether binary mode follows the AMQP, HTTP, or another binding.
 
