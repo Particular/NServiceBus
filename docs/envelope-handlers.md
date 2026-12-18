@@ -43,7 +43,7 @@ Core keeps the transport's `ReceiveProperties` on the unwrapped message.
 An envelope handler that recognizes its format from the body alone also sees the regular NServiceBus messages that the endpoint receives, such as its own `SendLocal` messages, saga timeouts, and delayed retries. Use `NServiceBus.Version` to tell them apart:
 
 - Core sets `NServiceBus.Version` on every message that passes through its outgoing pipeline, when the header is missing, and on the subscribe and unsubscribe messages it sends ([code](../src/NServiceBus.Core/Pipeline/Outgoing/AttachSenderRelatedInfoOnMessageBehavior.cs)). Audit copies, delayed retries, and error queue copies keep the header of the message they copy.
-- Do not use `NServiceBus.EnclosedMessageTypes` for this. Transports can set it for messages from native producers when they map native metadata, for example from a message type property. See [The NServiceBus.EnclosedMessageTypes header](enclosed-message-types.md#who-writes-the-header).
+- Do not use `NServiceBus.EnclosedMessageTypes` for this. Transports can set it for messages from native producers, from native metadata such as a message type property, so that Core knows which type to deserialize the body into. See [The NServiceBus.EnclosedMessageTypes header](enclosed-message-types.md#who-writes-the-header).
 
 A producer outside NServiceBus can still copy `NServiceBus.Version`, for example when it forwards NServiceBus headers.
 

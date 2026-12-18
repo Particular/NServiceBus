@@ -14,7 +14,7 @@ MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyT
 
 ## Who writes the header
 
-Core writes the header on every message it serializes, as described above. Native producers and envelope handlers can set it as well. Transports can also set it for a message from a native producer when they map native metadata to it, for example from a message type property, so the presence of the header does not show that NServiceBus sent the message.
+Core writes the header on every message it serializes, as described above. Native producers and envelope handlers can set it as well. Transports can also set it for a message from a native producer, from native metadata such as a message type property, so that Core knows which type to deserialize the body into. The presence of the header therefore does not show that NServiceBus sent the message.
 
 ## How Core reads the header
 
