@@ -42,6 +42,7 @@ These pages describe what core expects from, and guarantees to, transports, pers
 ## Guidelines
 
 - [Generated code](guidelines/generated-code.md) — applies to every change to source text emitted by the generators and interceptors in `src/NServiceBus.Core.Analyzer`: qualify every type and namespace reference with `global::`
+- [Public wording](guidelines/public-wording.md) — applies to every change under `src/` that adds or edits user-visible text: write "NServiceBus", not "Core", outside regular comments and constants that contain `NServiceBus.Core`
 
 ## Decisions and rationale
 

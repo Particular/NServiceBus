@@ -11,7 +11,7 @@ using System.Runtime.CompilerServices;
 /// A trimming/AOT-safe <see cref="IMessageMapper" /> that does not rely on dynamic code generation.
 /// </summary>
 /// <remarks>
-/// Core uses this mapper when its reflection-based features are disabled, which is the default for trimmed and
+/// NServiceBus uses this mapper when its reflection-based features are disabled, which is the default for trimmed and
 /// Native AOT applications, or when the runtime does not support dynamic code. Interface-based messages require a
 /// generated concrete proxy, and this mapper does not generate proxies. This mapper maps types as identity
 /// (concrete types stay as-is), does not map type names to types, and instantiates concrete types directly
@@ -43,7 +43,7 @@ public sealed class TrimmingSafeMessageMapper : IMessageMapper
         if (t.IsInterface || t.IsAbstract)
         {
             throw new NotSupportedException(
-                $"Mapping interface or abstract type '{t.FullName}' to a concrete implementation is not supported by the trimming-safe message mapper, because it does not generate proxies. Core uses this mapper when its reflection-based features are disabled, for example under trimming or Native AOT. " +
+                $"Mapping interface or abstract type '{t.FullName}' to a concrete implementation is not supported by the trimming-safe message mapper, because it does not generate proxies. NServiceBus uses this mapper when its reflection-based features are disabled, for example under trimming or Native AOT. " +
                 "Publish a concrete type that implements the interface instead of the interface itself so it can be deserialized directly.");
         }
 
@@ -83,7 +83,7 @@ public sealed class TrimmingSafeMessageMapper : IMessageMapper
         if (t.IsInterface || t.IsAbstract)
         {
             throw new NotSupportedException(
-                $"Creating an instance of interface or abstract type '{t.FullName}' is not supported by the trimming-safe message mapper, because it does not generate proxies. Core uses this mapper when its reflection-based features are disabled, for example under trimming or Native AOT. " +
+                $"Creating an instance of interface or abstract type '{t.FullName}' is not supported by the trimming-safe message mapper, because it does not generate proxies. NServiceBus uses this mapper when its reflection-based features are disabled, for example under trimming or Native AOT. " +
                 "Use concrete message types instead of interface-based messages in these scenarios.");
         }
 
