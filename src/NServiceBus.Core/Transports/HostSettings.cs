@@ -72,7 +72,7 @@ public class HostSettings(string name, string hostDisplayName, StartupDiagnostic
     /// </summary>
     /// <remarks>
     /// When hosted in an NServiceBus endpoint, this flag reflects whether <see cref="InstallConfigExtensions.EnableInstallers"/> or <see cref="ServiceCollectionExtensions.AddNServiceBusInstallers"/> was called.
-    /// It does not cover subscriptions. Core calls <see cref="ISubscriptionManager"/> whether or not this flag is set.
+    /// It does not cover subscriptions. NServiceBus calls <see cref="ISubscriptionManager"/> whether or not this flag is set.
     /// </remarks>
     public bool SetupInfrastructure { get; } = setupInfrastructure;
 }

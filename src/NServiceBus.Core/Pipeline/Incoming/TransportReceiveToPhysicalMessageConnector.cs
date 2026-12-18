@@ -225,7 +225,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
 
         [DoesNotReturn]
         static void ThrowUnregisteredEventType(string eventType) =>
-            throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because Core's reflection-based features are disabled. Register the event type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.");
+            throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because NServiceBus's reflection-based features are disabled. Register the event type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.");
     }
 
     [RequiresUnreferencedCode("Loading an event type by name requires its interfaces to be preserved.")]

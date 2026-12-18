@@ -150,7 +150,7 @@ public partial class MessageMetadataRegistry
                 return RegisterMessageTypeCore(messageType);
             }
 
-            Logger.WarnFormat("Message header '{0}' was mapped to type '{1}' but that type was not found in the message registry. Core's reflection-based features are disabled, so register the message type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'. ", messageTypeIdentifier, messageType.FullName);
+            Logger.WarnFormat("Message header '{0}' was mapped to type '{1}' but that type was not found in the message registry. NServiceBus's reflection-based features are disabled, so register the message type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'. ", messageTypeIdentifier, messageType.FullName);
             return null;
         }
 
@@ -386,7 +386,7 @@ public partial class MessageMetadataRegistry
     }
 
     static Exception CreateMissingHierarchyException(Type messageType) =>
-        new($"Could not find metadata for '{messageType.FullName}' because Core's reflection-based features are disabled, which is the default for trimmed and Native AOT applications. Core cannot infer the message hierarchy at runtime.{Environment.NewLine}Ensure one of the following registration paths is used:{Environment.NewLine}1. Register the message type with its hierarchy before the endpoint starts: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.{Environment.NewLine}2. If '{messageType.FullName}' is handled by a handler or saga, register the handler or saga with 'AddHandler<T>()' or 'AddSaga<T>()' in code that the NServiceBus source generator intercepts.{Environment.NewLine}In either case, ensure '{messageType.FullName}' implements either 'IMessage', 'IEvent' or 'ICommand' or alternatively, if you don't want to implement an interface, you can use 'Unobtrusive Mode'.{Environment.NewLine}To enable Core's reflection-based features and accept the trim warnings they report at publish, set the 'NServiceBusReflectionEnabled' MSBuild property to 'true'.");
+        new($"Could not find metadata for '{messageType.FullName}' because NServiceBus's reflection-based features are disabled, which is the default for trimmed and Native AOT applications. NServiceBus cannot infer the message hierarchy at runtime.{Environment.NewLine}Ensure one of the following registration paths is used:{Environment.NewLine}1. Register the message type with its hierarchy before the endpoint starts: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.{Environment.NewLine}2. If '{messageType.FullName}' is handled by a handler or saga, register the handler or saga with 'AddHandler<T>()' or 'AddSaga<T>()' in code that the NServiceBus source generator intercepts.{Environment.NewLine}In either case, ensure '{messageType.FullName}' implements either 'IMessage', 'IEvent' or 'ICommand' or alternatively, if you don't want to implement an interface, you can use 'Unobtrusive Mode'.{Environment.NewLine}To enable NServiceBus's reflection-based features and accept the trim warnings they report at publish, set the 'NServiceBusReflectionEnabled' MSBuild property to 'true'.");
 
     static void LogGenericMessageTypeWarning(Type messageType)
     {
