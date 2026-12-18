@@ -178,7 +178,7 @@ public partial class MessageMetadataRegistry
     {
         if (!initialized)
         {
-            preRegisteredMessagesWithHierarchy.Add(new PreRegisteredHierarchy { MessageType = messageType, Hierarchy = parentMessages });
+            preRegisteredMessagesWithHierarchy.Add(new PreRegisteredHierarchy(messageType, parentMessages));
         }
         else
         {
@@ -417,22 +417,13 @@ public partial class MessageMetadataRegistry
     static readonly ILog Logger = LogManager.GetLogger<MessageMetadataRegistry>();
 
     // These wrappers keep the type's annotation when it is stored in collections, where the linker would lose it.
-    readonly record struct PreRegisteredHierarchy
-    {
-        [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
-        public Type MessageType { get; init; }
-
-        public IEnumerable<Type> Hierarchy { get; init; }
-    }
+    readonly record struct PreRegisteredHierarchy(
+        [property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type MessageType,
+        IEnumerable<Type> Hierarchy);
 
     // An entry without a type marks an assembly-qualified name that distinct types share.
-    readonly record struct RoutingType
-    {
-        [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
-        public Type Type { get; init; }
-
-        public string AmbiguousFullName { get; init; }
-
-        public string AmbiguousAssemblyName { get; init; }
-    }
+    readonly record struct RoutingType(
+        [property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type Type,
+        string AmbiguousFullName,
+        string AmbiguousAssemblyName);
 }
