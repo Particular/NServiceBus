@@ -167,6 +167,10 @@ public class TrimmedEndpointTests
         };
         // The warning checks parse the English diagnostic text.
         startInfo.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en-US";
+        // Build servers started by the publish inherit the redirected pipes and would block reading them to the end.
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        startInfo.Environment["UseSharedCompilation"] = "false";
 
         using var process = Process.Start(startInfo)!;
 
