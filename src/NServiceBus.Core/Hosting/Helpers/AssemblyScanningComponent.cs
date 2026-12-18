@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Hosting.Helpers;
 using Settings;
+using Support;
 
 class AssemblyScanningComponent
 {
@@ -18,7 +19,7 @@ class AssemblyScanningComponent
             return new AssemblyScanningComponent([]);
         }
 
-        if (!AppContextSwitches.IsReflectionEnabled)
+        if (!RuntimeEnvironment.IsReflectionEnabled)
         {
             throw new Exception("Assembly scanning requires NServiceBus's reflection-based features, which are disabled by default when an application is published with trimming or Native AOT. Disable assembly scanning with 'endpointConfiguration.AssemblyScanner().Disable = true' and register handlers, sagas, and message types with 'AddHandler<THandler>()', 'AddSaga<TSaga>()', and 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts. Alternatively, in a trimmed application that supports dynamic code, set the 'NServiceBusReflectionEnabled' MSBuild property to 'true' to enable assembly scanning. The publish then reports trim warnings, and the assemblies that contain handlers, sagas, and message types must be rooted, for example with a 'TrimmerRootAssembly' item, so that trimming keeps them. Native AOT applications cannot use assembly scanning.");
         }

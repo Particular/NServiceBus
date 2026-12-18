@@ -10,6 +10,7 @@ using MessageInterfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Pipeline;
 using Settings;
+using Support;
 using Unicast.Messages;
 
 class EndpointCreator
@@ -45,7 +46,7 @@ class EndpointCreator
 
         var installerSettings = settings.Get<InstallerComponent.Settings>();
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             installerSettings.AddScannedInstallers(availableTypes);
         }
@@ -66,7 +67,7 @@ class EndpointCreator
     {
         var receiveSettings = settings.Get<ReceiveComponent.Settings>();
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {
@@ -113,7 +114,7 @@ class EndpointCreator
 
         // This needs to happen here to make sure that features enabled state is present in settings so both
         // IWantToRunBeforeConfigurationIsFinalized implementations and transports can check access it
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             featureSettings.AddScannedTypes(hostingConfiguration.AvailableTypes);
         }
@@ -130,7 +131,7 @@ class EndpointCreator
 
         var sagaSettings = settings.Get<SagaComponent.Settings>();
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {
@@ -198,7 +199,7 @@ class EndpointCreator
 
     void ConfigureMessageTypes(IEnumerable<Type> messageTypesHandled)
     {
-        var allowDynamicTypeLoading = settings.IsDynamicTypeLoadingEnabled() && AppContextSwitches.IsReflectionEnabled;
+        var allowDynamicTypeLoading = settings.IsDynamicTypeLoadingEnabled() && RuntimeEnvironment.IsReflectionEnabled;
         var messageMetadataRegistry = settings.GetOrCreate<MessageMetadataRegistry>();
         messageMetadataRegistry.Initialize(conventions.IsMessageType, allowDynamicTypeLoading);
 

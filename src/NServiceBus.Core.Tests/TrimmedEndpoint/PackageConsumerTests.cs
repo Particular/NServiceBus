@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using Support;
 
 [TestFixture]
 public partial class PackageConsumerTests
@@ -194,7 +195,7 @@ public partial class PackageConsumerTests
         Assert.That(File.Exists(runtimeConfigPath), Is.True, "Published consumer has no runtimeconfig.json.");
         using var runtimeConfig = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(runtimeConfigPath, cancellationToken));
         var configProperties = runtimeConfig.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
-        Assert.That(configProperties.TryGetProperty(AppContextSwitches.ReflectionEnabledSwitchName, out var switchValue), Is.True, "NServiceBus.IsReflectionEnabled switch missing from runtimeconfig.json.");
+        Assert.That(configProperties.TryGetProperty(RuntimeEnvironment.ReflectionEnabledSwitchName, out var switchValue), Is.True, "NServiceBus.IsReflectionEnabled switch missing from runtimeconfig.json.");
         return switchValue.GetBoolean();
     }
 

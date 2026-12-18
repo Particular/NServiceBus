@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Outbox;
 using Pipeline;
 using Routing;
+using Support;
 using Transport;
 using Unicast.Messages;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
@@ -215,7 +216,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
             return registeredType;
         }
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             return LoadEventType(eventType);
         }

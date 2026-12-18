@@ -6,7 +6,7 @@ using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using FastExpressionCompiler;
 using Sagas;
-
+using Support;
 
 sealed class ExpressionBasedMessagePropertyAccessor<TMessage> : MessagePropertyAccessor<TMessage>
 {
@@ -17,7 +17,7 @@ sealed class ExpressionBasedMessagePropertyAccessor<TMessage> : MessagePropertyA
 
     static Func<TMessage, object?> Compile(Expression<Func<TMessage, object?>> propertyExpression)
     {
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {

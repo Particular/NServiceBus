@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using FastExpressionCompiler;
 using Sagas;
+using Support;
 
 sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo propertyInfo) : CorrelationPropertyAccessor
     where TSagaData : IContainSagaData
@@ -25,7 +26,7 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
         var convert = Expression.Convert(property, typeof(object));
         var lambda = Expression.Lambda<Func<TSagaData, object?>>(convert, instance);
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {
@@ -45,7 +46,7 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
         var assign = Expression.Assign(property, convert);
         var lambda = Expression.Lambda<Action<TSagaData, object?>>(assign, instance, value);
 
-        if (AppContextSwitches.IsReflectionEnabled)
+        if (RuntimeEnvironment.IsReflectionEnabled)
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {

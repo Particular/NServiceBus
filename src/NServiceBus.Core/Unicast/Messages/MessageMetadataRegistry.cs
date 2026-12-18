@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Logging;
 using NServiceBus;
+using Support;
 
 /// <summary>
 /// Cache of message metadata.
@@ -101,7 +102,7 @@ public partial class MessageMetadataRegistry
 
         if (!cacheHit)
         {
-            if (AppContextSwitches.IsReflectionEnabled)
+            if (RuntimeEnvironment.IsReflectionEnabled)
             {
                 messageType = GetType(messageTypeIdentifier);
             }
@@ -145,7 +146,7 @@ public partial class MessageMetadataRegistry
 
         if (isMessageType(messageType))
         {
-            if (AppContextSwitches.IsReflectionEnabled)
+            if (RuntimeEnvironment.IsReflectionEnabled)
             {
                 return RegisterMessageTypeCore(messageType);
             }
@@ -368,7 +369,7 @@ public partial class MessageMetadataRegistry
         }
 
         // The guard lives here so bare registrations are also rejected during Initialize.
-        if (!AppContextSwitches.IsReflectionEnabled)
+        if (!RuntimeEnvironment.IsReflectionEnabled)
         {
             throw CreateMissingHierarchyException(messageType);
         }
