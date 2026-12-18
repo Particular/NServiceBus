@@ -12,6 +12,10 @@ MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyT
 
 `MessageMetadata` builds the value once per message type, and `SerializeMessageConnector` writes it.
 
+## Who writes the header
+
+Core writes the header on every message it serializes, as described above. Native producers and envelope handlers can set it as well. Transports can also set it for a message from a native producer when they map native metadata to it, for example from a message type property, so the presence of the header does not show that NServiceBus sent the message.
+
 ## How Core reads the header
 
 `DeserializeMessageConnector` reads the header for every incoming message that is not a control message. It skips a message with an empty body unless the deserializer selected by `NServiceBus.ContentType` sets `IMessageSerializer.SupportsZeroLengthMessages`. For the messages it does not skip:
