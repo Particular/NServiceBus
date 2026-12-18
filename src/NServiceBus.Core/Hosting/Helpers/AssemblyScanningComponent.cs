@@ -56,7 +56,7 @@ class AssemblyScanningComponent
         return new AssemblyScanningComponent(availableTypes);
     }
 
-    [RequiresUnreferencedCode("Assembly scanning loads assemblies and types that trimming cannot preserve.")]
+    [RequiresUnreferencedCode("Assembly scanning cannot dynamically load the correct assemblies and types when trimming is enabled.")]
     static AssemblyScannerResults ScanAssemblies(AssemblyScannerConfiguration assemblyScannerSettings)
     {
         var directoryToScan = AppDomain.CurrentDomain.RelativeSearchPath ?? AppDomain.CurrentDomain.BaseDirectory;
