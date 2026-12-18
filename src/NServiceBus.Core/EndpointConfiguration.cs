@@ -180,9 +180,12 @@ public class EndpointConfiguration : ExposeSettings
 
     static IMessageMapper CreateDefaultMessageMapper()
     {
-        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        if (AppContextSwitches.IsReflectionEnabled)
         {
-            return new MessageMapper();
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return new MessageMapper();
+            }
         }
 
         return new TrimmingSafeMessageMapper();

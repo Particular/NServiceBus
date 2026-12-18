@@ -17,9 +17,12 @@ sealed class ExpressionBasedMessagePropertyAccessor<TMessage> : MessagePropertyA
 
     static Func<TMessage, object?> Compile(Expression<Func<TMessage, object?>> propertyExpression)
     {
-        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        if (AppContextSwitches.IsReflectionEnabled)
         {
-            return propertyExpression.CompileFast();
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return propertyExpression.CompileFast();
+            }
         }
 
         return propertyExpression.Compile();

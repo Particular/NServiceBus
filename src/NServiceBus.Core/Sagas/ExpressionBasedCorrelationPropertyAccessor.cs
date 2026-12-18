@@ -25,9 +25,12 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
         var convert = Expression.Convert(property, typeof(object));
         var lambda = Expression.Lambda<Func<TSagaData, object?>>(convert, instance);
 
-        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        if (AppContextSwitches.IsReflectionEnabled)
         {
-            return lambda.CompileFast();
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return lambda.CompileFast();
+            }
         }
 
         return lambda.Compile();
@@ -42,9 +45,12 @@ sealed class ExpressionBasedCorrelationPropertyAccessor<TSagaData>(PropertyInfo 
         var assign = Expression.Assign(property, convert);
         var lambda = Expression.Lambda<Action<TSagaData, object?>>(assign, instance, value);
 
-        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        if (AppContextSwitches.IsReflectionEnabled)
         {
-            return lambda.CompileFast();
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return lambda.CompileFast();
+            }
         }
 
         return lambda.Compile();

@@ -44,7 +44,7 @@ All test publishes set `TrimmerSingleWarn=false` to report individual diagnostic
 
 Core enables reflection by default when the runtime switch `NServiceBus.IsReflectionEnabled` is unset. For executables published with `PublishTrimmed` or `PublishAot`, `NServiceBus.targets` sets the switch to `false` unless the project explicitly sets `NServiceBusReflectionEnabled`.
 
-The targets mark the switch with `Trim="true"`. ILLink and the Native AOT compiler treat it as a constant and remove the guarded code when it is `false`. The [decision record](decisions/2026-12-16-one-feature-switch-for-reflection-based-features.md) explains why Core uses one switch.
+The targets mark the switch with `Trim="true"`. ILLink and the Native AOT compiler treat it as a constant and remove the guarded code when it is `false`. They remove it only for guard shapes they recognize: an `if` on the switch alone, or an early `throw` or `return`. Code that also needs dynamic code checks `RuntimeFeature.IsDynamicCodeSupported` in a nested `if`, because the tools do not reliably remove branches guarded by `&&` with another condition ([feature checks](https://github.com/dotnet/runtime/blob/main/docs/design/tools/illink/feature-checks.md)). The [decision record](decisions/2026-12-16-one-feature-switch-for-reflection-based-features.md) explains why Core uses one switch.
 
 With reflection disabled:
 

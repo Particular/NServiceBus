@@ -66,9 +66,12 @@ class EndpointCreator
     {
         var receiveSettings = settings.Get<ReceiveComponent.Settings>();
 
-        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        if (AppContextSwitches.IsReflectionEnabled)
         {
-            receiveSettings.MessageHandlerRegistry.AddScannedHandlers(hostingConfiguration.AvailableTypes);
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                receiveSettings.MessageHandlerRegistry.AddScannedHandlers(hostingConfiguration.AvailableTypes);
+            }
         }
 
         ConfigureMessageTypes(receiveSettings.MessageHandlerRegistry.GetMessageTypes());
@@ -127,9 +130,12 @@ class EndpointCreator
 
         var sagaSettings = settings.Get<SagaComponent.Settings>();
 
-        if (AppContextSwitches.IsReflectionEnabled && RuntimeFeature.IsDynamicCodeSupported)
+        if (AppContextSwitches.IsReflectionEnabled)
         {
-            sagaSettings.AddDiscoveredSagas(hostingConfiguration.AvailableTypes);
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                sagaSettings.AddDiscoveredSagas(hostingConfiguration.AvailableTypes);
+            }
         }
 
         SagaComponent.Configure(sagaSettings, hostingConfiguration.PersistenceConfiguration);
