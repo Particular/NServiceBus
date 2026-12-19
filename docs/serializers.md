@@ -36,7 +36,9 @@ Core chooses the serializer in `SerializeMessageConnector`, so the choice uses t
 
 For a publish, Core uses the serializer named on the `PublishOptions`, then the message type rule, then the main serializer. A publish has one body for all subscribers, so destination rules do not apply to it, even with message-driven publish/subscribe. Core logs a warning once per event type and subscriber when a destination rule matches a subscriber.
 
-For a reply, including `ReplyToOriginator`, Core uses the serializer named on the `ReplyOptions`, then the serializer whose content type matches the `NServiceBus.ContentType` header of the message being handled, then the main serializer. Destination and message type rules do not apply to replies. `ReplyToOriginator` runs while a later message is handled, so it uses the serializer of that message, not of the message that started the saga.
+For a reply, Core uses the serializer named on the `ReplyOptions`, then the serializer whose content type matches the `NServiceBus.ContentType` header of the message being handled, then the main serializer. Destination and message type rules do not apply to replies.
+
+`ReplyToOriginator` always uses the main serializer. This is an accepted limitation. The originator needs the serializer of the message that started the saga, but the saga does not store that message's content type. The message being handled is usually a later one, so its serializer can differ. When the originator sent with another serializer, it receives the reply in the format of the main serializer and needs a deserializer for it. `ReplyToOriginator` takes no `ReplyOptions`, so no option changes the serializer. Storing the content type with the saga needs a [saga metadata seam](https://github.com/Particular/NServiceBus/issues/TODO-SAGA-METADATA-ISSUE).
 
 When two message type rules for unrelated types, such as two interfaces, match one message type, neither rule is more specific. Endpoint startup fails when that happens for a message type that the endpoint has registered. For other message types, the first send or publish of that type fails.
 
