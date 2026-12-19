@@ -131,7 +131,7 @@ To confirm that the component is compatible:
 5. Publish and run the endpoint with `PublishTrimmed`.
 6. Publish and run it separately with `PublishAot`. Exercise each supported scenario because Native AOT analyzes only reachable paths.
 7. Investigate each warning from either publish. Confirm that callers can reach the affected code only through an annotated API.
-8. Run these checks in CI to catch regressions after dependency updates.
+8. Run these checks in CI to catch regressions after dependency updates. Fail on any IL warning instead of filtering by source path: ILLink reports some warnings without a location, and CI builds report paths as `/_/src/...`.
 
 Review trim and AOT warning suppressions separately. Each suppression needs a documented safety invariant and, where required, a mechanism that preserves the accessed members. Suppressing a warning does not preserve code.
 
@@ -152,6 +152,7 @@ When enabling the analyzers produces too many warnings to fix at once, record th
 
 ### Patterns to follow
 
+- Call reflection-based code, such as assembly scanning, only behind `RuntimeEnvironment.IsReflectionEnabled` instead of suppressing its trim warning. Check the property alone in an `if`, an early `throw`, or a `return`, as described in [Reflection-based features](#reflection-based-features).
 - Register features explicitly with `EnableEndpointFeature<T>()`, `EnableFeature<T>()`, or `Enable<T>()` inside a feature. These APIs require a public parameterless constructor. Do not rely on assembly scanning to discover the component's features or installers.
 - Serializers that accept user types should let users supply their own `JsonSerializerContext`, so that user message types are serialized with source-generated metadata.
 - Resolve metadata for those types through `JsonSerializerOptions.TryGetTypeInfo` or `GetTypeInfo`, not `JsonSerializerOptions.TypeInfoResolver.GetTypeInfo`. The resolver creates new metadata on every call, while the options cache it once they are read-only, which happens when they are first used for serialization.
