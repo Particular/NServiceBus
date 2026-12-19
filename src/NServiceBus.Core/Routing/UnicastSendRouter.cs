@@ -109,12 +109,12 @@ class UnicastSendRouter
         }
         if (route.Instance != null)
         {
-            return new UnicastRoutingStrategy(TranslateTransportAddress(route.Instance));
+            return new UnicastRoutingStrategy(TranslateTransportAddress(route.Instance)) { Endpoint = route.Instance.Endpoint };
         }
         var instances = endpointInstances.FindInstances(route.Endpoint).Select(e => TranslateTransportAddress(e)).ToArray();
         var distributionContext = new DistributionContext(instances, context.Message, context.MessageId, context.Headers, transportAddressResolver, context.Extensions);
         var selectedInstanceAddress = defaultDistributionPolicy.GetDistributionStrategy(route.Endpoint, DistributionStrategyScope.Send).SelectDestination(distributionContext);
-        return new UnicastRoutingStrategy(selectedInstanceAddress);
+        return new UnicastRoutingStrategy(selectedInstanceAddress) { Endpoint = route.Endpoint };
     }
 
     string TranslateTransportAddress(EndpointInstance instance) =>

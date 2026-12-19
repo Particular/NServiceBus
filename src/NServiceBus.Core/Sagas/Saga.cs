@@ -139,6 +139,8 @@ public abstract class Saga
         }
 
         options.SetDestination(Entity.Originator);
+        // The serializer of the originator's message is not stored with the saga, so the reply uses the main serializer.
+        options.Context.Set(new OutgoingSerializerSelector.KeepMainSerializer());
         options.Context.Set(new AttachCorrelationIdBehavior.State { CustomCorrelationId = Entity.OriginalMessageId });
 
         //until we have metadata we just set this to null to avoid our own saga id being set on outgoing messages since
