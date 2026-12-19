@@ -72,7 +72,7 @@ class AssemblyScanningComponentTests
 
             var exception = Assert.Throws<Exception>(() => AssemblyScanningComponent.Initialize(configuration, settingsHolder));
 
-            Assert.That(exception?.Message, Does.Contain("Assembly scanning requires Core's reflection-based features")
+            Assert.That(exception?.Message, Does.Contain("Assembly scanning requires NServiceBus's reflection-based features")
                 .And.Contain("endpointConfiguration.AssemblyScanner().Disable = true")
                 .And.Contain("'AddHandler<THandler>()', 'AddSaga<TSaga>()', and 'AddMessageType<TMessage>()'")
                 .And.Contain("'NServiceBusReflectionEnabled' MSBuild property to 'true'")
@@ -93,7 +93,7 @@ class AssemblyScanningComponentTests
 
             var exception = Assert.Throws<Exception>(() => AssemblyScanningComponent.Initialize(configuration, settingsHolder));
 
-            Assert.That(exception?.Message, Does.Contain("Assembly scanning requires Core's reflection-based features"));
+            Assert.That(exception?.Message, Does.Contain("Assembly scanning requires NServiceBus's reflection-based features"));
         }
     }
 
