@@ -419,12 +419,12 @@ public partial class MessageMetadataRegistry
 
     // These wrappers keep the type's annotation when it is stored in collections, where the linker would lose it.
     readonly record struct PreRegisteredHierarchy(
-        [property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type MessageType,
+        [param: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)][property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type MessageType,
         IEnumerable<Type> Hierarchy);
 
     // An entry without a type marks an assembly-qualified name that distinct types share.
     readonly record struct RoutingType(
-        [property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type Type,
+        [param: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)][property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type Type,
         string AmbiguousFullName,
         string AmbiguousAssemblyName);
 }
