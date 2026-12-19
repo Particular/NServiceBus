@@ -130,4 +130,10 @@ public static class JsonStructuredEnvelope
             context.AddEnvelopeHandler<Handler>();
         }
     }
+
+    // Unwraps incoming envelopes without registering a wrapper, like a receive-only envelope package.
+    public class HandlerOnlyFeature : Feature
+    {
+        protected override void Setup(FeatureConfigurationContext context) => context.AddEnvelopeHandler<Handler>();
+    }
 }
