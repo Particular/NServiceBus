@@ -16,9 +16,15 @@ Core keeps that instance for the lifetime of the endpoint and calls it concurren
 
 ## Choosing a serializer
 
-When the endpoint configures no outgoing serializer and no outgoing serialization rule, the main serializer serializes every outgoing message.
+Rules and `UseSerializer` options name a serializer by its `ContentType`. The name can refer to the main serializer, an additional deserializer, or an outgoing serializer, so a rule can choose the main serializer without creating a second instance. When an additional deserializer has the content type of the main serializer, the name refers to the main serializer. Endpoint startup fails when:
 
-Otherwise, rules and options name a serializer by its `ContentType`. The name can refer to the main serializer, an additional deserializer, or an outgoing serializer, so a rule can choose the main serializer without creating a second instance. When an additional deserializer has the content type of the main serializer, the name refers to the main serializer. Endpoint startup fails when a rule names a content type that no serializer has, when two outgoing serializers have the same content type, or when an outgoing serializer has the content type of the main serializer.
+- a rule names a content type that no serializer has;
+- two outgoing serializers have the same content type;
+- an outgoing serializer has the content type of the main serializer.
+
+Startup cannot check options, so a send, publish, or reply fails when its option names a content type that no serializer has.
+
+When the endpoint configures no outgoing serializer and no outgoing serialization rule, the main serializer serializes every outgoing message that has no `UseSerializer` option.
 
 Core chooses the serializer in `SerializeMessageConnector`, so the choice uses the message type after outgoing message mutators and logical stage behaviors have run. For a send, Core uses the first serializer that applies:
 

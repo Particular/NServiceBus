@@ -22,6 +22,7 @@ sealed partial class OutgoingSerializerSelector
         IEnumerable<Type> registeredMessageTypes)
     {
         this.mainSerializer = mainSerializer;
+        rulesConfigured = configuration.IsConfigured;
 
         var outgoingContentTypes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var registration in configuration.Registrations)
@@ -80,6 +81,21 @@ sealed partial class OutgoingSerializerSelector
 
     public IMessageSerializer Select(IOutgoingLogicalMessageContext context, ILogger logger)
     {
+        var operationProperties = context.GetOperationProperties();
+
+        // Only SendOptions, PublishOptions, and ReplyOptions set the option, so it needs no intent check.
+        if (operationProperties.TryGet<OperationState>(out var state))
+        {
+            return byContentType.TryGetValue(state.ContentType, out var chosen)
+                ? chosen
+                : throw new Exception($"The options choose the serializer with content type '{state.ContentType}', which no serializer of this endpoint has. Use the content type of the main serializer, an additional deserializer, or an outgoing serializer.");
+        }
+
+        if (!rulesConfigured)
+        {
+            return mainSerializer;
+        }
+
         context.Headers.TryGetValue(Headers.MessageIntent, out var intent);
 
         var isSend = intent == nameof(MessageIntent.Send);
@@ -91,14 +107,7 @@ sealed partial class OutgoingSerializerSelector
             return mainSerializer;
         }
 
-        if (context.GetOperationProperties().TryGet<OperationState>(out var state))
-        {
-            return byContentType.TryGetValue(state.ContentType, out var chosen)
-                ? chosen
-                : throw new Exception($"The options choose the serializer with content type '{state.ContentType}', which no serializer of this endpoint has.");
-        }
-
-        if (context.GetOperationProperties().TryGet<KeepMainSerializer>(out _))
+        if (operationProperties.TryGet<KeepMainSerializer>(out _))
         {
             return mainSerializer;
         }
@@ -183,6 +192,8 @@ sealed partial class OutgoingSerializerSelector
     static partial void LogDestinationRuleIgnoredForPublish(ILogger logger, string subscriber, string? eventType, string contentType);
 
     readonly IMessageSerializer mainSerializer;
+    // False when the endpoint configures no outgoing serializer and no rule; then only UseSerializer options change the serializer.
+    readonly bool rulesConfigured;
     readonly Dictionary<string, IMessageSerializer> byContentType = new(StringComparer.Ordinal);
     readonly Dictionary<string, IMessageSerializer> byDestination = new(StringComparer.Ordinal);
     readonly List<(Type MessageType, IMessageSerializer Serializer)> messageTypeRules = [];

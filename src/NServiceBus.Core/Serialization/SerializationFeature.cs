@@ -52,18 +52,19 @@ sealed class SerializationFeature : Feature
             });
         }
 
-        var outgoingConfiguration = settings.GetOutgoingSerialization();
-        OutgoingSerializerSelector? selector = null;
-        OutgoingSerializationDiagnostics? outgoingDiagnostics = null;
-        if (outgoingConfiguration is { IsConfigured: true })
+        var outgoingConfiguration = settings.GetOutgoingSerialization() ?? new OutgoingSerializationConfiguration();
+        foreach (var registration in outgoingConfiguration.Registrations)
         {
-            foreach (var registration in outgoingConfiguration.Registrations)
-            {
-                registration.Serializer = createdSerializers[registration.DeserializerEntry];
-            }
+            registration.Serializer = createdSerializers[registration.DeserializerEntry];
+        }
 
-            selector = new OutgoingSerializerSelector(mainSerializer, additionalDeserializers, outgoingConfiguration, messageMetadataRegistry.GetAllMessages().Select(m => m.MessageType));
+        // Created on every endpoint, because a UseSerializer option applies even when no outgoing serializer or rule is configured.
+        var selector = new OutgoingSerializerSelector(mainSerializer, additionalDeserializers, outgoingConfiguration,
+            outgoingConfiguration.IsConfigured ? messageMetadataRegistry.GetAllMessages().Select(m => m.MessageType) : []);
 
+        OutgoingSerializationDiagnostics? outgoingDiagnostics = null;
+        if (outgoingConfiguration.IsConfigured)
+        {
             outgoingDiagnostics = new OutgoingSerializationDiagnostics
             {
                 Serializers = [.. outgoingConfiguration.Registrations.Select(r => new OutgoingSerializerDiagnostics { Type = r.Definition.GetType().FullName!, ContentType = r.Serializer!.ContentType })],
@@ -77,7 +78,7 @@ sealed class SerializationFeature : Feature
         var logicalMessageFactory = new LogicalMessageFactory(messageMetadataRegistry, mapper);
         context.Pipeline.Register("DeserializeLogicalMessagesConnector", b => new DeserializeMessageConnector(resolver, logicalMessageFactory, messageMetadataRegistry, mapper, allowMessageTypeInference, b.GetRequiredService<PipelineMetrics>()), "Deserializes the physical message body into logical messages");
 
-        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, selector == null ? null : b.GetRequiredService<ILogger<SerializeMessageConnector>>()), "Converts a logical message into a physical message");
+        context.Pipeline.Register("SerializeMessageConnector", b => new SerializeMessageConnector(mainSerializer, messageMetadataRegistry, b.GetRequiredService<PipelineMetrics>(), selector, b.GetRequiredService<ILogger<SerializeMessageConnector>>()), "Converts a logical message into a physical message");
 
         context.Services.AddSingleton(mapper);
         context.Services.AddSingleton<IMessageCreator>(mapper);

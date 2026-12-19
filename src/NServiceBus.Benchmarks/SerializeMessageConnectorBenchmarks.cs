@@ -25,7 +25,13 @@ public class SerializeMessageConnectorBenchmarks
         var metrics = new PipelineMetrics(new NoOpMeterFactory(), "Sales", null);
         var mainSerializer = new FakeSerializer("application/json");
 
+#if SPIKE
+        // SerializationFeature creates a selector on every endpoint, so that UseSerializer options apply without rules.
+        var noRulesSelector = new OutgoingSerializerSelector(mainSerializer, [], new OutgoingSerializationConfiguration(), []);
+        noRules = new SerializeMessageConnector(mainSerializer, registry, metrics, noRulesSelector, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+#else
         noRules = new SerializeMessageConnector(mainSerializer, registry, metrics);
+#endif
 #if SPIKE
         var configuration = new OutgoingSerializationConfiguration();
         var registration = new OutgoingSerializerRegistration(Tuple.Create<SerializationDefinition, Settings.SettingsHolder>(new SystemJsonSerializer(), new Settings.SettingsHolder()))

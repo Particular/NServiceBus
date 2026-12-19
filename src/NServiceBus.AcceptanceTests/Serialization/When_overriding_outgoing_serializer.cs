@@ -39,16 +39,40 @@ public class When_overriding_outgoing_serializer : NServiceBusAcceptanceTest
         }
     }
 
+    [Test]
+    public async Task Should_apply_the_send_option_without_outgoing_serializers_or_rules()
+    {
+        var context = await Scenario.Define<Context>(c => c.ExpectedCount = 2)
+            .WithEndpoint<SenderWithoutRules>(b => b.When(async session =>
+            {
+                var options = new SendOptions();
+                options.UseSerializer(ContentTypes.Xml);
+                await session.Send(new PlainMessage { Case = "send option without rules" }, options);
+
+                await session.Send(new PlainMessage { Case = "no send option" });
+            }))
+            .WithEndpoint<ReceiverWithDestinationRule>()
+            .Run();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(context.ContentTypes["send option without rules"], Is.EqualTo(ContentTypes.Xml));
+            Assert.That(context.ContentTypes["no send option"], Is.EqualTo(ContentTypes.Json));
+        }
+    }
+
     const string SecondJsonContentType = "application/vnd.typed+json";
 
     public class Context : ScenarioContext
     {
         public ConcurrentDictionary<string, string> ContentTypes { get; } = new();
 
+        public int ExpectedCount { get; set; } = 4;
+
         public void Record(string @case, string contentType)
         {
             ContentTypes[@case] = contentType;
-            MarkAsCompleted(ContentTypes.Count == 4);
+            MarkAsCompleted(ContentTypes.Count == ExpectedCount);
         }
     }
 
@@ -62,6 +86,20 @@ public class When_overriding_outgoing_serializer : NServiceBusAcceptanceTest
                 var typedJson = c.AddOutgoingSerializer<SystemJsonSerializer>();
                 typedJson.ContentType(SecondJsonContentType);
                 typedJson.ForMessageType<TypedMessage>();
+
+                var routing = c.ConfigureRouting();
+                routing.RouteToEndpoint(typeof(PlainMessage), typeof(ReceiverWithDestinationRule));
+                routing.RouteToEndpoint(typeof(TypedMessage), typeof(ReceiverWithDestinationRule));
+            });
+    }
+
+    public class SenderWithoutRules : EndpointConfigurationBuilder
+    {
+        public SenderWithoutRules() =>
+            EndpointSetup<DefaultServer>(c =>
+            {
+                // Only an additional deserializer: no outgoing serializer and no rule.
+                c.AddDeserializer<XmlSerializer>();
 
                 var routing = c.ConfigureRouting();
                 routing.RouteToEndpoint(typeof(PlainMessage), typeof(ReceiverWithDestinationRule));

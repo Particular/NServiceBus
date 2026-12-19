@@ -6,7 +6,8 @@ using System;
 using Extensibility;
 
 /// <summary>
-/// Chooses the serializer for one send, publish, or reply.
+/// Chooses the serializer for one send, publish, or reply. The content type can name the main serializer, an additional deserializer, or an outgoing serializer.
+/// The option applies whether or not the endpoint configures outgoing serializers or rules. The operation fails when no serializer of the endpoint has the content type.
 /// </summary>
 public static class OutgoingSerializationOptionExtensions
 {

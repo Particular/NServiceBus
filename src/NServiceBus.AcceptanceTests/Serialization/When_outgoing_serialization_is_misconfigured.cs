@@ -89,6 +89,32 @@ public class When_outgoing_serialization_is_misconfigured : NServiceBusAcceptanc
         Assert.That(exception.Message, Does.Contain("has the content type 'application/json' of the main serializer"));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Should_fail_the_send_when_an_option_names_an_unknown_content_type(bool withRules)
+    {
+        var exception = Assert.CatchAsync<Exception>(() => Scenario.Define<ScenarioContext>()
+            .WithEndpoint<Endpoint>(e => e
+                .CustomConfig(c =>
+                {
+                    if (withRules)
+                    {
+                        c.OutgoingSerialization().ForMessageType<AuditedAndBilled>(ContentTypes.Json);
+                    }
+                })
+                .When(session =>
+                {
+                    var options = new SendOptions();
+                    options.RouteToThisEndpoint();
+                    options.UseSerializer("application/vnd.unknown");
+                    return session.Send(new AuditedAndBilled(), options);
+                }))
+            .Done(c => c.EndpointsStarted)
+            .Run());
+
+        Assert.That(exception.Message, Does.Contain("content type 'application/vnd.unknown', which no serializer of this endpoint has"));
+    }
+
     class Endpoint : EndpointConfigurationBuilder
     {
         public Endpoint() => EndpointSetup<DefaultServer>();
