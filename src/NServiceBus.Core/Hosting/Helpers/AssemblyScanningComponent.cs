@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Hosting.Helpers;
 using Settings;
+using Support;
 
 class AssemblyScanningComponent
 {
@@ -15,7 +16,12 @@ class AssemblyScanningComponent
     {
         if (configuration.AssemblyScannerConfiguration.Disable)
         {
-            return new AssemblyScanningComponent([], configuration.StrictRegisteredOnlyMode);
+            return new AssemblyScanningComponent([]);
+        }
+
+        if (!RuntimeEnvironment.IsReflectionEnabled)
+        {
+            throw new Exception("Assembly scanning requires NServiceBus's reflection-based features, which are disabled by default when an application is published with trimming or Native AOT. Disable assembly scanning with 'endpointConfiguration.AssemblyScanner().Disable = true' and register handlers, sagas, and message types with 'AddHandler<THandler>()', 'AddSaga<TSaga>()', and 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts. Alternatively, in a trimmed application that supports dynamic code, set the 'NServiceBusReflectionEnabled' MSBuild property to 'true' to enable assembly scanning. The publish then reports trim warnings, and the assemblies that contain handlers, sagas, and message types must be rooted, for example with a 'TrimmerRootAssembly' item, so that trimming keeps them. Native AOT applications cannot use assembly scanning.");
         }
 
         if (!configuration.DynamicCodeSupported)
@@ -51,7 +57,7 @@ class AssemblyScanningComponent
         return new AssemblyScanningComponent(availableTypes);
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Method will not be called if dynamic code is not supported")]
+    [RequiresUnreferencedCode("Assembly scanning cannot dynamically load the correct assemblies and types when trimming is enabled.")]
     static AssemblyScannerResults ScanAssemblies(AssemblyScannerConfiguration assemblyScannerSettings)
     {
         var directoryToScan = AppDomain.CurrentDomain.RelativeSearchPath ?? AppDomain.CurrentDomain.BaseDirectory;
@@ -70,41 +76,14 @@ class AssemblyScanningComponent
         return assemblyScanner.GetScannableAssemblies();
     }
 
-    AssemblyScanningComponent(IList<Type> availableTypes, bool isStrictRegisteredOnlyMode = false)
-    {
-        AvailableTypes = availableTypes;
-        IsStrictRegisteredOnlyMode = isStrictRegisteredOnlyMode;
-    }
+    AssemblyScanningComponent(IList<Type> availableTypes) => AvailableTypes = availableTypes;
 
     public IList<Type> AvailableTypes { get; }
-
-    /// <summary>
-    /// When assembly scanning is disabled and the application is trimmed or dynamic code is unavailable, the endpoint
-    /// operates in strict registered-only message metadata mode: metadata is only resolved for types registered up
-    /// front (e.g. via the source-generated <c>AddMessageType&lt;T&gt;</c> registration) and no runtime registration or
-    /// dynamic type loading is performed.
-    /// </summary>
-    public bool IsStrictRegisteredOnlyMode { get; }
 
     public class Configuration(SettingsHolder settings)
     {
         // Testability hook until a dedicated AOT test project exists.
         public bool DynamicCodeSupported { get; set; } = System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported;
-
-        // Mirrors the NServiceBus.EnableStrictRegisteredOnlyMessageMetadata runtime switch emitted by the
-        // build-transitive NServiceBus.targets for trimmed/AOT executables. Testability only; production code
-        // never assigns to it.
-        public bool StrictRegisteredOnlyMessageMetadataEnabled { get; set; } = AppContextSwitches.IsStrictRegisteredOnlyMessageMetadataEnabled;
-
-        // The computed default only matters when scanning is disabled; EndpointCreator overwrites it with the
-        // component's decision after Initialize has run.
-        public bool StrictRegisteredOnlyMode
-        {
-            get => strictRegisteredOnlyMode ?? (StrictRegisteredOnlyMessageMetadataEnabled || !DynamicCodeSupported);
-            set => strictRegisteredOnlyMode = value;
-        }
-
-        bool? strictRegisteredOnlyMode;
 
         public List<Type>? UserProvidedTypes { get; set; }
 

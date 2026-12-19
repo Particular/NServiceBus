@@ -39,7 +39,7 @@ public class When_deserializing_interface_message_with_trimming_safe_mapper : NS
         {
             Assert.That(exception!.FailedMessage.Exception, Is.TypeOf<MessageDeserializationException>());
             Assert.That(exception.FailedMessage.Exception.InnerException, Is.TypeOf<NotSupportedException>());
-            Assert.That(exception.FailedMessage.Exception.InnerException!.Message, Does.Contain("dynamic code"));
+            Assert.That(exception.FailedMessage.Exception.InnerException!.Message, Does.Contain("does not generate proxies"));
             Assert.That(exception.ScenarioContext.FailedMessages, Has.Count.EqualTo(1));
             Assert.That(context!.HandlerInvoked, Is.False);
         }

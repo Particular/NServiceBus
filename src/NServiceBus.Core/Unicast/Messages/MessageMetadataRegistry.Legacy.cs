@@ -9,7 +9,7 @@ using System.Linq;
 
 public partial class MessageMetadataRegistry
 {
-    [UnconditionalSuppressMessage("Trimming", "IL2057", Justification = "Dynamic type loading is best-effort; when trimming removes a type, resolution falls back to known registered message metadata.")]
+    [RequiresUnreferencedCode("Loading a message type by name can find a type whose members were trimmed.")]
     Type? GetType(string messageTypeIdentifier)
     {
         if (allowDynamicTypeLoading)
@@ -31,7 +31,7 @@ public partial class MessageMetadataRegistry
         return null;
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Runtime hierarchy inference is used for message types not pre-registered with source-generated hierarchy metadata, including scanned, dynamically loaded, published-only, and legacy message types.")]
+    [RequiresUnreferencedCode("Inferring the message hierarchy at runtime requires the interfaces and base types of the message type to be preserved.")]
     Type[] GetRuntimeMessageHierarchy(Type messageType)
     {
         var parentTypes = new List<Type>(messageType.GetInterfaces());

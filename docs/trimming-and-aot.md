@@ -1,25 +1,114 @@
 # Trimming and Native AOT
 
-NServiceBus.Core is compatible with trimming and Native AOT. An endpoint that registers its handlers, sagas, message types, and features explicitly can be published with `PublishTrimmed` or `PublishAot`. Assembly scanning and the other paths listed below remain unsupported in those modes.
+NServiceBus.Core supports trimming and Native AOT. Before publishing with `PublishTrimmed` or `PublishAot`, disable assembly scanning and register handlers, sagas, message types, and features explicitly. See [Unsupported paths](#unsupported-paths) for the remaining restrictions.
 
-The support was completed in [#7929](https://github.com/Particular/NServiceBus/pull/7929). [#7889](https://github.com/Particular/NServiceBus/pull/7889), [#7918](https://github.com/Particular/NServiceBus/pull/7918), [#7882](https://github.com/Particular/NServiceBus/pull/7882), and [#7953](https://github.com/Particular/NServiceBus/pull/7953) cover individual areas.
+For the analyzer and interceptor changes, see [#7929](https://github.com/Particular/NServiceBus/pull/7929). [#7889](https://github.com/Particular/NServiceBus/pull/7889), [#7918](https://github.com/Particular/NServiceBus/pull/7918), [#7882](https://github.com/Particular/NServiceBus/pull/7882), [#7953](https://github.com/Particular/NServiceBus/pull/7953), and [#8115](https://github.com/Particular/NServiceBus/pull/8115) cover related changes.
 
 ## How compatibility is enforced
 
-- `NServiceBus.Core.csproj` sets `IsAotCompatible`, which enables the trim and AOT analyzers. Release builds treat warnings as errors, so a trim or AOT warning in Core fails the CI build.
-- `TrimmedEndpointTests` publishes `src/TrimmedEndpoint` trimmed and as Native AOT, runs it, and checks that the source-generated interceptors removed the IL2026 warnings from the sample's call sites.
-- `PackageConsumerTests` runs the same check against a project that consumes the NuGet package.
-- `NServiceBus.props` makes `PublishTrimmed`, `PublishAot`, `IsAotCompatible`, `IsTrimmable`, and `EnableTrimAnalyzer` visible to the NServiceBus analyzers in consuming projects.
+Release builds treat trim and AOT analyzer warnings as errors. `NServiceBus.Core.csproj` enables both analyzers through `IsAotCompatible`. Some warnings appear only when publishing an application.
+
+### Sample endpoint
+
+`TrimmedEndpointTests` publishes and runs `src/TrimmedEndpoint` twice. Each publish uses a separate build directory so incremental builds cannot skip analysis.
+
+- The trimmed publish roots `NServiceBus.Core`. This tells ILLink to analyze Core even where the sample does not call it.
+- The Native AOT publish analyzes only the paths the sample reaches.
+
+Both executables check that sending an unregistered message fails and that startup diagnostics report dynamic type loading as disabled. They also verify constructor injection and enumeration of ordinary and keyed services through the keyed endpoint adapter.
+
+The outbox scenario checks what happens when the first dispatch fails before the event reaches the transport. On immediate retry, Core reads the stored event type name and resolves it through the registry without running the publishing handler again.
+
+The test checks the concrete type and its interfaces on the replayed multicast operation. It also checks that the handler ran once and the interface subscriber received the event once. Delivery alone would not prove that Core resolved the right type: the Learning transport can route using the message hierarchy header. Other transports can require explicit configuration for interface subscriptions.
+
+### NuGet package
+
+`PackageConsumerTests` packs Core and publishes a trimmed endpoint against that package. The consumer sets `PublishTrimmed` in `Directory.Build.targets`, after NuGet imports `NServiceBus.targets`. Each switch value gets a separate project directory so ILLink cannot reuse the other publish's output.
+
+The tests use `System.Reflection.Metadata` to check that selected [reflection-based members](#reflection-based-features) exist in the packed assembly before inspecting the linked assembly. This prevents a renamed member from passing the removal check.
+
+- **Default:** The runtime configuration must set the switch to `false`, and ILLink must remove the selected members. The test runs the endpoint and checks that it finds a started saga by its correlation property. The saga maps nested message properties, so Core must compile the mapping expressions at runtime.
+- **Opt-in:** With `NServiceBusReflectionEnabled=true`, the runtime configuration must set the switch to `true`. ILLink must retain the same members and report IL2026 at exactly the expected guarded call sites.
+
+### Publish warnings
+
+All test publishes set `TrimmerSingleWarn=false` to report individual diagnostics.
+
+- The rooted trimmed publish fails on any IL warning, including IL4xxx analyzer warnings.
+- The Native AOT and default package publishes reject IL2xxx and IL3xxx warnings from Core and the source packages compiled into it.
+- The tests check consumer code, including generated files, for IL2026 and, under Native AOT, IL3050.
+
+`NServiceBus.props` makes `PublishTrimmed`, `PublishAot`, `IsAotCompatible`, `IsTrimmable`, and `EnableTrimAnalyzer` visible to the NServiceBus analyzers in consuming projects.
+
+## Reflection-based features
+
+Core enables reflection by default when the runtime switch `NServiceBus.IsReflectionEnabled` is unset. For executables published with `PublishTrimmed` or `PublishAot`, `NServiceBus.targets` sets the switch to `false` unless the project explicitly sets `NServiceBusReflectionEnabled`.
+
+The targets mark the switch with `Trim="true"`. ILLink and the Native AOT compiler treat it as a constant and remove the guarded code when it is `false`. They remove it only for guard shapes they recognize: an `if` on the switch alone, or an early `throw` or `return`. Code that also needs dynamic code checks `RuntimeFeature.IsDynamicCodeSupported` in a nested `if`, because the tools do not reliably remove branches guarded by `&&` with another condition ([feature checks](https://github.com/dotnet/runtime/blob/main/docs/design/tools/illink/feature-checks.md)). The [decision record](decisions/2026-12-16-one-feature-switch-for-reflection-based-features.md) explains why Core uses one switch.
+
+With reflection disabled:
+
+- Endpoint creation fails if assembly scanning is enabled. Core cannot discover handlers, sagas, features, installers, `INeedInitialization`, or `IWantToRunBeforeConfigurationIsFinalized` by scanning.
+- Core does not call `Type.GetType` to resolve enclosed message types, stored outbox event types, or saga type headers.
+- Core requires a registered message hierarchy instead of inferring it at runtime.
+- Core uses `TrimmingSafeMessageMapper` instead of the `Reflection.Emit` mapper. It cannot generate proxies for interfaces, and `GetMappedTypeFor(string)` returns `null`.
+- Core compiles saga mapping expressions with `Expression.Compile()` instead of FastExpressionCompiler.
+
+### Registering message hierarchies
+
+The source generator registers the hierarchy when it intercepts `AddMessageType<TMessage>()`, `AddHandler<THandler>()`, or `AddSaga<TSaga>()`. Code that registers metadata directly can call `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`.
+
+Registering a handler for an interface does not register its implementations. If the serializer needs a concrete event type, register that type with `AddMessageType<TMessage>()`. See [Contract versions without assembly scanning](enclosed-message-types.md#contract-versions-without-assembly-scanning).
+
+A registration without a hierarchy fails when Core initializes the registry or processes a later registration. Sending an unregistered type fails on first use. [Enclosed message types](enclosed-message-types.md) calls this strict registered-only mode.
+
+### Resolving saga and message headers
+
+Core looks up the saga type header by assembly-qualified name first. It then tries the full type name and assembly name, ignoring the assembly version. If distinct registered saga types share the name, Core treats the match as ambiguous. This can happen when different load contexts contain copies of the same assembly.
+
+If the registry has no unique match, Core tries `Type.GetType` only when reflection is enabled. If Core still cannot identify a registered saga, it logs a warning and queries the persister for the saga handling the message.
+
+`DisableDynamicTypeLoading()` is an endpoint setting that applies only to resolving `NServiceBus.EnclosedMessageTypes`. Core loads enclosed message types by name only when that setting allows it and the switch is `true`. The setting does not affect saga type resolution, outbox replay, or hierarchy inference.
+
+### Opting into reflection
+
+Set `NServiceBusReflectionEnabled=true` in the project to retain reflection-based code. The publish reports IL2026 for each guarded Core call site it reaches. Calls can fail at runtime if the linker removed types or members they need. No endpoint setting can restore code removed at publish time.
+
+- **Trimmed JIT:** Use this option to keep assembly scanning while migrating to explicit registration. With `TrimMode=full`, ILLink can remove types that only scanning discovers. Root the assemblies containing those types, for example with `<TrimmerRootAssembly Include="MyEndpoint.Handlers" />`.
+- **Native AOT:** The option enables loading types by name and inferring message hierarchies. Assembly scanning, the `Reflection.Emit` mapper, and FastExpressionCompiler still require dynamic code. Enabling scanning still prevents the endpoint from starting.
+
+A trimmed JIT application can generate code at runtime. `RuntimeFeature.IsDynamicCodeSupported` therefore cannot tell you whether the application was trimmed. Verify trimmed and Native AOT publishes separately.
+
+## Multicast routing and outbox replay
+
+Typed publish calls preserve constructors, public properties, and interfaces for serialization and routing. Multicast routing requires only the [event type's interfaces](message-dispatchers.md#multicast-operations).
+
+Core stores the event's assembly-qualified name with each multicast operation. Replay must resolve that name without running the publishing handler again.
+
+1. Core checks types registered with their hierarchy for an exact assembly-qualified name.
+2. If no exact entry exists, Core compares the full type name and assembly name, ignoring the version.
+3. If neither lookup identifies a unique type, Core calls `Type.GetType` when reflection is enabled. Otherwise, replay throws `TypeLoadException`.
+
+Distinct types can share an assembly-qualified name across load contexts. Core treats that name as ambiguous rather than choosing the first registration.
+
+Generated registrations call `RegisterMessageTypeWithHierarchy`. Its message type parameter tells the linker to preserve the interfaces that a transport can inspect during replay.
+
+In every mode, replay fails if a later deployment deletes an event type while stored operations for it are pending.
 
 ## Unsupported paths
 
-These APIs carry `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`, so a trimmed or AOT application gets a warning when it uses them:
+Under trimming and Native AOT, these paths are unavailable with the default targets, because [reflection-based features](#reflection-based-features) are disabled:
 
-- Assembly scanning for handlers, sagas, features, installers, and `INeedInitialization`. The scanning component does not run when `RuntimeFeature.IsDynamicCodeSupported` is false.
+- Assembly scanning for handlers, sagas, features, installers, and initializers.
+- Generating concrete proxies for interface messages or mapping type names through the message mapper. This does not prevent a transport from routing a concrete event to an interface subscriber.
+- Inferring missing message hierarchies at runtime.
+
+The following public APIs carry `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`. Callers receive warnings regardless of the switch value:
+
+- The public `AssemblyScanner`.
+- Route and publisher registrations by assembly or namespace.
 - The XML serializer.
-- The `Reflection.Emit`-based `MessageMapper`. Core uses `TrimmingSafeMessageMapper` when dynamic code is not supported.
-
-`RuntimeFeature.IsDynamicCodeSupported` identifies whether runtime code generation is available. It does not identify whether the application was trimmed. Verify trimmed and Native AOT publishing separately.
+- The `Reflection.Emit`-based `MessageMapper`.
 
 ## Guidance for downstream components
 
@@ -27,22 +116,22 @@ Downstream components are transports, persisters, serializers, and other package
 
 ### Mark the component compatible only when a rooted publish has no unannotated warnings
 
-Setting `<IsAotCompatible>true</IsAotCompatible>` tells consumers that the component produces no trim or AOT warnings, except at call sites of APIs it annotates with `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]`. The component may still use reflection and reference incompatible assemblies, as long as those paths are annotated. Core is marked compatible and still contains the reflection-based paths listed above, because they are annotated.
+Set `<IsAotCompatible>true</IsAotCompatible>` only when consumers can use the supported APIs without trim or AOT warnings. A compatible component can still use reflection or reference incompatible assemblies. Core either marks those paths with warning attributes or removes them at publish time with a feature switch.
 
 `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` expose unsupported paths to callers. They do not make those paths safe under trimming or Native AOT.
 
-The analyzers check only the component's own code. A call into a referenced assembly that has no trimming annotations produces no warning, even when that assembly uses reflection or emits code at runtime. A third-party client library such as a broker or database SDK counts as a reference. A clean build is therefore not enough to claim compatibility. A package marked compatible on that basis can fail at publish time or at runtime in the consumer's application.
+The analyzers check the component's own code. They can miss reflection or runtime code generation inside an unannotated dependency, such as a broker or database SDK. A clean build alone cannot establish compatibility.
 
 To confirm that the component is compatible:
 
 1. Create a small endpoint that uses the component. `src/TrimmedEndpoint` and `TrimmedEndpointTests` show the pattern.
-2. Add the component's assembly as a `TrimmerRootAssembly` item so that it is a [root assembly](https://learn.microsoft.com/dotnet/core/deploying/trimming/prepare-libraries-for-trimming#show-all-warnings-with-test-app). Without it, the publish analyzes only the code the endpoint reaches, not every path in the component.
-3. Set `<VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>` to get a warning for each referenced assembly that is not marked trimmable or AOT-compatible. For each reported reference, either confirm with the publish checks below that the component's calls into it are safe, or reach it only through APIs that the component annotates.
-4. While investigating, set `<TrimmerSingleWarn>false</TrimmerSingleWarn>`. By default, publish reports one warning per referenced assembly that is not marked trimmable, which hides where in that assembly the problem is.
-5. Publish the endpoint separately with `PublishTrimmed` and `PublishAot`, and run each published endpoint. Check that each publish produces no trim or AOT warnings outside code that only the component's annotated APIs reach. Publishing analyzes the full graph, including references that carry no annotations.
-6. Run those checks in CI so that a dependency update cannot silently break compatibility.
-
-The analyzers enabled by `IsAotCompatible` cover only a subset of the warnings that publish reports, so the publish checks are required even when the build has no warnings.
+2. For the trimmed publish, add the component's assembly as a `TrimmerRootAssembly` item. A [root assembly](https://learn.microsoft.com/dotnet/core/deploying/trimming/prepare-libraries-for-trimming#show-all-warnings-with-test-app) exposes paths the endpoint does not call.
+3. Set `<VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>` to identify references that do not declare compatibility. Verify that calls into each reference are safe or reachable only through annotated APIs.
+4. Set `<TrimmerSingleWarn>false</TrimmerSingleWarn>` to see individual diagnostics instead of one warning per unmarked assembly.
+5. Publish and run the endpoint with `PublishTrimmed`.
+6. Publish and run it separately with `PublishAot`. Exercise each supported scenario because Native AOT analyzes only reachable paths.
+7. Investigate each warning from either publish. Confirm that callers can reach the affected code only through an annotated API.
+8. Run these checks in CI to catch regressions after dependency updates. Fail on any IL warning instead of filtering by source path: ILLink reports some warnings without a location, and CI builds report paths as `/_/src/...`.
 
 Review trim and AOT warning suppressions separately. Each suppression needs a documented safety invariant and, where required, a mechanism that preserves the accessed members. Suppressing a warning does not preserve code.
 
@@ -57,19 +146,18 @@ When the publish check reports warnings that the component cannot yet fix or ann
 </PropertyGroup>
 ```
 
-These properties report warnings for the component's own code without telling consumers that the package is compatible. They flag reflection and dynamic code that the component adds, and calls to annotated APIs in Core or the BCL, such as assembly scanning. Each warning then requires a decision: fix the code, or annotate the API with `[RequiresUnreferencedCode]` or `[RequiresDynamicCode]` so that consumers see it. When the remaining blockers are removed, switching to `IsAotCompatible` is a small step.
-
-The analyzers do not report problems inside referenced assemblies. They also do not replace a publish check. They keep the component's own code from adding new incompatible code.
+The analyzers flag reflection, dynamic code generation, and calls to annotated APIs without declaring the package compatible. Fix each warning or annotate the affected API so the caller sees the warning. Keep the publish checks to catch problems in dependencies.
 
 When enabling the analyzers produces too many warnings to fix at once, record the current warnings in an approval test and require that the list only shrinks. Core used this approach before [#7929](https://github.com/Particular/NServiceBus/pull/7929) removed its approval test.
 
 ### Patterns to follow
 
+- Call reflection-based code, such as assembly scanning, only behind `RuntimeEnvironment.IsReflectionEnabled` instead of suppressing its trim warning. Check the property alone in an `if`, an early `throw`, or a `return`, as described in [Reflection-based features](#reflection-based-features).
 - Register features explicitly with `EnableEndpointFeature<T>()`, `EnableFeature<T>()`, or `Enable<T>()` inside a feature. These APIs require a public parameterless constructor. Do not rely on assembly scanning to discover the component's features or installers.
 - Serializers that accept user types should let users supply their own `JsonSerializerContext`, so that user message types are serialized with source-generated metadata.
 - Resolve metadata for those types through `JsonSerializerOptions.TryGetTypeInfo` or `GetTypeInfo`, not `JsonSerializerOptions.TypeInfoResolver.GetTypeInfo`. The resolver creates new metadata on every call, while the options cache it once they are read-only, which happens when they are first used for serialization.
 
-Adding trimming annotations without changing runtime behavior can ship in a minor release. Making an existing API throw when trimming or Native AOT is active is a breaking change.
+Adding trimming annotations without changing runtime behavior can ship in a minor release. Once a component claims compatibility, making an existing API throw when trimming or Native AOT is active is a breaking change. Before that claim, behavior under trimming is unsupported, so a minor release can replace it with an actionable failure.
 
 ## General trimming and AOT guidance
 

@@ -11,7 +11,7 @@ public class MulticastTransportOperation : IOutgoingTransportOperation
     /// <summary>
     /// Creates a new <see cref="MulticastTransportOperation" /> instance.
     /// </summary>
-    public MulticastTransportOperation(OutgoingMessage message, [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, DispatchProperties properties, DispatchConsistency requiredDispatchConsistency = DispatchConsistency.Default)
+    public MulticastTransportOperation(OutgoingMessage message, [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, DispatchProperties properties, DispatchConsistency requiredDispatchConsistency = DispatchConsistency.Default)
     {
         Message = message;
         MessageType = messageType;
@@ -22,7 +22,7 @@ public class MulticastTransportOperation : IOutgoingTransportOperation
     /// <summary>
     /// Defines the message type which needs to be multicasted.
     /// </summary>
-    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)]
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
     public Type MessageType { get; }
 
     /// <summary>

@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Particular.Obsoletes;
 using Pipeline;
 using Settings;
+using Support;
 
 /// <summary>
 /// Configuration used to create an endpoint instance.
@@ -36,7 +37,7 @@ public class EndpointConfiguration : ExposeSettings
         Settings.SetDefault("Transactions.IsolationLevel", IsolationLevel.ReadCommitted);
         Settings.SetDefault("Transactions.DefaultTimeout", TransactionManager.DefaultTimeout);
 
-        Settings.SetDefault<IMessageMapper>(RuntimeFeature.IsDynamicCodeSupported ? CreateDynamicCodeMessageMapper() : new TrimmingSafeMessageMapper());
+        Settings.SetDefault(CreateDefaultMessageMapper());
 
         Settings.Set(new AssemblyScanningComponent.Configuration(Settings));
         Settings.Set(new HostingComponent.Settings(Settings));
@@ -126,10 +127,13 @@ public class EndpointConfiguration : ExposeSettings
     {
         Settings.SetDefault(conventionsBuilder.Conventions);
 
-        InvokeDiscoveredInitializers(availableTypes);
+        if (RuntimeEnvironment.IsReflectionEnabled)
+        {
+            InvokeDiscoveredInitializers(availableTypes);
+        }
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = EndpointCreator.SuppressJustification)]
+    [RequiresUnreferencedCode("Initializer discovery using assembly scanning might require access to unreferenced code")]
     void InvokeDiscoveredInitializers(IList<Type> availableTypes)
     {
         ActivateAndInvoke<INeedInitialization>(availableTypes, t => t.Customize(this));
@@ -175,9 +179,16 @@ public class EndpointConfiguration : ExposeSettings
         static bool HasDefaultConstructor([DynamicallyAccessedMembers(DynamicMemberTypeAccess.InitializationExtension)] Type type) => type.GetConstructor(Type.EmptyTypes) != null;
     }
 
-    const string DynamicCodeMessageMapperSuppressJustification = "The MessageMapper relies on System.Reflection.Emit to generate interface proxies, which is only constructed when RuntimeFeature.IsDynamicCodeSupported is true, so it is unreachable when the application is trimmed or published as NativeAOT.";
+    static IMessageMapper CreateDefaultMessageMapper()
+    {
+        if (RuntimeEnvironment.IsReflectionEnabled)
+        {
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return new MessageMapper();
+            }
+        }
 
-    [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026", Justification = DynamicCodeMessageMapperSuppressJustification)]
-    [UnconditionalSuppressMessage("ReflectionAnalysis", "IL3050", Justification = DynamicCodeMessageMapperSuppressJustification)]
-    static MessageMapper CreateDynamicCodeMessageMapper() => new();
+        return new TrimmingSafeMessageMapper();
+    }
 }
