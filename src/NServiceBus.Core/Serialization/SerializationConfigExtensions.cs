@@ -74,7 +74,7 @@ public static class SerializationConfigExtensions
 
     /// <summary>
     /// Adds a serializer for outgoing sends and publishes, chosen by the rules added on the returned object, by <see cref="OutgoingSerialization"/> rules, or per operation with <c>UseSerializer</c>.
-    /// The serializer is also registered as an additional deserializer. Its content type must differ from the main serializer and from every other outgoing serializer.
+    /// The serializer is also registered as an additional deserializer. Its content type must differ from the main serializer, from every additional deserializer, and from every other outgoing serializer.
     /// Configuring an outgoing serializer or a rule makes replies use the serializer of the incoming message.
     /// </summary>
     /// <typeparam name="T">The serializer definition eg <see cref="XmlSerializer" />.</typeparam>

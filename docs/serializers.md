@@ -20,7 +20,8 @@ Rules and `UseSerializer` options name a serializer by its `ContentType`. The na
 
 - a rule names a content type that no serializer has;
 - two outgoing serializers have the same content type;
-- an outgoing serializer has the content type of the main serializer.
+- an outgoing serializer has the content type of the main serializer;
+- an outgoing serializer has the content type of an additional deserializer. `AddOutgoingSerializer` also adds a deserializer, and a content type has one deserializer. To send with an additional deserializer, name its content type in a rule or option.
 
 Startup cannot check options, so a send, publish, or reply fails when its option names a content type that no serializer has.
 

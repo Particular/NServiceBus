@@ -25,6 +25,7 @@ sealed partial class OutgoingSerializerSelector
         rulesConfigured = configuration.IsConfigured;
 
         var outgoingContentTypes = new HashSet<string>(StringComparer.Ordinal);
+        var outgoingSerializers = new HashSet<IMessageSerializer>(ReferenceEqualityComparer.Instance);
         foreach (var registration in configuration.Registrations)
         {
             var serializer = registration.Serializer!;
@@ -36,6 +37,18 @@ sealed partial class OutgoingSerializerSelector
             if (!outgoingContentTypes.Add(serializer.ContentType))
             {
                 throw new Exception($"Two outgoing serializers have the content type '{serializer.ContentType}'. Give each outgoing serializer its own content type.");
+            }
+
+            outgoingSerializers.Add(serializer);
+        }
+
+        // Checked here, before the deserializer resolver reports the same conflict without naming AddOutgoingSerializer.
+        foreach (var registration in configuration.Registrations)
+        {
+            var contentType = registration.Serializer!.ContentType;
+            if (additionalDeserializers.Any(d => !outgoingSerializers.Contains(d) && d.ContentType == contentType))
+            {
+                throw new Exception($"The outgoing serializer '{registration.Definition.GetType().FullName}' has the content type '{contentType}' of an additional deserializer. AddOutgoingSerializer also adds a deserializer, so the endpoint would have two deserializers for '{contentType}'. To send with the additional deserializer, name '{contentType}' in a rule or with UseSerializer instead of adding an outgoing serializer.");
             }
         }
 

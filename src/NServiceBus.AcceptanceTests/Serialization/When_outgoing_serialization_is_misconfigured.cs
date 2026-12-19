@@ -89,6 +89,21 @@ public class When_outgoing_serialization_is_misconfigured : NServiceBusAcceptanc
         Assert.That(exception.Message, Does.Contain("has the content type 'application/json' of the main serializer"));
     }
 
+    [Test]
+    public void Should_fail_startup_when_an_outgoing_serializer_has_the_content_type_of_an_additional_deserializer()
+    {
+        var exception = Assert.CatchAsync<Exception>(() => Scenario.Define<ScenarioContext>()
+            .WithEndpoint<Endpoint>(e => e.CustomConfig(c =>
+            {
+                c.AddDeserializer<XmlSerializer>();
+                c.AddOutgoingSerializer<XmlSerializer>();
+            }))
+            .Done(c => c.EndpointsStarted)
+            .Run());
+
+        Assert.That(exception.Message, Does.Contain("has the content type 'text/xml' of an additional deserializer"));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void Should_fail_the_send_when_an_option_names_an_unknown_content_type(bool withRules)
