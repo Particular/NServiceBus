@@ -14,10 +14,14 @@ using Transport;
 class RoutingToDispatchConnector : StageConnector<IRoutingContext, IDispatchContext>
 {
     readonly IActivityFactory activityFactory;
+    readonly EnvelopeWrapperRegistry? envelopeWrappers;
+    readonly IServiceProvider? rootProvider;
 
-    public RoutingToDispatchConnector(IActivityFactory activityFactory)
+    public RoutingToDispatchConnector(IActivityFactory activityFactory, EnvelopeWrapperRegistry? envelopeWrappers = null, IServiceProvider? rootProvider = null)
     {
         this.activityFactory = activityFactory;
+        this.envelopeWrappers = envelopeWrappers;
+        this.rootProvider = rootProvider;
     }
 
     public override Task Invoke(IRoutingContext context, Func<IDispatchContext, Task> stage)
@@ -29,6 +33,13 @@ class RoutingToDispatchConnector : StageConnector<IRoutingContext, IDispatchCont
         }
 
         var outgoingMessage = context.Message;
+
+        // The decision is made for one message ID, so an operation of another message never inherits it through the ContextBag parent chain.
+        EnvelopeWrapDecision? wrapDecision = null;
+        if (envelopeWrappers != null && context.Extensions.TryGet<EnvelopeWrapDecision>(EnvelopeWrapDecision.ContextBagKey, out var decision) && decision.MessageId == outgoingMessage.MessageId)
+        {
+            wrapDecision = decision;
+        }
 
         // We only propagate receive properties when the message id matches the incoming message id.
         var receiveProperties =
@@ -43,6 +54,10 @@ class RoutingToDispatchConnector : StageConnector<IRoutingContext, IDispatchCont
         foreach (var strategy in context.RoutingStrategies)
         {
             var transportOperation = context.ToTransportOperation(strategy, dispatchConsistency, copySharedMutableMessageState);
+            if (wrapDecision != null)
+            {
+                transportOperation = Wrap(transportOperation, wrapDecision, context.Extensions);
+            }
 
             foreach (var (propertyName, propertyValue) in receiveProperties)
             {
@@ -82,6 +97,15 @@ class RoutingToDispatchConnector : StageConnector<IRoutingContext, IDispatchCont
         }
 
         return stage(this.CreateDispatchContext(operations, context));
+    }
+
+    TransportOperation Wrap(TransportOperation operation, EnvelopeWrapDecision decision, ContextBag extensions)
+    {
+        var (wrapperName, options) = EnvelopeFormat.Parse(decision.Format);
+        var wrapper = envelopeWrappers!.Get(wrapperName, rootProvider!);
+        var wrapped = wrapper.WrapEnvelope(operation, options, extensions);
+
+        return new TransportOperation(new OutgoingMessage(operation.Message.MessageId, wrapped.Headers, wrapped.Body), operation.AddressTag, operation.Properties, operation.RequiredDispatchConsistency);
     }
 
     static void LogOutgoingOperations(TransportOperation[] operations)
