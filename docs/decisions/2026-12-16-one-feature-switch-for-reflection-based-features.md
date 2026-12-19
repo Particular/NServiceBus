@@ -34,7 +34,7 @@ The trimming tools constrain how the guard works:
 
 Core MUST gate its reflection-based features with one positive feature switch:
 
-- The runtime switch is `NServiceBus.IsReflectionEnabled`. `AppContextSwitches.IsReflectionEnabled` reads it, is `true` when the switch is unset, and carries `[FeatureSwitchDefinition]` and `[FeatureGuard(typeof(RequiresUnreferencedCodeAttribute))]`.
+- The runtime switch is `NServiceBus.IsReflectionEnabled`. `RuntimeEnvironment.IsReflectionEnabled` reads it, is `true` when the switch is unset, and carries `[FeatureSwitchDefinition]` and `[FeatureGuard(typeof(RequiresUnreferencedCodeAttribute))]`. It is public so that other NServiceBus components guard with the same switch, and hidden from IntelliSense because endpoint code does not need it.
 - `NServiceBus.targets` writes the switch with `Trim="true"` and defaults it to `false` for `Exe` and `WinExe` projects published with `PublishTrimmed` or `PublishAot`. An explicit `NServiceBusReflectionEnabled` property value wins. Core has no runtime or endpoint setting that overrides the switch.
 - Each reflection-based member carries `[RequiresUnreferencedCode]`, and `[RequiresDynamicCode]` where it applies. Each caller calls it only inside a guard on the switch, combined with `RuntimeFeature.IsDynamicCodeSupported` for members that need dynamic code. Guards are synchronous and exit with an inline `throw` or a `return`.
 - When the switch is `false` and assembly scanning is enabled, endpoint creation fails. The exception names the explicit registration APIs first and the MSBuild property second.

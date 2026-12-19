@@ -3,6 +3,7 @@
 namespace NServiceBus.Support;
 
 using System;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 
 /// <summary>
@@ -33,6 +34,7 @@ public static class RuntimeEnvironment
     /// The switch is enabled when it is not set. For executables published with trimming or Native AOT, the NServiceBus build targets
     /// set it to <c>false</c> unless the project sets the <c>NServiceBusReflectionEnabled</c> MSBuild property.
     /// </remarks>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public const string ReflectionEnabledSwitchName = "NServiceBus.IsReflectionEnabled";
 
     /// <summary>
@@ -53,6 +55,7 @@ public static class RuntimeEnvironment
     /// </para>
     /// </remarks>
     // See docs/trimming-and-aot.md#reflection-based-features for what the switch gates.
+    [EditorBrowsable(EditorBrowsableState.Never)]
     [FeatureSwitchDefinition(ReflectionEnabledSwitchName)]
     [FeatureGuard(typeof(RequiresUnreferencedCodeAttribute))]
 #pragma warning disable IL4000 // NServiceBus.targets turns the switch off for trimmed and Native AOT publishing.
