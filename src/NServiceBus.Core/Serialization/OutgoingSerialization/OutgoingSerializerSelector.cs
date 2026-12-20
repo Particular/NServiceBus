@@ -205,6 +205,7 @@ sealed partial class OutgoingSerializerSelector
             return operationWrap.Format;
         }
 
+        // ReplyToOriginator: the saga does not store the format of the message that started it, see https://github.com/Particular/NServiceBus/issues/8121.
         if (context.GetOperationProperties().TryGet<KeepMainSerializer>(out _))
         {
             return defaultWrap;
