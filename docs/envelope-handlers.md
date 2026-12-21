@@ -43,7 +43,7 @@ Core keeps the transport's `ReceiveProperties` on the unwrapped message.
 An envelope handler that recognizes its format from the body alone also sees the regular NServiceBus messages that the endpoint receives, such as its own `SendLocal` messages, replies, events, saga timeouts, and delayed retries. Use `NServiceBus.MessageIntent` to tell them apart:
 
 - Core sets `NServiceBus.MessageIntent` on every message it sends, publishes, or replies with, including delayed messages such as saga timeouts, and on the subscribe and unsubscribe messages it sends. Delayed retries and error queue copies keep the header of the message they copy and do not add it, so a message from a native producer still has no intent after Core retries it.
-- Compare the value with the names of the `MessageIntent` values, such as `Send` and `Publish`, so that a header a transport set without an intent does not mark a message as NServiceBus traffic. The Azure Storage Queues transport, for example, sets the header to `0` for a message whose envelope carries no intent.
+- Check whether the header is present. A message that has it can be assumed to be an NServiceBus-compatible message, so return `null` and let Core process it.
 - Do not use `NServiceBus.Version`. Core adds it, when it is missing, to the delayed retries and error queue copies it dispatches, so a message from a native producer has it after its first retry.
 - Do not use `NServiceBus.EnclosedMessageTypes`, because [transports can set it for messages from native producers](enclosed-message-types.md#who-writes-the-header).
 
