@@ -3,6 +3,7 @@
 namespace NServiceBus;
 
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 /// <summary>
 /// The storage types used for NServiceBus needs.
@@ -91,6 +92,19 @@ public abstract class StorageType
         /// Indicates whether the storage supports finders.
         /// </summary>
         public bool SupportsFinders { get; init; } = false;
+
+        /// <summary>
+        /// Indicates whether the storage provides an <see cref="NServiceBus.Sagas.ISagaTimeoutPersister"/> that stores saga timeouts.
+        /// </summary>
+        [Experimental("NSBEXP0001")]
+        public bool SupportsTimeoutManagement { get; init; } = false;
+
+        /// <summary>
+        /// Indicates whether the storage can route timeout control commands from ServiceControl to the storage that holds the saga, for example the tenant database.
+        /// A persistence that picks storage per message and cannot do that sets this to <c>false</c>. Core then does not start the control receiver.
+        /// </summary>
+        [Experimental("NSBEXP0001")]
+        public bool RoutesTimeoutControlCommands { get; init; } = true;
     }
 
     /// <summary>

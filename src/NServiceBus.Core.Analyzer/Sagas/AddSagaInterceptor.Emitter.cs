@@ -90,6 +90,7 @@ public sealed partial class AddSagaInterceptor
             sourceWriter.CloseCurlies();
 
             context.AddSource("InterceptionsOfAddSagaMethod.g.cs", sourceWriter.ToSourceText());
+            Sagas.Emitter.EmitTimeoutManagementUsage(context, interceptableSagaSpecs.Select(s => s.SagaSpec), "SagaTimeoutManagementUsage.Interceptors.g.cs");
         }
 
         static string AddMethodName(string name, string handlerType)

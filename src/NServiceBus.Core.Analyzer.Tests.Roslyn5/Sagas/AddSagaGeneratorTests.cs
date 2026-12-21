@@ -1124,4 +1124,87 @@ public class AddSagaGeneratorTests
             .Approve()
             .AssertRunsAreEqual();
     }
+
+    [Test]
+    public void SagaCallingTimeoutManagementApisIsFlagged()
+    {
+        var source = """
+                     #pragma warning disable NSBEXP0001
+                     using System.Threading.Tasks;
+                     using NServiceBus;
+
+                     public class Test
+                     {
+                         public void Configure(EndpointConfiguration cfg)
+                         {
+                             cfg.Handlers.SagaCallingTimeoutManagementApisIsFlaggedAssembly.AddAll();
+                         }
+                     }
+
+                     namespace Timeouts
+                     {
+                         [Saga]
+                         public class FlaggedSaga : Saga<FlaggedSagaData>, IAmStartedByMessages<StartMessage>, IHandleTimeouts<MyTimeout>
+                         {
+                             protected override void ConfigureHowToFindSaga(SagaPropertyMapper<FlaggedSagaData> mapper) =>
+                                 mapper.MapSaga(s => s.Key).ToMessage<StartMessage>(m => m.Key);
+
+                             public async Task Handle(StartMessage message, IMessageHandlerContext context)
+                             {
+                                 foreach (var timeout in await FindTimeouts<MyTimeout>(_ => true))
+                                 {
+                                     await CancelTimeout(timeout.Id);
+                                 }
+                             }
+
+                             public Task Timeout(MyTimeout state, IMessageHandlerContext context) => Task.CompletedTask;
+                         }
+
+                         [Saga]
+                         public class NotFlaggedSaga : Saga<NotFlaggedSagaData>, IAmStartedByMessages<StartMessage>, IHandleTimeouts<MyTimeout>
+                         {
+                             protected override void ConfigureHowToFindSaga(SagaPropertyMapper<NotFlaggedSagaData> mapper) =>
+                                 mapper.MapSaga(s => s.Key).ToMessage<StartMessage>(m => m.Key);
+
+                             public Task Handle(StartMessage message, IMessageHandlerContext context) => RequestTimeout(context, System.TimeSpan.FromMinutes(1), new MyTimeout());
+
+                             public Task Timeout(MyTimeout state, IMessageHandlerContext context) => Task.CompletedTask;
+
+                             // A method with the same name on another type is not a timeout management API call.
+                             void Other(Helper helper) => helper.CancelTimeout("x");
+                         }
+
+                         public class Helper
+                         {
+                             public void CancelTimeout(string id)
+                             {
+                             }
+                         }
+
+                         public class FlaggedSagaData : ContainSagaData
+                         {
+                             public string Key { get; set; }
+                         }
+
+                         public class NotFlaggedSagaData : ContainSagaData
+                         {
+                             public string Key { get; set; }
+                         }
+
+                         public class StartMessage : IMessage
+                         {
+                             public string Key { get; set; }
+                         }
+
+                         public class MyTimeout;
+                     }
+                     """;
+
+        SourceGeneratorTest.ForIncrementalGenerator<AddSagaGenerator>()
+            .WithIncrementalGenerator<AddHandlerAndSagasRegistrationGenerator>()
+            .WithSource(source, "test.cs")
+            .Run()
+            .Approve()
+            .AssertRunsAreEqual();
+    }
 }

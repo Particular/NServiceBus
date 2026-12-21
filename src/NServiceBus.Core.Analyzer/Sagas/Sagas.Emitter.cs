@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus.Core.Analyzer.Sagas;
 
@@ -13,6 +13,26 @@ public static partial class Sagas
 {
     public static class Emitter
     {
+        // Marks the assembly so the endpoint can fail at startup when a saga that calls timeout management APIs cannot get timeout management.
+        public static void EmitTimeoutManagementUsage(Microsoft.CodeAnalysis.SourceProductionContext context, IEnumerable<SagaSpec> sagas, string hintName)
+        {
+            var flagged = sagas.Where(s => s.UsesTimeoutManagementApis).Select(s => s.FullyQualifiedName).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            if (flagged.Length == 0)
+            {
+                return;
+            }
+
+            var writer = new SourceWriter().PreAmble();
+            writer.WriteLine("#pragma warning disable NSBEXP0001");
+            writer.WriteLine();
+            foreach (var name in flagged)
+            {
+                writer.WriteLine($"[assembly: global::NServiceBus.Sagas.SagaUsesTimeoutManagementAttribute(typeof({name}))]");
+            }
+
+            context.AddSource(hintName, writer.ToSourceText());
+        }
+
         public static void EmitSagaRegistrationBlock(SourceWriter sourceWriter, SagaSpec sagaSpec, string configurationVariable)
         {
             EmitSagaMetadataCollectionVariables(sourceWriter, configurationVariable);
