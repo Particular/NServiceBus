@@ -134,12 +134,15 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
         }
     }
 
-    [Test]
-    public async Task A_control_command_with_an_invalid_body_should_go_to_the_error_queue_without_retries()
+    [TestCase(InvalidCommand.TruncatedBody)]
+    [TestCase(InvalidCommand.EmptyBody)]
+    [TestCase(InvalidCommand.EmptyBodyWithJsonContentType)]
+    [TestCase(InvalidCommand.ControlMessageHeader)]
+    public async Task A_control_command_with_an_invalid_body_should_go_to_the_error_queue_without_retries(InvalidCommand invalidCommand)
     {
         Requires.DelayedDelivery();
 
-        var context = await Scenario.Define<Context>(c => c.SendInvalidBody = true)
+        var context = await Scenario.Define<Context>(c => c.InvalidCommand = invalidCommand)
             .WithEndpoint<FakeTimeoutManagement>()
             .WithEndpoint<ControlledEndpoint>(b => b.When(session => session.SendLocal(new StartSaga { CorrelationId = Guid.NewGuid() })).DoNotFailOnErrorMessages())
             .Done(c => !c.FailedMessages.IsEmpty)
@@ -148,6 +151,15 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
         var failure = context.FailedMessages.Values.Single().Single();
         Assert.That(failure.Exception, Is.InstanceOf<MessageDeserializationException>());
         Assert.That(failure.Headers.ContainsKey("NServiceBus.Retries"), Is.False);
+    }
+
+    public enum InvalidCommand
+    {
+        None,
+        TruncatedBody,
+        EmptyBody,
+        EmptyBodyWithJsonContentType,
+        ControlMessageHeader
     }
 
     public record ReceivedEvent(string Type, JsonNode Body);
@@ -162,7 +174,7 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
         public bool SendControlToMainQueue { get; set; }
         public bool SendBusinessMessageToControlQueue { get; set; }
         public bool SendMarkedBusinessMessageToMainQueue { get; set; }
-        public bool SendInvalidBody { get; set; }
+        public InvalidCommand InvalidCommand { get; set; }
         public ConcurrentQueue<string> LogicalMessageTypes { get; } = new();
         public bool MutatorSawControlMessage { get; set; }
         public bool MutatorSawBusinessMessage { get; set; }
@@ -227,7 +239,22 @@ public class When_applying_saga_timeout_control_commands : NServiceBusAcceptance
                     ["NServiceBus.InfrastructureMessage"] = "true"
                 };
                 var destination = testContext.SendControlToMainQueue || testContext.SendMarkedBusinessMessageToMainQueue ? testContext.MainQueue : requested["controlQueue"]!.GetValue<string>();
-                var body = testContext.SendInvalidBody ? "{ \"operationId\": " : common.ToJsonString();
+                var body = testContext.InvalidCommand switch
+                {
+                    InvalidCommand.TruncatedBody => "{ \"operationId\": ",
+                    InvalidCommand.EmptyBody or InvalidCommand.EmptyBodyWithJsonContentType => "",
+                    InvalidCommand.None or InvalidCommand.ControlMessageHeader or _ => common.ToJsonString()
+                };
+                if (testContext.InvalidCommand == InvalidCommand.EmptyBodyWithJsonContentType)
+                {
+                    headers[Headers.ContentType] = "application/json";
+                }
+
+                if (testContext.InvalidCommand == InvalidCommand.ControlMessageHeader)
+                {
+                    headers[Headers.ControlMessageHeader] = bool.TrueString;
+                }
+
                 if (testContext.SendMarkedBusinessMessageToMainQueue)
                 {
                     // a business message that claims to be an infrastructure message, on the main queue
