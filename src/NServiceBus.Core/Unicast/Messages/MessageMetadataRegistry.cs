@@ -138,11 +138,6 @@ public partial class MessageMetadataRegistry
             return metadata;
         }
 
-        if (infrastructureMessageTypes.Contains(messageType))
-        {
-            return RegisterMessageTypeCore(messageType);
-        }
-
         if (isMessageType(messageType))
         {
             if (StrictRegisteredOnlyMode)
@@ -166,7 +161,7 @@ public partial class MessageMetadataRegistry
     {
         AssertIsInitialized();
 
-        return [.. messages.Values];
+        return [.. messages.Values.Where(m => !infrastructureMessageTypes.Contains(m.MessageType))];
     }
 
     /// <summary>
@@ -202,12 +197,14 @@ public partial class MessageMetadataRegistry
     }
 
     /// <summary>
-    /// Maps the wire name of a Core message to its type. The type becomes known only when a message with that name arrives, so it is not listed
-    /// by <see cref="GetAllMessages"/> before, and it does not have to follow the message conventions.
+    /// Registers a Core message under its wire name. It does not have to follow the message conventions and is not listed by
+    /// <see cref="GetAllMessages"/>. The metadata is created here, with the type as its only hierarchy entry, because strict registered-only
+    /// mode forbids registration when a message arrives.
     /// </summary>
     internal void AddInfrastructureMessageType(string wireName, Type messageType)
     {
         infrastructureMessageTypes.Add(messageType);
+        messages[messageType.TypeHandle] = new MessageMetadata(messageType, [messageType]);
         cachedTypes[wireName] = messageType;
     }
 

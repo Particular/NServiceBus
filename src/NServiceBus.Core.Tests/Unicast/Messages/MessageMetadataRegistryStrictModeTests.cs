@@ -69,6 +69,27 @@ public class MessageMetadataRegistryStrictModeTests
         Assert.That(metadata.MessageType, Is.EqualTo(typeof(MyMessage)));
     }
 
+    [Test]
+    public void Should_resolve_infrastructure_messages_without_listing_them(
+        [Values] bool strictMode,
+        [Values(SagaTimeoutWireNames.RescheduleTimeout, SagaTimeoutWireNames.CancelTimeout)] string wireName)
+    {
+        var messageType = wireName == SagaTimeoutWireNames.RescheduleTimeout ? typeof(RescheduleTimeoutCommandDto) : typeof(CancelTimeoutCommandDto);
+        var registry = new MessageMetadataRegistry { StrictRegisteredOnlyMode = strictMode };
+        registry.Initialize(new Conventions().IsMessageType, !strictMode);
+
+        registry.AddInfrastructureMessageType(wireName, messageType);
+
+        var metadata = registry.GetMessageMetadata(wireName);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(metadata.MessageType, Is.EqualTo(messageType));
+            Assert.That(metadata.MessageHierarchy, Is.EqualTo(new[] { messageType }));
+            Assert.That(registry.GetMessageMetadata(messageType), Is.SameAs(metadata));
+            Assert.That(registry.GetAllMessages(), Is.Empty);
+        }
+    }
+
     static void AssertStrictModeExceptionGuidance(Exception exception)
     {
         var message = exception.Message;

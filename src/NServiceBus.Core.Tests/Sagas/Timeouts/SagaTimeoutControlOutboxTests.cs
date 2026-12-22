@@ -14,6 +14,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using NServiceBus.Configuration.AdvancedExtensibility;
 using NServiceBus.Extensibility;
 using NServiceBus.Features;
 using NServiceBus.Outbox;
@@ -31,7 +32,7 @@ using NUnit.Framework;
 public class SagaTimeoutControlOutboxTests
 {
     [Test]
-    public async Task Should_apply_the_routing_before_the_outbox_opens_and_apply_a_redelivered_command_once()
+    public async Task Should_apply_the_routing_before_the_outbox_opens_and_apply_a_redelivered_command_once([Values] bool strictMode)
     {
         LogQueue.Clear();
         var directory = Path.Combine(Path.GetTempPath(), "saga-timeouts-outbox", Guid.NewGuid().ToString("N"));
@@ -41,6 +42,14 @@ public class SagaTimeoutControlOutboxTests
             configuration.UseSerialization<SystemJsonSerializer>();
             configuration.AssemblyScanner().Disable = true;
             configuration.AddSaga<OutboxSaga>();
+            if (strictMode)
+            {
+                // what a trimmed or AOT published endpoint runs with: only types registered up front have metadata
+                configuration.GetSettings().Get<NServiceBus.AssemblyScanningComponent.Configuration>().StrictRegisteredOnlyMode = true;
+                var messageMetadataRegistry = configuration.GetSettings().GetOrCreate<NServiceBus.Unicast.Messages.MessageMetadataRegistry>();
+                messageMetadataRegistry.RegisterMessageTypeWithHierarchy(typeof(Start), [typeof(IMessage)]);
+                messageMetadataRegistry.RegisterMessageTypeWithHierarchy(typeof(Due), [typeof(IMessage)]);
+            }
             configuration.UseTransport(new LearningTransport { StorageDirectory = Path.Combine(directory, "transport"), TransportTransactionMode = TransportTransactionMode.ReceiveOnly });
             configuration.UsePersistence<OutboxPersistence>();
             configuration.EnableOutbox();
@@ -65,11 +74,14 @@ public class SagaTimeoutControlOutboxTests
                 // a new message with the stale version: rejected
                 await SendCommand("control-2", "op-2", requested, expectedVersion: 1);
                 var rejected = await WaitForEvent(timeoutsQueue, "TimeoutChangeRejected", 1);
+                await SendCommand("control-3", "op-3", requested, expectedVersion: 2, CancelTimeout);
+                var canceled = await WaitForEvent(timeoutsQueue, "TimeoutCanceled", 1);
 
                 using (Assert.EnterMultipleScope())
                 {
                     Assert.That(rejected["reason"]!.GetValue<string>(), Is.EqualTo("versionMismatch"));
                     Assert.That(rejected["operationId"]!.GetValue<string>(), Is.EqualTo("op-2"));
+                    Assert.That(canceled["operationId"]!.GetValue<string>(), Is.EqualTo("op-3"));
                     Assert.That(ReadEvents(timeoutsQueue, "TimeoutRescheduled"), Has.Count.EqualTo(1), "The redelivered command has no second effect");
                     Assert.That(ReadEvents(timeoutsQueue, "TimeoutChangeRejected"), Has.Count.EqualTo(1));
                     Assert.That(Log.Where(l => l.StartsWith("outbox.get:control-1")), Is.All.EndsWith("routingApplied=True"), "The routing is applied before the outbox is read for a control command");
@@ -91,7 +103,10 @@ public class SagaTimeoutControlOutboxTests
         }
     }
 
-    static async Task SendCommand(string messageId, string operationId, JsonObject requested, long expectedVersion, CancellationToken cancellationToken = default)
+    const string RescheduleTimeout = "NServiceBus.SagaTimeouts.RescheduleTimeout";
+    const string CancelTimeout = "NServiceBus.SagaTimeouts.CancelTimeout";
+
+    static async Task SendCommand(string messageId, string operationId, JsonObject requested, long expectedVersion, string command = RescheduleTimeout, CancellationToken cancellationToken = default)
     {
         var body = new JsonObject
         {
@@ -99,13 +114,16 @@ public class SagaTimeoutControlOutboxTests
             ["sagaType"] = requested["sagaType"]!.GetValue<string>(),
             ["sagaId"] = requested["sagaId"]!.GetValue<string>(),
             ["timeoutId"] = requested["timeoutId"]!.GetValue<string>(),
-            ["expectedVersion"] = expectedVersion,
-            ["dueUtc"] = DateTimeOffset.UtcNow.AddHours(2)
+            ["expectedVersion"] = expectedVersion
         };
+        if (command == RescheduleTimeout)
+        {
+            body["dueUtc"] = DateTimeOffset.UtcNow.AddHours(2);
+        }
         var headers = new Dictionary<string, string>
         {
             [Headers.MessageId] = messageId,
-            [Headers.EnclosedMessageTypes] = "NServiceBus.SagaTimeouts.RescheduleTimeout",
+            [Headers.EnclosedMessageTypes] = command,
             [Headers.ContentType] = "application/vnd.particular.control+json",
             ["NServiceBus.SagaTimeouts.Protocol"] = "saga-timeouts/1.0",
             ["NServiceBus.InfrastructureMessage"] = "true",
@@ -164,6 +182,7 @@ public class SagaTimeoutControlOutboxTests
                 "TimeoutRequested" => body.ContainsKey("correlationValue"),
                 "TimeoutRescheduled" => body.ContainsKey("timeoutType") && !body.ContainsKey("correlationValue"),
                 "TimeoutChangeRejected" => body.ContainsKey("reason"),
+                "TimeoutCanceled" => body.ContainsKey("controlQueue") && !body.ContainsKey("timeoutType") && !body.ContainsKey("reason"),
                 _ => false
             };
             if (matches)
@@ -284,5 +303,5 @@ public class SagaTimeoutControlOutboxTests
         public string Key { get; set; } = "";
     }
 
-    public sealed class Due;
+    public sealed class Due : IMessage;
 }
