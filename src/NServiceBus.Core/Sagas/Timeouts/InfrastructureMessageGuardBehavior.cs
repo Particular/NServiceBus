@@ -12,6 +12,7 @@ using Sagas;
 /// Accepts the <c>NServiceBus.InfrastructureMessage</c> marker only on the infrastructure receiver, the control receiver of saga timeouts, and
 /// rejects every other message that carries it as unrecoverable. It is registered on every endpoint that receives messages, so no sender can make a
 /// message skip the incoming mutators of Core by adding the header. It also rejects messages without the marker on the infrastructure receiver.
+/// A control command without a body to deserialize is rejected too, because deserialization would skip it and it would be acknowledged without any handler running.
 /// It runs before the outbox, so a rejected message leaves no outbox record and the persistence routing of a control command is known before a connection opens.
 /// </summary>
 sealed class InfrastructureMessageGuardBehavior(string? controlReceiverName, ISagaTimeoutRouting? routing, SagaTimeoutReporter reporter)
@@ -41,6 +42,12 @@ sealed class InfrastructureMessageGuardBehavior(string? controlReceiverName, ISa
         if (!headers.TryGetValue(SagaTimeoutHeaders.Protocol, out var protocol) || !protocol.StartsWith($"{SagaTimeoutHeaders.ProtocolName}/{SagaTimeoutHeaders.ProtocolMajor}.", StringComparison.Ordinal))
         {
             throw new SagaTimeoutControlException($"Control message '{context.Message.MessageId}' has unsupported protocol '{protocol}'. This endpoint speaks '{SagaTimeoutHeaders.ProtocolHeaderValue}'.");
+        }
+
+        // Deserialization skips an empty body, and any body of a message with the control message header, so no handler would run.
+        if (context.Message.Body.IsEmpty || headers.ContainsKey(Headers.ControlMessageHeader))
+        {
+            throw new MessageDeserializationException($"Control message '{context.Message.MessageId}' has no body to deserialize: the body is empty or the message has the '{Headers.ControlMessageHeader}' header.");
         }
 
         if (routing is not null)
