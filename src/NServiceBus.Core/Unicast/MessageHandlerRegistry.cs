@@ -105,15 +105,17 @@ public class MessageHandlerRegistry
     }
 
     /// <summary>
-    /// Add a handler for a specific message type. Should only be called by a source generator.
+    /// Add a handler for a specific message type.
     /// </summary>
+    /// <remarks>Only code that the NServiceBus source generators emit calls this member. Do not call it directly.</remarks>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public void AddMessageHandlerForMessage<[DynamicallyAccessedMembers(DynamicMemberTypeAccess.Handler)] THandler, TMessage>() where THandler : class, IHandleMessages<TMessage>
         => AddMessageHandlerForMessage<THandler, TMessage, THandler>();
 
     /// <summary>
-    /// Add a handler for a specific message type using an explicit original handler identity for deduplication. Should only be called by a source generator.
+    /// Add a handler for a specific message type using an explicit original handler identity for deduplication.
     /// </summary>
+    /// <remarks>Only code that the NServiceBus source generators emit calls this member. Do not call it directly.</remarks>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public void AddMessageHandlerForMessage<[DynamicallyAccessedMembers(DynamicMemberTypeAccess.Handler)] THandlerAdapter, TMessage, THandler>() where THandlerAdapter : class, IHandleMessages<TMessage>
     {
@@ -129,8 +131,9 @@ public class MessageHandlerRegistry
     }
 
     /// <summary>
-    /// Add a handler for a specific timeout type. Should only be called by a source generator.
+    /// Add a handler for a specific timeout type.
     /// </summary>
+    /// <remarks>Only code that the NServiceBus source generators emit calls this member. Do not call it directly.</remarks>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public void AddTimeoutHandlerForMessage<[DynamicallyAccessedMembers(DynamicMemberTypeAccess.Handler)] THandler, TMessage>() where THandler : class, IHandleTimeouts<TMessage>
     {

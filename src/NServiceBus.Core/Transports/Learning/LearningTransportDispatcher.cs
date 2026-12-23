@@ -186,8 +186,7 @@ class LearningTransportDispatcher : IMessageDispatcher
         return eventTypeNames;
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Used only for legacy or custom multicast operations without the enclosed message hierarchy header. Normal pipeline and outbox operations carry message metadata.")]
-    static HashSet<string> InferEventTypeNames(Type messageType)
+    static HashSet<string> InferEventTypeNames([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType)
     {
         var allEventTypeNames = new HashSet<string>(StringComparer.Ordinal);
 

@@ -7,6 +7,9 @@ using NServiceBus.Pipeline;
 
 using NServiceBus.Configuration.AdvancedExtensibility;
 
+using var temporaryStorage = new TemporaryStorage();
+KeyedDependencyInjectionScenario.Run();
+
 var configuration = new EndpointConfiguration("TrimmedEndpoint");
 string? startupDiagnostics = null;
 configuration.CustomDiagnosticsWriter((diagnostics, _) =>
@@ -19,9 +22,9 @@ configuration.UseSerialization<SystemJsonSerializer>().Options(new JsonSerialize
 {
     TypeInfoResolver = TrimmedEndpointJsonContext.Default
 });
-var storageDirectory = Path.Combine(Path.GetTempPath(), "nservicebus-learning-trimmed");
+var storageDirectory = Path.Combine(temporaryStorage.Path, "transport");
 configuration.UseTransport<LearningTransport>().StorageDirectory(storageDirectory);
-configuration.UsePersistence<LearningPersistence>();
+configuration.UsePersistence<LearningPersistence>().SagaStorageDirectory(Path.Combine(temporaryStorage.Path, "sagas"));
 // The learning saga persister serializes saga data with System.Text.Json; provide source-generated metadata for AOT.
 configuration.GetSettings().Set("LearningSagaPersistence.SerializerOptions", new JsonSerializerOptions
 {
@@ -46,41 +49,48 @@ configuration.RegisterMessageMutator(new ReplacesOutgoingMessage());
 configuration.AddSaga<OrderSaga>();
 
 var endpoint = await Endpoint.Start(configuration);
-IMessageSession session = endpoint;
-
-// Generated handler path.
-await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
-await WaitFor(() => MyHandler.Invoked);
-
-// Saga start + timeout path.
-await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
-await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
-
-// Saga handle path (correlated via OrderId).
-await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
-await WaitFor(() => OrderSaga.Handled);
-
-// Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
-await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
-
-// Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
-// generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
-await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
-
-// The endpoint runs with assembly scanning disabled in a trimmed/AOT application, so strict registered-only
-// message metadata mode must be active: sending an unregistered message type has to fail with an actionable
-// error instead of being registered on demand.
 var strictModeVerified = false;
 try
 {
-    await session.SendLocal<UnregisteredMessage>(new UnregisteredMessage());
+    IMessageSession session = endpoint;
+
+    // Generated handler path.
+    await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
+    await WaitFor(() => MyHandler.Invoked);
+
+    // Saga start + timeout path.
+    await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
+    await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
+
+    // Saga handle path (correlated via OrderId).
+    await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
+    await WaitFor(() => OrderSaga.Handled);
+
+    // Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
+    await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
+
+    // Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
+    // generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
+    await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
+
+    // NServiceBus.targets disables Core's reflection-based features for trimmed/AOT applications: sending an
+    // unregistered message type has to fail with an actionable error instead of being registered on demand.
+    try
+    {
+        await session.SendLocal<UnregisteredMessage>(new UnregisteredMessage());
+    }
+    catch (Exception ex)
+    {
+        strictModeVerified = ContainsStrictModeMessage(ex);
+    }
 }
-catch (Exception ex)
+finally
 {
-    strictModeVerified = ContainsStrictModeMessage(ex);
+    await endpoint.Stop();
 }
 
-await endpoint.Stop();
+// Publishing to an interface subscriber and replaying that publish from the outbox resolves the stored event type through the registry.
+var outboxReplayVerified = await OutboxReplayScenario.Run();
 
 var startupDiagnosticsVerified = false;
 if (startupDiagnostics is not null)
@@ -89,7 +99,9 @@ if (startupDiagnostics is not null)
     var root = diagnosticsDocument.RootElement;
     startupDiagnosticsVerified = root.TryGetProperty("Endpoint", out _) &&
                                  root.TryGetProperty("Hosting", out _) &&
-                                 root.TryGetProperty("Messages", out _) &&
+                                 root.TryGetProperty("Messages", out var messagesDiagnostics) &&
+                                 messagesDiagnostics.TryGetProperty("AllowDynamicTypeLoading", out var allowDynamicTypeLoading) &&
+                                 !allowDynamicTypeLoading.GetBoolean() &&
                                  root.TryGetProperty(TrimmedScenarioFeature.DiagnosticsSectionName, out var featureDiagnostics) &&
                                  featureDiagnostics.TryGetProperty("FeatureConfigured", out var featureConfigured) &&
                                  featureConfigured.GetBoolean();
@@ -109,13 +121,13 @@ if (!OrderSaga.Started || !OrderSaga.TimedOut || !OrderSaga.Handled)
 
 if (!strictModeVerified)
 {
-    Console.Error.WriteLine("Strict registered-only message metadata mode was not active.");
+    Console.Error.WriteLine("Reflection-based features were not disabled.");
     return 3;
 }
 
 if (!startupDiagnosticsVerified)
 {
-    Console.Error.WriteLine("Startup diagnostics did not contain the expected Core and custom feature sections.");
+    Console.Error.WriteLine("Startup diagnostics did not contain the expected Core and custom feature sections, or allowed dynamic type loading.");
     return 4;
 }
 
@@ -129,6 +141,18 @@ if (!ReplacesIncomingMessageInstance.Replaced || !MyHandler.ReceivedReplacedInst
 {
     Console.Error.WriteLine($"IncomingReplaced={ReplacesIncomingMessageInstance.Replaced} HandlerReceivedReplacedInstance={MyHandler.ReceivedReplacedInstance} OutgoingReplaced={ReplacesOutgoingMessage.Replaced}");
     return 6;
+}
+
+if (!outboxReplayVerified)
+{
+    Console.Error.WriteLine("The outbox did not replay the stored publish to the interface subscriber.");
+    return 7;
+}
+
+if (!OrderSaga.StartedWithReplacedInstance || !OrderSaga.HandledReplacedInstance || !TrimmedScenarioBehavior.ReplacedWithMessageType)
+{
+    Console.Error.WriteLine($"StartedWithReplacedInstance={OrderSaga.StartedWithReplacedInstance} HandledReplacedInstance={OrderSaga.HandledReplacedInstance} OutgoingReplacedWithMessageType={TrimmedScenarioBehavior.ReplacedWithMessageType}");
+    return 8;
 }
 
 Console.WriteLine("TRIM-VALIDATION-SUCCESS");
@@ -146,7 +170,7 @@ static bool ContainsStrictModeMessage(Exception exception)
 {
     for (var current = exception; current is not null; current = current.InnerException)
     {
-        if (current.Message.Contains("strict registered-only message metadata mode"))
+        if (current.Message.Contains("reflection-based features are disabled"))
         {
             return true;
         }
@@ -210,6 +234,8 @@ public class OrderSaga : Saga<OrderSagaData>,
     public static bool Started;
     public static bool Handled;
     public static bool TimedOut;
+    public static bool StartedWithReplacedInstance;
+    public static bool HandledReplacedInstance;
 
     protected override void ConfigureHowToFindSaga(SagaPropertyMapper<OrderSagaData> mapper)
     {
@@ -221,12 +247,14 @@ public class OrderSaga : Saga<OrderSagaData>,
     public Task Handle(StartOrderCommand message, IMessageHandlerContext context)
     {
         Started = true;
+        StartedWithReplacedInstance = ReferenceEquals(message, ReplacesIncomingInstanceWithMetadataType.StartReplacement);
         return RequestTimeout<OrderTimeout>(context, TimeSpan.FromMilliseconds(300));
     }
 
     public Task Handle(HandleOrderCommand message, IMessageHandlerContext context)
     {
         Handled = true;
+        HandledReplacedInstance = ReferenceEquals(message, ReplacesIncomingInstanceWithMetadataType.HandleReplacement);
         return Task.CompletedTask;
     }
 
@@ -282,6 +310,7 @@ public sealed class TrimmedScenarioFeature : Feature
     {
         context.AddInstaller<TrimmedScenarioInstaller>();
         context.Pipeline.Register("TrimmedScenarioBehavior", new TrimmedScenarioBehavior(), "Verifies a user-defined behavior under trimming and NativeAOT");
+        context.Pipeline.Register("ReplacesIncomingInstanceWithMetadataType", new ReplacesIncomingInstanceWithMetadataType(), "Replaces incoming instances through the Type overload with the type from the message metadata");
         context.Settings.AddStartupDiagnosticsSection(
             DiagnosticsSectionName,
             new TrimmedScenarioDiagnostics { FeatureConfigured = true },
@@ -307,6 +336,38 @@ public sealed class TrimmedScenarioBehavior : Behavior<IOutgoingLogicalMessageCo
     public override Task Invoke(IOutgoingLogicalMessageContext context, Func<Task> next)
     {
         Invoked = true;
+
+        // The Type overload takes the annotated type from the logical message instead of a generic argument.
+        if (context.Message.Instance is UnobtrusiveCommand)
+        {
+            context.UpdateMessage(new UnobtrusiveCommand { SomeValue = "replaced" }, context.Message.MessageType);
+            ReplacedWithMessageType = context.Message.Instance is UnobtrusiveCommand { SomeValue: "replaced" };
+        }
+
+        return next();
+    }
+
+    public static bool ReplacedWithMessageType;
+}
+
+public sealed class ReplacesIncomingInstanceWithMetadataType : Behavior<IIncomingLogicalMessageContext>
+{
+    public static object? StartReplacement;
+    public static object? HandleReplacement;
+
+    public override Task Invoke(IIncomingLogicalMessageContext context, Func<Task> next)
+    {
+        if (context.Message.Instance is StartOrderCommand start)
+        {
+            StartReplacement = new StartOrderCommand { OrderId = start.OrderId };
+            context.UpdateMessageInstance(StartReplacement, context.Message.MessageType);
+        }
+        else if (context.Message.Instance is HandleOrderCommand handle)
+        {
+            HandleReplacement = new HandleOrderCommand { OrderId = handle.OrderId };
+            context.UpdateMessageInstance(HandleReplacement, context.Message.Metadata.MessageType);
+        }
+
         return next();
     }
 }

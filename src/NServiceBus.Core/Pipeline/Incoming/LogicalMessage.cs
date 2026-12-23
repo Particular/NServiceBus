@@ -3,6 +3,7 @@
 namespace NServiceBus.Pipeline;
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Unicast.Messages;
 
 /// <summary>
@@ -22,6 +23,7 @@ public class LogicalMessage
     /// <summary>
     /// The <see cref="Type" /> of the message instance.
     /// </summary>
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)]
     public Type MessageType => Metadata.MessageType;
 
 

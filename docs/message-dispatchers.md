@@ -32,6 +32,8 @@ Dispatches from recoverability are never batched either, because they do not run
 
 ## Multicast operations
 
+A transport can call `GetInterfaces()` on `MulticastTransportOperation.MessageType` to route an event to subscribers of its interfaces. Whether and how a transport routes to interface subscribers is transport-specific and can require configuration, such as mapping interfaces to topics; the trimming contract only keeps `GetInterfaces()` available for transports that do. The trimming contract does not guarantee that constructors or properties are available through this type.
+
 Core does not define what happens when a multicast event has no subscribers or its native topic does not exist; the transport may skip the publish or throw. Core produces a `MulticastTransportOperation` only when `TransportDefinition.SupportsPublishSubscribe` is `true`. [Message-driven publish/subscribe](#message-driven-publishsubscribe) describes what core sends otherwise, and during subscription migration mode.
 
 ## Dispatch consistency

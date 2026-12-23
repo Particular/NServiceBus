@@ -12,7 +12,7 @@ public class MulticastRoutingStrategy : RoutingStrategy
     /// <summary>
     /// Creates new routing strategy.
     /// </summary>
-    public MulticastRoutingStrategy([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType)
+    public MulticastRoutingStrategy([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType)
     {
         this.messageType = messageType;
     }
@@ -27,6 +27,6 @@ public class MulticastRoutingStrategy : RoutingStrategy
         return new MulticastAddressTag(messageType);
     }
 
-    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)]
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
     readonly Type messageType;
 }

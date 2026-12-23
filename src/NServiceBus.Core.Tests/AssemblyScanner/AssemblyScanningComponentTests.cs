@@ -60,85 +60,58 @@ class AssemblyScanningComponentTests
     }
 
     [Test]
-    public void Should_enable_strict_registered_only_mode_when_scanning_disabled_and_dynamic_code_not_supported()
+    [NonParallelizable]
+    public void Should_throw_actionable_exception_when_scanning_enabled_and_reflection_disabled()
     {
         var settingsHolder = new SettingsHolder();
         settingsHolder.Set(new HostingComponent.Settings(settingsHolder));
 
-        var configuration = new AssemblyScanningComponent.Configuration(settingsHolder)
+        using (ReflectionEnabledSwitch.Set(false))
         {
-            DynamicCodeSupported = false,
-            AssemblyScannerConfiguration = { Disable = true }
-        };
+            var configuration = new AssemblyScanningComponent.Configuration(settingsHolder);
 
-        var component = AssemblyScanningComponent.Initialize(configuration, settingsHolder);
+            var exception = Assert.Throws<Exception>(() => AssemblyScanningComponent.Initialize(configuration, settingsHolder));
 
-        Assert.That(component.IsStrictRegisteredOnlyMode, Is.True);
+            Assert.That(exception?.Message, Does.Contain("Assembly scanning requires NServiceBus's reflection-based features")
+                .And.Contain("endpointConfiguration.AssemblyScanner().Disable = true")
+                .And.Contain("'AddHandler<THandler>()', 'AddSaga<TSaga>()', and 'AddMessageType<TMessage>()'")
+                .And.Contain("'NServiceBusReflectionEnabled' MSBuild property to 'true'")
+                .And.Contain("Native AOT applications cannot use assembly scanning"));
+        }
     }
 
     [Test]
-    public void Should_enable_strict_registered_only_mode_when_scanning_disabled_and_feature_switch_enabled()
+    [NonParallelizable]
+    public void Should_throw_when_user_provided_types_are_used_and_reflection_disabled()
     {
         var settingsHolder = new SettingsHolder();
         settingsHolder.Set(new HostingComponent.Settings(settingsHolder));
 
-        var configuration = new AssemblyScanningComponent.Configuration(settingsHolder)
+        using (ReflectionEnabledSwitch.Set(false))
         {
-            StrictRegisteredOnlyMessageMetadataEnabled = true,
-            AssemblyScannerConfiguration = { Disable = true }
-        };
+            var configuration = new AssemblyScanningComponent.Configuration(settingsHolder) { UserProvidedTypes = [typeof(AssemblyScanningComponentTests)] };
 
-        var component = AssemblyScanningComponent.Initialize(configuration, settingsHolder);
+            var exception = Assert.Throws<Exception>(() => AssemblyScanningComponent.Initialize(configuration, settingsHolder));
 
-        Assert.That(component.IsStrictRegisteredOnlyMode, Is.True);
+            Assert.That(exception?.Message, Does.Contain("Assembly scanning requires NServiceBus's reflection-based features"));
+        }
     }
 
     [Test]
-    public void Should_enable_strict_registered_only_mode_when_scanning_disabled_and_runtime_switch_enabled()
+    [NonParallelizable]
+    public void Should_allow_assembly_scanning_to_be_disabled_when_reflection_disabled()
     {
         var settingsHolder = new SettingsHolder();
         settingsHolder.Set(new HostingComponent.Settings(settingsHolder));
 
-        using (AppContextSwitchHelper.Enable(AppContextSwitches.StrictRegisteredOnlyMessageMetadataSwitchName))
+        using (ReflectionEnabledSwitch.Set(false))
         {
             var configuration = new AssemblyScanningComponent.Configuration(settingsHolder) { AssemblyScannerConfiguration = { Disable = true } };
 
             var component = AssemblyScanningComponent.Initialize(configuration, settingsHolder);
 
-            Assert.That(component.IsStrictRegisteredOnlyMode, Is.True);
+            Assert.That(component.AvailableTypes, Is.Empty);
         }
-    }
-
-    [Test]
-    public void Should_not_enable_strict_registered_only_mode_when_scanning_disabled_in_normal_jit()
-    {
-        var settingsHolder = new SettingsHolder();
-        settingsHolder.Set(new HostingComponent.Settings(settingsHolder));
-
-        var configuration = new AssemblyScanningComponent.Configuration(settingsHolder) { AssemblyScannerConfiguration = { Disable = true } };
-
-        var component = AssemblyScanningComponent.Initialize(configuration, settingsHolder);
-
-        Assert.That(component.IsStrictRegisteredOnlyMode, Is.False);
-    }
-
-    [Test]
-    public void Should_not_enable_strict_registered_only_mode_when_scanning_enabled_and_feature_switch_enabled()
-    {
-        var settingsHolder = new SettingsHolder();
-        settingsHolder.Set(new HostingComponent.Settings(settingsHolder));
-
-        var configuration = new AssemblyScanningComponent.Configuration(settingsHolder)
-        {
-            StrictRegisteredOnlyMessageMetadataEnabled = true,
-            DynamicCodeSupported = true
-        };
-
-        var component = AssemblyScanningComponent.Initialize(configuration, settingsHolder);
-
-        // Strict mode is only ever enabled when assembly scanning is disabled. With scanning enabled the
-        // component must not enable it even when the feature switch is enabled.
-        Assert.That(component.IsStrictRegisteredOnlyMode, Is.False);
     }
 
     [Test]
@@ -152,25 +125,5 @@ class AssemblyScanningComponentTests
         var exception = Assert.Throws<Exception>(() => AssemblyScanningComponent.Initialize(configuration, settingsHolder));
 
         Assert.That(exception?.Message, Does.Contain("Assembly scanning requires to access unreferenced and dynamic code"));
-    }
-
-    sealed class AppContextSwitchHelper : IDisposable
-    {
-        readonly string switchName;
-
-        public static AppContextSwitchHelper Enable(string switchName) => new(switchName, true);
-
-        AppContextSwitchHelper(string switchName, bool value)
-        {
-            this.switchName = switchName;
-            AppContext.SetSwitch(switchName, value);
-            AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
-        }
-
-        public void Dispose()
-        {
-            AppContext.SetSwitch(switchName, false);
-            AppContextSwitches.ResetStrictRegisteredOnlyMessageMetadata();
-        }
     }
 }
