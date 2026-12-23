@@ -175,7 +175,7 @@ public partial class MessageMetadataRegistry
     /// </summary>
     /// <param name="messageType">The potential message type that is checked against the convention when the registry is initialized.</param>
     /// <param name="parentMessages">The potential parent message hierarchy that is checked against the convention when the registry is initialized.</param>
-    public void RegisterMessageTypeWithHierarchy([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)
+    public void RegisterMessageTypeWithHierarchy([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, IEnumerable<Type> parentMessages)
     {
         if (!initialized)
         {
@@ -341,7 +341,7 @@ public partial class MessageMetadataRegistry
         }
     }
 
-    void RegisterMessageTypeWithHierarchyCore([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType, IEnumerable<Type> parentMessages)
+    void RegisterMessageTypeWithHierarchyCore([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, IEnumerable<Type> parentMessages)
     {
         if (messageType.AssemblyQualifiedName is { } assemblyQualifiedName)
         {
@@ -361,6 +361,7 @@ public partial class MessageMetadataRegistry
         cachedTypes.TryAdd(messageType.AssemblyQualifiedName, messageType);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Trimmed applications register message types with their hierarchy through RegisterMessageTypeWithHierarchy, which preserves the message type. Runtime registration requires reflection, which trimming disables.")]
     MessageMetadata RegisterMessageTypeCore(Type messageType)
     {
         if (messages.TryGetValue(messageType.TypeHandle, out var metadata))
@@ -419,7 +420,7 @@ public partial class MessageMetadataRegistry
 
     // These wrappers keep the type's annotation when it is stored in collections, where the linker would lose it.
     readonly record struct PreRegisteredHierarchy(
-        [param: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)][property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type MessageType,
+        [param: DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)][property: DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type MessageType,
         IEnumerable<Type> Hierarchy);
 
     // An entry without a type marks an assembly-qualified name that distinct types share.

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 /// <summary>
 /// Message metadata class.
@@ -12,7 +13,7 @@ public class MessageMetadata
     /// Create a new instance of <see cref="MessageMetadata"/>.
     /// </summary>
     /// <param name="messageType">The type of the message this metadata belongs to.</param>
-    public MessageMetadata(Type messageType) : this(messageType, null)
+    public MessageMetadata([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType) : this(messageType, null)
     {
     }
 
@@ -21,7 +22,7 @@ public class MessageMetadata
     /// </summary>
     /// <param name="messageType">The type of the message this metadata belongs to.</param>
     /// <param name="messageHierarchy">the hierarchy of all message types implemented by the message this metadata belongs to.</param>
-    public MessageMetadata(Type messageType, Type[] messageHierarchy)
+    public MessageMetadata([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType, Type[] messageHierarchy)
     {
         MessageType = messageType;
         MessageHierarchy = messageHierarchy ?? [];
@@ -31,6 +32,7 @@ public class MessageMetadata
     /// <summary>
     /// The <see cref="Type" /> of the message instance.
     /// </summary>
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)]
     public Type MessageType { get; }
 
     /// <summary>

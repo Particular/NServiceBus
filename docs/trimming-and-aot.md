@@ -91,7 +91,7 @@ Core stores the event's assembly-qualified name with each multicast operation. R
 
 Distinct types can share an assembly-qualified name across load contexts. Core treats that name as ambiguous rather than choosing the first registration.
 
-Generated registrations call `RegisterMessageTypeWithHierarchy`. Its message type parameter tells the linker to preserve the interfaces that a transport can inspect during replay.
+Generated registrations call `RegisterMessageTypeWithHierarchy`. Its message type parameter preserves constructors, properties, and interfaces so metadata and existing-instance messaging APIs can use the registered type, while transports still have the interfaces they inspect during replay.
 
 In every mode, replay fails if a later deployment deletes an event type while stored operations for it are pending.
 
@@ -156,6 +156,7 @@ When enabling the analyzers produces too many warnings to fix at once, record th
 - Register features explicitly with `EnableEndpointFeature<T>()`, `EnableFeature<T>()`, or `Enable<T>()` inside a feature. These APIs require a public parameterless constructor. Do not rely on assembly scanning to discover the component's features or installers.
 - Serializers that accept user types should let users supply their own `JsonSerializerContext`, so that user message types are serialized with source-generated metadata.
 - Resolve metadata for those types through `JsonSerializerOptions.TryGetTypeInfo` or `GetTypeInfo`, not `JsonSerializerOptions.TypeInfoResolver.GetTypeInfo`. The resolver creates new metadata on every call, while the options cache it once they are read-only, which happens when they are first used for serialization.
+- When a behavior replaces a message instance without changing its logical type, pass `context.Message.MessageType` with the new instance to `UpdateMessageInstance(object, Type)` or `UpdateMessage(object, Type)`. `LogicalMessage.MessageType` and `MessageMetadata.MessageType` preserve the members those APIs require.
 
 Adding trimming annotations without changing runtime behavior can ship in a minor release. Once a component claims compatibility, making an existing API throw when trimming or Native AOT is active is a breaking change. Before that claim, behavior under trimming is unsupported, so a minor release can replace it with an actionable failure.
 
