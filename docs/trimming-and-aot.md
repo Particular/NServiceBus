@@ -153,6 +153,7 @@ When enabling the analyzers produces too many warnings to fix at once, record th
 ### Patterns to follow
 
 - Call reflection-based code, such as assembly scanning, only behind `RuntimeEnvironment.IsReflectionEnabled` instead of suppressing its trim warning. Check the property alone in an `if`, an early `throw`, or a `return`, as described in [Reflection-based features](#reflection-based-features).
+- Put guarded code that passes an unannotated type to an annotated parameter into its own `[RequiresUnreferencedCode]` method, and call that method behind the guard. Behind the guard the analyzers accept the mismatch, but a publish with `NServiceBusReflectionEnabled=true` keeps the code and reports it as IL2067. Inside a `[RequiresUnreferencedCode]` method the publish reports only the expected IL2026 at the call site.
 - Register features explicitly with `EnableEndpointFeature<T>()`, `EnableFeature<T>()`, or `Enable<T>()` inside a feature. These APIs require a public parameterless constructor. Do not rely on assembly scanning to discover the component's features or installers.
 - Serializers that accept user types should let users supply their own `JsonSerializerContext`, so that user message types are serialized with source-generated metadata.
 - Resolve metadata for those types through `JsonSerializerOptions.TryGetTypeInfo` or `GetTypeInfo`, not `JsonSerializerOptions.TypeInfoResolver.GetTypeInfo`. The resolver creates new metadata on every call, while the options cache it once they are read-only, which happens when they are first used for serialization.

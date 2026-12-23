@@ -361,7 +361,6 @@ public partial class MessageMetadataRegistry
         cachedTypes.TryAdd(messageType.AssemblyQualifiedName, messageType);
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Trimmed applications register message types with their hierarchy through RegisterMessageTypeWithHierarchy, which preserves the message type. Runtime registration requires reflection, which trimming disables.")]
     MessageMetadata RegisterMessageTypeCore(Type messageType)
     {
         if (messages.TryGetValue(messageType.TypeHandle, out var metadata))
@@ -377,9 +376,7 @@ public partial class MessageMetadataRegistry
 
         LogGenericMessageTypeWarning(messageType);
 
-        var parentMessages = GetRuntimeMessageHierarchy(messageType);
-
-        metadata = new MessageMetadata(messageType, [messageType, .. parentMessages]);
+        metadata = CreateMetadataWithRuntimeHierarchy(messageType);
 
         messages[messageType.TypeHandle] = metadata;
         cachedTypes.TryAdd(messageType.AssemblyQualifiedName, messageType);

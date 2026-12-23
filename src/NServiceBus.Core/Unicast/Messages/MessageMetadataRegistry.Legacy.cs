@@ -31,6 +31,10 @@ public partial class MessageMetadataRegistry
         return null;
     }
 
+    [RequiresUnreferencedCode("Registering a message type without its hierarchy does not preserve the members of the message type.")]
+    MessageMetadata CreateMetadataWithRuntimeHierarchy(Type messageType) =>
+        new(messageType, [messageType, .. GetRuntimeMessageHierarchy(messageType)]);
+
     [RequiresUnreferencedCode("Inferring the message hierarchy at runtime requires the interfaces and base types of the message type to be preserved.")]
     Type[] GetRuntimeMessageHierarchy(Type messageType)
     {
