@@ -190,46 +190,11 @@ public partial class MessageMetadataRegistry
         }
     }
 
-    /// <summary>
-    /// Registers the potential message types and infers their hierarchy at runtime.
-    /// </summary>
-    /// <remarks>
-    /// When the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled, the hierarchy cannot be inferred. A message type
-    /// that is not also registered with <see cref="RegisterMessageTypeWithHierarchy"/> then causes an exception when the registry is
-    /// initialized, or when it is registered after initialization.
-    /// </remarks>
-    /// <param name="messageTypes">The potential message types are checked against the convention when the registry is initialized.</param>
-    /// <exception cref="Exception">Thrown after initialization when the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled
-    /// and a message type is not registered with its hierarchy.</exception>
-    [RequiresUnreferencedCode("Registering a message type without its hierarchy infers the hierarchy at runtime and does not preserve the members of the message type. Use RegisterMessageTypeWithHierarchy instead.")]
-    public void RegisterMessageTypes(IEnumerable<Type> messageTypes)
-    {
-        foreach (var messageType in messageTypes)
-        {
-            RegisterMessageType(messageType);
-        }
-    }
-
     internal void RegisterMessageTypesBypassingChecks(IEnumerable<Type> messageTypes)
     {
         foreach (var messageType in messageTypes)
         {
             RegisterMessageTypeCore(messageType);
-        }
-    }
-
-    void RegisterMessageType(Type messageType)
-    {
-        if (!initialized)
-        {
-            preRegisteredMessageTypes.Add(messageType);
-        }
-        else
-        {
-            if (isMessageType(messageType))
-            {
-                _ = RegisterMessageTypeCore(messageType);
-            }
         }
     }
 
