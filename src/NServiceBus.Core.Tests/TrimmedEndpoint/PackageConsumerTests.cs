@@ -284,7 +284,7 @@ public partial class PackageConsumerTests
         "NServiceBus.Unicast.Messages.MessageMetadataRegistry::GetType",
         "NServiceBus.Unicast.Messages.MessageMetadataRegistry::CreateMetadataWithRuntimeHierarchy",
         "NServiceBus.Unicast.Messages.MessageMetadataRegistry::GetRuntimeMessageHierarchy",
-        "NServiceBus.TransportReceiveToPhysicalMessageConnector::LoadEventType",
+        "NServiceBus.Unicast.Messages.MessageMetadataRegistry::LoadRoutingType",
         "NServiceBus.SagaPersistenceBehavior::LoadSagaType",
         "FastExpressionCompiler.ExpressionCompiler::CompileFast"
     ];
@@ -301,7 +301,7 @@ public partial class PackageConsumerTests
         "IL2026 NServiceBus.EndpointCreator.ConfigureMessageTypes -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.RegisterMessageTypes",
         "IL2026 NServiceBus.Unicast.Messages.MessageMetadataRegistry.GetMessageMetadata -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.GetType",
         "IL2026 NServiceBus.Unicast.Messages.MessageMetadataRegistry.RegisterMessageTypeCore -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.CreateMetadataWithRuntimeHierarchy",
-        "IL2026 NServiceBus.TransportReceiveToPhysicalMessageConnector.ResolveEventType -> NServiceBus.TransportReceiveToPhysicalMessageConnector.LoadEventType",
+        "IL2026 NServiceBus.Unicast.Messages.MessageMetadataRegistry.GetRoutingType -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.LoadRoutingType",
         "IL2026 NServiceBus.SagaPersistenceBehavior.LoadSagaTypeFromHeader -> NServiceBus.SagaPersistenceBehavior.LoadSagaType",
         "IL2026 NServiceBus.ExpressionBasedCorrelationPropertyAccessor<TSagaData>.CreateGetter -> FastExpressionCompiler.ExpressionCompiler.CompileFast",
         "IL2026 NServiceBus.ExpressionBasedCorrelationPropertyAccessor<TSagaData>.CreateSetter -> FastExpressionCompiler.ExpressionCompiler.CompileFast",

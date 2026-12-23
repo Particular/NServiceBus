@@ -66,6 +66,10 @@ public partial class MessageMetadataRegistry
         return null;
     }
 
+    [RequiresUnreferencedCode("Loading an event type by name requires its interfaces to be preserved.")]
+    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+    static Type LoadRoutingType(string messageTypeIdentifier) => Type.GetType(messageTypeIdentifier, true)!;
+
     [RequiresUnreferencedCode("Registering a message type without its hierarchy does not preserve the members of the message type.")]
     MessageMetadata CreateMetadataWithRuntimeHierarchy(Type messageType) =>
         new(messageType, [messageType, .. GetRuntimeMessageHierarchy(messageType)]);

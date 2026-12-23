@@ -5,13 +5,11 @@ namespace NServiceBus;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Outbox;
 using Pipeline;
 using Routing;
-using Support;
 using Transport;
 using Unicast.Messages;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
@@ -200,38 +198,12 @@ partial class TransportReceiveToPhysicalMessageConnector(
 
             if (options.Remove("EventType", out var eventType))
             {
-                return new MulticastAddressTag(ResolveEventType(eventType));
+                return new MulticastAddressTag(messageMetadataRegistry.GetRoutingType(eventType));
             }
         }
 
         throw new Exception("Could not find routing strategy to deserialize");
     }
-
-    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
-    Type ResolveEventType(string eventType)
-    {
-        var registeredType = messageMetadataRegistry.GetRegisteredRoutingType(eventType);
-        if (registeredType is not null)
-        {
-            return registeredType;
-        }
-
-        if (RuntimeEnvironment.IsReflectionEnabled)
-        {
-            return LoadEventType(eventType);
-        }
-
-        ThrowUnregisteredEventType(eventType);
-        return null;
-
-        [DoesNotReturn]
-        static void ThrowUnregisteredEventType(string eventType) =>
-            throw new TypeLoadException($"Could not resolve the event type '{eventType}' of a stored outbox operation because NServiceBus's reflection-based features are disabled. Register the event type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.");
-    }
-
-    [RequiresUnreferencedCode("Loading an event type by name requires its interfaces to be preserved.")]
-    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
-    static Type LoadEventType(string eventType) => Type.GetType(eventType, true)!;
 
     [LoggerMessage(LogLevel.Information, "Outbox duplicate detected for message '{MessageId}'. Skipping handler execution")]
     partial void LogOutboxDuplicateDetectedForMessageMessageIdSkippingHandlerExecution(string messageId);

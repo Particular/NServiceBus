@@ -95,6 +95,51 @@ public class MessageMetadataRegistryRoutingTypeTests
         }
     }
 
+    [Test]
+    public void Should_get_the_registered_routing_type()
+    {
+        var registry = CreateRegistry(typeof(RoutedEvent));
+
+        Assert.That(registry.GetRoutingType(WithAnotherVersion(typeof(RoutedEvent))), Is.EqualTo(typeof(RoutedEvent)));
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void Should_load_an_unregistered_routing_type_by_name_when_reflection_is_enabled()
+    {
+        var registry = CreateRegistry();
+
+        using (ReflectionEnabledSwitch.Set(true))
+        {
+            Assert.That(registry.GetRoutingType(typeof(RoutedEvent).AssemblyQualifiedName!), Is.EqualTo(typeof(RoutedEvent)));
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void Should_throw_for_an_unregistered_routing_type_when_reflection_is_disabled()
+    {
+        var registry = CreateRegistry();
+
+        using (ReflectionEnabledSwitch.Set(false))
+        {
+            Assert.That(() => registry.GetRoutingType(typeof(RoutedEvent).AssemblyQualifiedName!),
+                Throws.TypeOf<TypeLoadException>().With.Message.Contains("RegisterMessageTypeWithHierarchy"));
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void Should_throw_for_an_ambiguous_routing_type_when_reflection_is_disabled()
+    {
+        var registry = CreateRegistryWithCopy(registerOriginalFirst: true);
+
+        using (ReflectionEnabledSwitch.Set(false))
+        {
+            Assert.That(() => registry.GetRoutingType(typeof(RoutedEvent).AssemblyQualifiedName!), Throws.TypeOf<TypeLoadException>());
+        }
+    }
+
     // C# cannot declare a type name with a comma, so the type is emitted.
     static Type DefineEventWithCommaInName(string assemblyName)
     {

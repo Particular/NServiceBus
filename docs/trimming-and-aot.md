@@ -91,6 +91,8 @@ Core stores the event's assembly-qualified name with each multicast operation. R
 
 Distinct types can share an assembly-qualified name across load contexts. Core treats that name as ambiguous rather than choosing the first registration.
 
+`MessageMetadataRegistry.GetRoutingType` implements these steps. A component that replays stored multicast operations itself, such as a persister with its own outbox behavior, calls it instead of `Type.GetType` and passes the result to `MulticastAddressTag`.
+
 Generated registrations call `RegisterMessageTypeWithHierarchy`. Its message type parameter preserves constructors, properties, and interfaces so metadata and existing-instance messaging APIs can use the registered type, while transports still have the interfaces they inspect during replay.
 
 In every mode, replay fails if a later deployment deletes an event type while stored operations for it are pending.

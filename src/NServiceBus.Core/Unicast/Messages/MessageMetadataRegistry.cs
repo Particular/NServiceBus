@@ -239,6 +239,34 @@ public partial class MessageMetadataRegistry
     }
 
     /// <summary>
+    /// Resolves the type name stored with a multicast operation to the event type to route.
+    /// </summary>
+    /// <remarks>
+    /// A type registered with its hierarchy is preferred. When no registered type matches uniquely, the type is loaded by name
+    /// if the <c>NServiceBus.IsReflectionEnabled</c> feature switch is enabled.
+    /// </remarks>
+    /// <param name="messageTypeIdentifier">The assembly-qualified or full name of the event type. An assembly-qualified name matches a registered type with the same full name and assembly name, regardless of version.</param>
+    /// <returns>The event type. For a registered type, the interfaces are preserved.</returns>
+    /// <exception cref="TypeLoadException">Thrown when no registered type matches uniquely and the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled,
+    /// or when the type cannot be loaded by name.</exception>
+    [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
+    public Type GetRoutingType(string messageTypeIdentifier)
+    {
+        var registeredType = GetRegisteredRoutingType(messageTypeIdentifier);
+        if (registeredType is not null)
+        {
+            return registeredType;
+        }
+
+        if (!RuntimeEnvironment.IsReflectionEnabled)
+        {
+            throw new TypeLoadException($"Could not resolve the event type '{messageTypeIdentifier}' of a stored outbox operation because NServiceBus's reflection-based features are disabled. Register the event type with its hierarchy: call 'AddMessageType<TMessage>()' in code that the NServiceBus source generator intercepts, or call 'RegisterMessageTypeWithHierarchy'.");
+        }
+
+        return LoadRoutingType(messageTypeIdentifier);
+    }
+
+    /// <summary>
     /// Resolves a message type identifier to a type registered with its hierarchy, without loading types at runtime.
     /// </summary>
     /// <param name="messageTypeIdentifier">The assembly-qualified or full name of the message type. An assembly-qualified name matches a type with the same full name and assembly name, regardless of version.</param>
