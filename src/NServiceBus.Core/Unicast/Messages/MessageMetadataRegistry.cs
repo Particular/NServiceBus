@@ -201,6 +201,7 @@ public partial class MessageMetadataRegistry
     /// <param name="messageTypes">The potential message types are checked against the convention when the registry is initialized.</param>
     /// <exception cref="Exception">Thrown after initialization when the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled
     /// and a message type is not registered with its hierarchy.</exception>
+    [RequiresUnreferencedCode("Registering a message type without its hierarchy infers the hierarchy at runtime and does not preserve the members of the message type. Use RegisterMessageTypeWithHierarchy instead.")]
     public void RegisterMessageTypes(IEnumerable<Type> messageTypes)
     {
         foreach (var messageType in messageTypes)

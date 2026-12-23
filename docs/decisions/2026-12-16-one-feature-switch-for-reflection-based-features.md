@@ -76,7 +76,7 @@ Tests that set the switch change process-wide state. They are `[NonParallelizabl
 
 The switch property needs `#pragma warning disable IL4000`, because the analyzer cannot prove that a property that reads `AppContext` guards unreferenced code. dotnet/runtime uses the same pragma for `DefaultValueAttribute.IsSupported`.
 
-The publish check mitigates this. `PackageConsumerTests` asserts that the default publish removes the guarded members. It also asserts that the opt-in publish reports IL2026 at exactly the 14 guarded Core call sites that its endpoint reaches. Adding a guarded site changes that list, so the test fails until the list is updated.
+The publish check mitigates this. `PackageConsumerTests` asserts that the default publish removes the guarded members. It also asserts that the opt-in publish reports IL2026 at exactly the 15 guarded Core call sites that its endpoint reaches. Adding a guarded site changes that list, so the test fails until the list is updated.
 
 ### Saga header resolution
 

@@ -298,6 +298,7 @@ public partial class PackageConsumerTests
         "IL2026 NServiceBus.EndpointCreator.Configure -> NServiceBus.Unicast.MessageHandlerRegistry.AddScannedHandlers",
         "IL2026 NServiceBus.EndpointCreator.Configure -> NServiceBus.Features.FeatureComponent.Settings.AddScannedTypes",
         "IL2026 NServiceBus.EndpointCreator.Configure -> NServiceBus.SagaComponent.Settings.AddDiscoveredSagas",
+        "IL2026 NServiceBus.EndpointCreator.ConfigureMessageTypes -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.RegisterMessageTypes",
         "IL2026 NServiceBus.Unicast.Messages.MessageMetadataRegistry.GetMessageMetadata -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.GetType",
         "IL2026 NServiceBus.Unicast.Messages.MessageMetadataRegistry.RegisterMessageTypeCore -> NServiceBus.Unicast.Messages.MessageMetadataRegistry.CreateMetadataWithRuntimeHierarchy",
         "IL2026 NServiceBus.TransportReceiveToPhysicalMessageConnector.ResolveEventType -> NServiceBus.TransportReceiveToPhysicalMessageConnector.LoadEventType",

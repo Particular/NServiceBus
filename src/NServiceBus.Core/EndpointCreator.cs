@@ -203,7 +203,11 @@ class EndpointCreator
         var messageMetadataRegistry = settings.GetOrCreate<MessageMetadataRegistry>();
         messageMetadataRegistry.Initialize(conventions.IsMessageType, allowDynamicTypeLoading);
 
-        messageMetadataRegistry.RegisterMessageTypes(hostingConfiguration.AvailableTypes);
+        if (RuntimeEnvironment.IsReflectionEnabled)
+        {
+            messageMetadataRegistry.RegisterMessageTypes(hostingConfiguration.AvailableTypes);
+        }
+
         messageMetadataRegistry.RegisterMessageTypesBypassingChecks(messageTypesHandled);
 
         var foundMessages = messageMetadataRegistry.GetAllMessages();
