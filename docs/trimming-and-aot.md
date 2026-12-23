@@ -17,6 +17,8 @@ Release builds treat trim and AOT analyzer warnings as errors. `NServiceBus.Core
 
 Both executables check that sending an unregistered message fails and that startup diagnostics report dynamic type loading as disabled. They also verify constructor injection and enumeration of ordinary and keyed services through the keyed endpoint adapter.
 
+Two behaviors replace message instances through the `Type` overloads of `UpdateMessageInstance` and `UpdateMessage`. They pass `LogicalMessage.MessageType`, `MessageMetadata.MessageType`, and `OutgoingLogicalMessage.MessageType`, so a publish warns if one of those properties loses its annotation. The saga handlers check that they receive the replaced instances.
+
 The outbox scenario checks what happens when the first dispatch fails before the event reaches the transport. On immediate retry, Core reads the stored event type name and resolves it through the registry without running the publishing handler again.
 
 The test checks the concrete type and its interfaces on the replayed multicast operation. It also checks that the handler ran once and the interface subscriber received the event once. Delivery alone would not prove that Core resolved the right type: the Learning transport can route using the message hierarchy header. Other transports can require explicit configuration for interface subscriptions.

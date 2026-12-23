@@ -149,6 +149,12 @@ if (!outboxReplayVerified)
     return 7;
 }
 
+if (!OrderSaga.StartedWithReplacedInstance || !OrderSaga.HandledReplacedInstance || !TrimmedScenarioBehavior.ReplacedWithMessageType)
+{
+    Console.Error.WriteLine($"StartedWithReplacedInstance={OrderSaga.StartedWithReplacedInstance} HandledReplacedInstance={OrderSaga.HandledReplacedInstance} OutgoingReplacedWithMessageType={TrimmedScenarioBehavior.ReplacedWithMessageType}");
+    return 8;
+}
+
 Console.WriteLine("TRIM-VALIDATION-SUCCESS");
 return 0;
 
@@ -228,6 +234,8 @@ public class OrderSaga : Saga<OrderSagaData>,
     public static bool Started;
     public static bool Handled;
     public static bool TimedOut;
+    public static bool StartedWithReplacedInstance;
+    public static bool HandledReplacedInstance;
 
     protected override void ConfigureHowToFindSaga(SagaPropertyMapper<OrderSagaData> mapper)
     {
@@ -239,12 +247,14 @@ public class OrderSaga : Saga<OrderSagaData>,
     public Task Handle(StartOrderCommand message, IMessageHandlerContext context)
     {
         Started = true;
+        StartedWithReplacedInstance = ReferenceEquals(message, ReplacesIncomingInstanceWithMetadataType.StartReplacement);
         return RequestTimeout<OrderTimeout>(context, TimeSpan.FromMilliseconds(300));
     }
 
     public Task Handle(HandleOrderCommand message, IMessageHandlerContext context)
     {
         Handled = true;
+        HandledReplacedInstance = ReferenceEquals(message, ReplacesIncomingInstanceWithMetadataType.HandleReplacement);
         return Task.CompletedTask;
     }
 
@@ -300,6 +310,7 @@ public sealed class TrimmedScenarioFeature : Feature
     {
         context.AddInstaller<TrimmedScenarioInstaller>();
         context.Pipeline.Register("TrimmedScenarioBehavior", new TrimmedScenarioBehavior(), "Verifies a user-defined behavior under trimming and NativeAOT");
+        context.Pipeline.Register("ReplacesIncomingInstanceWithMetadataType", new ReplacesIncomingInstanceWithMetadataType(), "Replaces incoming instances through the Type overload with the type from the message metadata");
         context.Settings.AddStartupDiagnosticsSection(
             DiagnosticsSectionName,
             new TrimmedScenarioDiagnostics { FeatureConfigured = true },
@@ -325,6 +336,38 @@ public sealed class TrimmedScenarioBehavior : Behavior<IOutgoingLogicalMessageCo
     public override Task Invoke(IOutgoingLogicalMessageContext context, Func<Task> next)
     {
         Invoked = true;
+
+        // The Type overload takes the annotated type from the logical message instead of a generic argument.
+        if (context.Message.Instance is UnobtrusiveCommand)
+        {
+            context.UpdateMessage(new UnobtrusiveCommand { SomeValue = "replaced" }, context.Message.MessageType);
+            ReplacedWithMessageType = context.Message.Instance is UnobtrusiveCommand { SomeValue: "replaced" };
+        }
+
+        return next();
+    }
+
+    public static bool ReplacedWithMessageType;
+}
+
+public sealed class ReplacesIncomingInstanceWithMetadataType : Behavior<IIncomingLogicalMessageContext>
+{
+    public static object? StartReplacement;
+    public static object? HandleReplacement;
+
+    public override Task Invoke(IIncomingLogicalMessageContext context, Func<Task> next)
+    {
+        if (context.Message.Instance is StartOrderCommand start)
+        {
+            StartReplacement = new StartOrderCommand { OrderId = start.OrderId };
+            context.UpdateMessageInstance(StartReplacement, context.Message.MessageType);
+        }
+        else if (context.Message.Instance is HandleOrderCommand handle)
+        {
+            HandleReplacement = new HandleOrderCommand { OrderId = handle.OrderId };
+            context.UpdateMessageInstance(HandleReplacement, context.Message.Metadata.MessageType);
+        }
+
         return next();
     }
 }
