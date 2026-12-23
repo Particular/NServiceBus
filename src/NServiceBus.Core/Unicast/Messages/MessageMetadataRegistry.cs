@@ -29,9 +29,9 @@ public partial class MessageMetadataRegistry
     /// </summary>
     /// <param name="isMessageType">The function delegate indicating whether a specific type is a message type.</param>
     /// <param name="allowDynamicTypeLoading">When set to <c>true</c> and the <c>NServiceBus.IsReflectionEnabled</c> feature switch
-    /// is enabled, the metadata registry attempts to load types for unknown message type identifiers by using
-    /// <see cref="Type.GetType(string)"/>; otherwise no attempts will be made to load types at runtime and all types must be
-    /// registered beforehand.</param>
+    /// is enabled, <see cref="GetMessageMetadata(string)"/> attempts to load types for unknown message type identifiers by using
+    /// <see cref="Type.GetType(string)"/>; otherwise it makes no attempt to load types at runtime and all types must be
+    /// registered beforehand. The setting does not affect <see cref="GetRoutingType"/>.</param>
     /// <exception cref="Exception">Thrown when the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled and a message type
     /// was registered without its hierarchy.</exception>
     public void Initialize(Func<Type, bool> isMessageType, bool allowDynamicTypeLoading)
@@ -247,11 +247,14 @@ public partial class MessageMetadataRegistry
     /// </remarks>
     /// <param name="messageTypeIdentifier">The assembly-qualified or full name of the event type. An assembly-qualified name matches a registered type with the same full name and assembly name, regardless of version.</param>
     /// <returns>The event type. For a registered type, the interfaces are preserved.</returns>
-    /// <exception cref="TypeLoadException">Thrown when no registered type matches uniquely and the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled,
-    /// or when the type cannot be loaded by name.</exception>
+    /// <exception cref="TypeLoadException">Thrown when no registered type matches uniquely and the <c>NServiceBus.IsReflectionEnabled</c> feature switch is disabled.
+    /// When the switch is enabled, the exceptions of <see cref="Type.GetType(string, bool)"/> propagate, for example when the assembly is missing.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the registry is not initialized.</exception>
     [return: DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
     public Type GetRoutingType(string messageTypeIdentifier)
     {
+        AssertIsInitialized();
+
         var registeredType = GetRegisteredRoutingType(messageTypeIdentifier);
         if (registeredType is not null)
         {

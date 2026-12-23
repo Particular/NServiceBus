@@ -96,6 +96,27 @@ public class MessageMetadataRegistryRoutingTypeTests
     }
 
     [Test]
+    public void Should_not_get_a_routing_type_before_the_registry_is_initialized()
+    {
+        var registry = new MessageMetadataRegistry();
+        registry.RegisterMessageTypeWithHierarchy(typeof(RoutedEvent), []);
+
+        Assert.That(() => registry.GetRoutingType(typeof(RoutedEvent).AssemblyQualifiedName!), Throws.InvalidOperationException);
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void Should_propagate_the_load_failure_for_a_missing_assembly_when_reflection_is_enabled()
+    {
+        var registry = CreateRegistry();
+
+        using (ReflectionEnabledSwitch.Set(true))
+        {
+            Assert.That(() => registry.GetRoutingType("Missing.Event, Missing.Assembly"), Throws.TypeOf<System.IO.FileNotFoundException>());
+        }
+    }
+
+    [Test]
     public void Should_get_the_registered_routing_type()
     {
         var registry = CreateRegistry(typeof(RoutedEvent));
