@@ -117,6 +117,24 @@ public class MessageMetadataRegistryRoutingTypeTests
 
     [Test]
     [NonParallelizable]
+    public void Should_load_a_routing_type_that_the_conventions_reject_without_registering_metadata()
+    {
+        var registry = new MessageMetadataRegistry();
+        registry.Initialize(_ => false, allowDynamicTypeLoading: false);
+
+        using (ReflectionEnabledSwitch.Set(true))
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(registry.GetRoutingType(typeof(RoutedEvent).AssemblyQualifiedName!), Is.EqualTo(typeof(RoutedEvent)));
+                Assert.That(registry.GetAllMessages(), Is.Empty);
+                Assert.That(registry.TryGetMessageMetadata(typeof(RoutedEvent).AssemblyQualifiedName!, out _), Is.False);
+            }
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
     public void Should_throw_for_an_unregistered_routing_type_when_reflection_is_disabled()
     {
         var registry = CreateRegistry();
