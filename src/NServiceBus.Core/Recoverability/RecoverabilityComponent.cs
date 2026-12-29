@@ -26,6 +26,7 @@ class RecoverabilityComponent
         settings.SetDefault(NumberOfImmediateRetries, 5);
         settings.SetDefault(FaultHeaderCustomization, new Action<Dictionary<string, string>>(_ => { }));
         settings.AddUnrecoverableException(typeof(MessageDeserializationException));
+        settings.AddUnrecoverableException(typeof(SagaTimeoutControlException));
     }
 
     public void Initialize(

@@ -11,7 +11,7 @@ using Pipeline;
 using Sagas;
 using Support;
 
-class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdGenerator, SagaMetadataCollection sagaMetadataCollection, IServiceProvider serviceProvider, PipelineMetrics pipelineMetrics)
+class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdGenerator, SagaMetadataCollection sagaMetadataCollection, IServiceProvider serviceProvider, PipelineMetrics pipelineMetrics, SagaTimeoutBehaviorDependencies timeouts)
     : IBehavior<IInvokeHandlerContext, IInvokeHandlerContext>
 {
     public async Task Invoke(IInvokeHandlerContext context, Func<IInvokeHandlerContext, Task> next)
@@ -118,6 +118,14 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
 
         Activity.Current?.AddTag(ActivityTags.HandlerSagaId, sagaInstanceState.SagaId);
 
+        var preparation = await timeouts.Prepare(currentSagaMetadata, saga, context, isTimeoutMessage, sagaInstanceState.NotFound, sagaInstanceState.IsNew).ConfigureAwait(false);
+        if (preparation.Skip)
+        {
+            return;
+        }
+
+        var timeoutSession = preparation.Session;
+
         await next(context).ConfigureAwait(false);
 
         if (sagaInstanceState.NotFound)
@@ -141,7 +149,18 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
         {
             if (!sagaInstanceState.IsNew)
             {
+                if (timeoutSession is not null)
+                {
+                    await timeoutSession.MarkFiredBeforeComplete(saga.Entity.Id, context.CancellationToken).ConfigureAwait(false);
+                }
+
                 await persister.Complete(saga.Entity, context.SynchronizedStorageSession, context.Extensions, context.CancellationToken).ConfigureAwait(false);
+
+                if (timeoutSession is not null)
+                {
+                    await timeouts.Reporter.ReportChanges(context, currentSagaMetadata, saga.Entity, timeoutSession.Changes).ConfigureAwait(false);
+                    await timeouts.Reporter.ReportSagaCompleted(context, currentSagaMetadata, saga.Entity).ConfigureAwait(false);
+                }
             }
 
             logger.DebugFormat("Saga: '{0}' with Id: '{1}' has completed.", sagaInstanceState.Metadata.Name, saga.Entity.Id);
@@ -166,6 +185,17 @@ class SagaPersistenceBehavior(ISagaPersister persister, ISagaIdGenerator sagaIdG
             else
             {
                 await persister.Update(saga.Entity, context.SynchronizedStorageSession, context.Extensions, context.CancellationToken).ConfigureAwait(false);
+            }
+
+            if (timeoutSession is not null)
+            {
+                var toDispatch = await timeoutSession.Apply(saga.Entity.Id, context.CancellationToken).ConfigureAwait(false);
+                foreach (var timeout in toDispatch)
+                {
+                    await SagaTimeoutMessageDispatcher.Dispatch(context, timeout).ConfigureAwait(false);
+                }
+
+                await timeouts.Reporter.ReportChanges(context, currentSagaMetadata, saga.Entity, timeoutSession.Changes).ConfigureAwait(false);
             }
 
             sagaInstanceState.Updated();

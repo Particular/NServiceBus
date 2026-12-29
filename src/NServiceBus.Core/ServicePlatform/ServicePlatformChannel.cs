@@ -13,4 +13,9 @@ public abstract class ServicePlatformChannel
     /// Creates an object for sending messages to the Particular Service Platform.
     /// </summary>
     public abstract ServicePlatformSender<TMessage> CreateSender<TMessage>(JsonTypeInfo<TMessage> jsonTypeInfo);
+
+    /// <summary>
+    /// Creates a channel that sends to another queue of the same platform connection.
+    /// </summary>
+    internal virtual ServicePlatformChannel ForQueue(string queue) => throw new System.NotSupportedException();
 }

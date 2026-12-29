@@ -1,7 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- The saga timeout management tests exercise experimental API -->
+    <NoWarn>$(NoWarn);NSBEXP0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

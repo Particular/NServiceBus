@@ -7,12 +7,16 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
+abstract class DeferredAction
+{
+    public abstract Task Execute(CancellationToken cancellationToken = default);
+}
+
 abstract class StorageAction(
     IContainSagaData sagaData,
     Dictionary<string, SagaStorageFile> sagaFiles,
-    SagaManifestCollection sagaManifests)
+    SagaManifestCollection sagaManifests) : DeferredAction
 {
-    public abstract Task Execute(CancellationToken cancellationToken = default);
 
     protected SagaStorageFile GetSagaFile() => !sagaFiles.TryGetValue(sagaFileKey, out var sagaFile)
         ? throw new Exception("The saga should be retrieved with the Get method before being updated or completed.")

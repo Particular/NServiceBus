@@ -11,4 +11,6 @@ class MessagingBasedServicePlatformChannel(IMessageDispatcher messageDispacther,
 {
     public override ServicePlatformSender<TMessage> CreateSender<TMessage>(JsonTypeInfo<TMessage> jsonTypeInfo)
         => new MessagingBasedServicePlatformSender<TMessage>(jsonTypeInfo, messageDispacther, unicastAddressTag, receiveAddress);
+
+    internal override ServicePlatformChannel ForQueue(string queue) => new MessagingBasedServicePlatformChannel(messageDispacther, new UnicastAddressTag(queue), receiveAddress);
 }

@@ -13,4 +13,6 @@ class SagaManifest
     public required JsonSerializerOptions SerializerOptions { get; init; }
 
     public string GetFilePath(Guid sagaId) => Path.Combine(StorageDirectory, sagaId + ".json");
+
+    public string GetTimeoutsFilePath(Guid sagaId) => Path.Combine(StorageDirectory, sagaId + ".timeouts");
 }

@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 namespace NServiceBus;
 
@@ -59,6 +59,8 @@ sealed record ReceiveComponentManifestMessageType
     public required SchemaProperty[] Schema { get; init; }
 }
 
+sealed record MainPipelineReceiverDefinition(string Name, QueueAddress Address, PushRuntimeSettings RuntimeSettings);
+
 partial class ReceiveComponent
 {
     public static Configuration PrepareConfiguration(Settings settings, TransportSeam transportSeam)
@@ -116,6 +118,15 @@ partial class ReceiveComponent
 
         public IReadOnlyList<SatelliteDefinition> SatelliteDefinitions => satelliteDefinitions;
 
+        public IReadOnlyList<MainPipelineReceiverDefinition> MainPipelineReceivers => mainPipelineReceivers;
+
+        /// <summary>
+        /// Adds a receiver that processes its messages with the main receive pipeline, like the instance-specific receiver, with its own concurrency limit.
+        /// </summary>
+        public void AddMainPipelineReceiver(string name, QueueAddress address, PushRuntimeSettings runtimeSettings) =>
+            mainPipelineReceivers.Add(new MainPipelineReceiverDefinition(name, address, runtimeSettings));
+
+
         public bool PurgeOnStartup { get; } = purgeOnStartup;
 
         public bool IsSendOnlyEndpoint { get; } = isSendOnlyEndpoint;
@@ -134,5 +145,6 @@ partial class ReceiveComponent
         }
 
         readonly List<SatelliteDefinition> satelliteDefinitions = [];
+        readonly List<MainPipelineReceiverDefinition> mainPipelineReceivers = [];
     }
 }

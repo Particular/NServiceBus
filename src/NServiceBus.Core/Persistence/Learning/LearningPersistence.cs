@@ -10,7 +10,7 @@ using Persistence;
 /// </summary>
 public class LearningPersistence : PersistenceDefinition, IPersistenceDefinitionFactory<LearningPersistence>
 {
-    LearningPersistence() => Supports<StorageType.Sagas, LearningSagaPersistence>();
+    LearningPersistence() => Supports<StorageType.Sagas, LearningSagaPersistence>(new StorageType.SagasOptions { SupportsTimeoutManagement = true });
 
     /// <summary>
     /// Creates the learning persistence definition.

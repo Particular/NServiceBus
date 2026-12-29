@@ -21,9 +21,10 @@ public static partial class Sagas
 
     public record SagaSpec : AddHandlerAndSagasRegistrationGenerator.Parser.BaseSpec
     {
-        public SagaSpec(HandlerSpec handler, string sagaDataFullyQualifiedName, CorrelationPropertyMappingSpec? correlationProperty, ImmutableEquatableArray<PropertyMappingSpec> propertyMappings)
+        public SagaSpec(HandlerSpec handler, string sagaDataFullyQualifiedName, CorrelationPropertyMappingSpec? correlationProperty, ImmutableEquatableArray<PropertyMappingSpec> propertyMappings, bool usesTimeoutManagementApis = false)
             : base(handler)
         {
+            UsesTimeoutManagementApis = usesTimeoutManagementApis;
             SagaDataFullyQualifiedName = sagaDataFullyQualifiedName;
             CorrelationPropertyMapping = correlationProperty;
             PropertyMappings = propertyMappings;
@@ -31,6 +32,8 @@ public static partial class Sagas
         }
 
         public string SagaDataFullyQualifiedName { get; }
+
+        public bool UsesTimeoutManagementApis { get; }
 
         public CorrelationPropertyMappingSpec? CorrelationPropertyMapping { get; }
         public ImmutableEquatableArray<PropertyMappingSpec> PropertyMappings { get; }
@@ -44,9 +47,9 @@ public static partial class Sagas
 
     public static class Parser
     {
-        public static SagaSpec? Parse(SemanticModel semanticModel, INamedTypeSymbol sagaType, HandlerKnownTypes knownTypes, CancellationToken cancellationToken = default) => ParseCore(semanticModel.Compilation, sagaType, knownTypes, cancellationToken);
+        public static SagaSpec? Parse(SemanticModel semanticModel, INamedTypeSymbol sagaType, HandlerKnownTypes knownTypes, CancellationToken cancellationToken = default) => ParseCore(semanticModel, sagaType, knownTypes, cancellationToken);
 
-        static SagaSpec? ParseCore(Compilation compilation, INamedTypeSymbol sagaType, HandlerKnownTypes knownTypes, CancellationToken cancellationToken)
+        static SagaSpec? ParseCore(SemanticModel semanticModel, INamedTypeSymbol sagaType, HandlerKnownTypes knownTypes, CancellationToken cancellationToken)
         {
             // Extract saga data type from Saga<TSagaData>
             var sagaDataType = GetSagaDataType(sagaType);
@@ -60,6 +63,7 @@ public static partial class Sagas
                 return null;
             }
 
+            var compilation = semanticModel.Compilation;
             var sagaBaseSpec = Handlers.Parser.Parse(sagaType, BaseParser.SpecKind.Saga, knownTypes, cancellationToken);
             var sagaDataFullyQualifiedName = sagaDataType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
@@ -67,7 +71,49 @@ public static partial class Sagas
             // and no property mappings but are still valid sagas that must be registered.
             var (correlationProperty, propertyMappings) = ExtractPropertyMappings(sagaType, compilation, cancellationToken);
 
-            return new SagaSpec(sagaBaseSpec, sagaDataFullyQualifiedName, correlationProperty, propertyMappings);
+            return new SagaSpec(sagaBaseSpec, sagaDataFullyQualifiedName, correlationProperty, propertyMappings, UsesTimeoutManagementApis(semanticModel, sagaType, cancellationToken));
+        }
+
+        static readonly string[] TimeoutManagementApiNames = ["FindTimeouts", "RescheduleTimeout", "CancelTimeout", "GetTimeout"];
+
+        // Only the declaration of the saga in the syntax tree being analyzed is inspected, so partial parts in other files and base sagas are not seen. The runtime check covers them.
+        static bool UsesTimeoutManagementApis(SemanticModel semanticModel, INamedTypeSymbol sagaType, CancellationToken cancellationToken)
+        {
+            foreach (var reference in sagaType.DeclaringSyntaxReferences)
+            {
+                if (reference.SyntaxTree != semanticModel.SyntaxTree)
+                {
+                    continue;
+                }
+
+                foreach (var node in reference.GetSyntax(cancellationToken).DescendantNodes())
+                {
+                    if (node is not InvocationExpressionSyntax invocation)
+                    {
+                        continue;
+                    }
+
+                    var name = invocation.Expression switch
+                    {
+                        IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+                        GenericNameSyntax generic => generic.Identifier.ValueText,
+                        MemberAccessExpressionSyntax { Name: var memberName } => memberName.Identifier.ValueText,
+                        _ => null
+                    };
+
+                    if (name is null || Array.IndexOf(TimeoutManagementApiNames, name) < 0)
+                    {
+                        continue;
+                    }
+
+                    if (semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { ContainingType: { Name: "Saga", ContainingNamespace: { Name: "NServiceBus", ContainingNamespace.IsGlobalNamespace: true } } })
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         static INamedTypeSymbol? GetSagaDataType(INamedTypeSymbol sagaType)
