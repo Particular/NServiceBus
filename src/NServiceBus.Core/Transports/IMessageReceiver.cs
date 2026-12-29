@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 /// <summary>
-/// Allows the transport to push messages to the core.
+/// Allows the transport to push messages to the core NServiceBus component.
 /// </summary>
 public interface IMessageReceiver
 {

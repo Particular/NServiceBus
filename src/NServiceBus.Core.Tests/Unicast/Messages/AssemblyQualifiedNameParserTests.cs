@@ -69,6 +69,23 @@ public class AssemblyQualifiedNameParserTests
         ["TopNamespace.Sub\\+Namespace.ContainingClass+NestedClass", "TopNamespace.Sub\\+Namespace.ContainingClass+NestedClass"]
     ];
 
+    [TestCase(@"N.A\,B, EventsB, Version=9.9.9.9", @"N.A\,B")]
+    [TestCase(@"N.A\,B", @"N.A\,B")]
+    [TestCase(@"N.A\\, EventsB", @"N.A\\")]
+    [TestCase(@"N.A\]B, EventsB", @"N.A\]B")]
+    [TestCase(@"N.Generic`1[[N.A\,B, EventsB]], EventsC", @"N.Generic`1[[N.A\,B, EventsB]]")]
+    [TestCase(@"N.Array[], EventsB", @"N.Array[]")]
+    public void Should_extract_registered_type_name(string name, string expected)
+    {
+        Assert.That(AssemblyQualifiedNameParser.GetRegisteredTypeNameWithoutAssembly(name).ToString(), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Enclosed_message_parser_keeps_its_existing_comma_behavior()
+    {
+        Assert.That(AssemblyQualifiedNameParser.GetMessageTypeNameWithoutAssembly(@"N.A\,B, EventsB").ToString(), Is.EqualTo(@"N.A\"));
+    }
+
     class MyEvent;
 
     class MyEventGeneric<T>;

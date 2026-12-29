@@ -12,6 +12,10 @@ MyMessages.OrderPlaced, MyMessages, Version=1.0.0.0, Culture=neutral, PublicKeyT
 
 `MessageMetadata` builds the value once per message type, and `SerializeMessageConnector` writes it.
 
+## Who writes the header
+
+Core writes the header on every message it serializes, as described above. Native producers and envelope handlers can set it as well. Transports can also set it for a message from a native producer, from native metadata such as a message type property, so that Core knows which type to deserialize the body into. The presence of the header therefore does not show that NServiceBus sent the message.
+
 ## How Core reads the header
 
 `DeserializeMessageConnector` reads the header for every incoming message that is not a control message. It skips a message with an empty body unless the deserializer selected by `NServiceBus.ContentType` sets `IMessageSerializer.SupportsZeroLengthMessages`. For the messages it does not skip:
@@ -29,7 +33,7 @@ When the header is missing or no entry resolves, which includes a header that ha
 `MessageMetadataRegistry.GetMessageMetadata(string)` resolves an entry in this order, and caches the result for each entry, including entries that do not resolve:
 
 1. An entry that equals the assembly-qualified name of a registered message type resolves to that type.
-2. Core loads the type by name with `Type.GetType`, but only when dynamic type loading is enabled and strict registered-only mode is off. Dynamic type loading is enabled unless `DisableDynamicTypeLoading()` is called. Strict registered-only mode is on when assembly scanning is disabled and the application runs without dynamic code support or sets the `NServiceBus.EnableStrictRegisteredOnlyMessageMetadata` switch, which the NServiceBus build targets set for trimmed and Native AOT publishing. A loaded type resolves only if it matches the message conventions. Core then registers it together with its hierarchy.
+2. Core loads the type by name with `Type.GetType`, but only when dynamic type loading is enabled and strict registered-only mode is off. Dynamic type loading is enabled unless `DisableDynamicTypeLoading()` is called. Strict registered-only mode is on when [reflection-based features](trimming-and-aot.md#reflection-based-features) are disabled, which the NServiceBus build targets do for trimmed and Native AOT publishing. A loaded type resolves only if it matches the message conventions. Core then registers it together with its hierarchy.
 3. When Core does not load the type by name, or loading finds no type, Core removes the assembly part and compares the full name with the full names of registered message types. A registered type with the same full name matches, even when it is in a different assembly or version.
 
 Step 2 makes a second attempt before step 3. When `Type.GetType` finds no type for the exact name, Core repeats the lookup with the version removed from every assembly name in the entry, including the assembly names of generic type arguments. The simple name and culture of each assembly still have to match. An entry from a sender with a newer contracts assembly therefore resolves to the type in the receiver's assembly. When the exact lookup throws instead, Core logs a warning and continues with step 3.
@@ -37,8 +41,18 @@ Step 2 makes a second attempt before step 3. When `Type.GetType` finds no type f
 Writers can rely on these results:
 
 - With dynamic type loading enabled and strict mode off, an assembly-qualified name resolves when the assembly can be loaded and the type matches the message conventions, even if nothing registered the type.
-- With dynamic type loading disabled, or in strict registered-only mode, only registered types resolve. A message type is registered when the endpoint has a message handler for it, when assembly scanning finds it, or when code registers it with `AddMessageType<TMessage>()` or `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`.
+- With dynamic type loading disabled, or in strict registered-only mode, only registered types resolve. A message type is registered when the endpoint has a message handler for it, when assembly scanning finds it, or when code registers it with `AddMessageType<TMessage>()` or `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`. In strict registered-only mode, the registration must include the hierarchy, which `MessageMetadataRegistry.RegisterMessageTypeWithHierarchy`, generated handler registrations, and `AddMessageType<TMessage>()` calls that the NServiceBus source generator intercepts provide.
 - A full name without an assembly part resolves only to a registered type. `Type.GetType` searches only Core and the core library for a name without an assembly.
+
+## Contract versions without assembly scanning
+
+Registering a handler for `IOrderShipped` registers the interface, not every class that implements it. This applies to manual and source-generated handler registration.
+
+Suppose a publisher sends `OrderShipped` from version 1.1 of a contracts assembly. The subscriber has version 1.0 and handles `IOrderShipped`. If .NET cannot load version 1.1, the full name fallback finds `OrderShipped` only if the registry already contains it. Loading version 1.0 of the assembly does not register its types.
+
+The order of incoming messages matters. A successful dynamic lookup can register `OrderShipped` before a newer version arrives. Conversely, the registry caches a failed lookup under the original header entry. Registering the type later under a different assembly-qualified name does not clear that miss.
+
+For [independent deployments](https://docs.particular.net/nservicebus/messaging/sharing-contracts#versioning), keep the assembly version stable as the package version changes. Starting in 10.3, the subscriber can call `AddMessageType<OrderShipped>()` before startup so resolution does not depend on which message arrives first.
 
 ## Base types and interfaces
 

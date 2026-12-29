@@ -1,21 +1,24 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
   <!--
-    NServiceBus strict registered-only message metadata mode is activated for executable applications that are
-    published with trimming or AOT enabled. The switch is emitted into the runtime configuration so the runtime
-    can read it via AppContext, and marked Trim="true" so ILLink can constant-fold the feature switch.
+    NServiceBusReflectionEnabled controls the NServiceBus.IsReflectionEnabled runtime feature switch, which gates
+    Core's reflection-based features. It defaults to false for executables published with trimming or Native AOT.
+    The switch is emitted into the runtime configuration and marked Trim="true", so ILLink and the Native AOT
+    compiler remove those features: assembly scanning and the discovery of scanned types, type loading by name,
+    runtime message hierarchy inference, the Reflection.Emit message mapper, and FastExpressionCompiler.
 
-    The property is only defaulted for executables so the runtime configuration never leaks into referenced
-    library projects, even when PublishTrimmed/PublishAot flow as MSBuild global properties. Users can override
-    the automatic default by setting NServiceBusEnableStrictRegisteredOnlyMessageMetadata explicitly; explicit
-    values always win over the automatic default.
+    The switch is only defaulted for executables so the runtime configuration never leaks into referenced
+    library projects, even when PublishTrimmed/PublishAot flow as MSBuild global properties. An explicit value
+    always wins. Setting it to true keeps the reflection-based features and reports their trim warnings at publish.
+    Under Native AOT, true enables type loading by name and hierarchy inference; assembly scanning still requires
+    dynamic code.
+
+    See docs/trimming-and-aot.md in the NServiceBus repository.
   -->
-  <PropertyGroup Condition="('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And ('$(PublishTrimmed)' == 'true' Or '$(PublishAot)' == 'true')">
-    <NServiceBusEnableStrictRegisteredOnlyMessageMetadata Condition="'$(NServiceBusEnableStrictRegisteredOnlyMessageMetadata)' == ''">true</NServiceBusEnableStrictRegisteredOnlyMessageMetadata>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(NServiceBusEnableStrictRegisteredOnlyMessageMetadata)' != ''">
-    <RuntimeHostConfigurationOption Include="NServiceBus.EnableStrictRegisteredOnlyMessageMetadata" Value="$(NServiceBusEnableStrictRegisteredOnlyMessageMetadata)" Trim="true" />
+  <!-- Item evaluation sees publish properties set in Directory.Build.targets after NuGet imports this file. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="NServiceBus.IsReflectionEnabled" Value="$(NServiceBusReflectionEnabled)" Trim="true" Condition="'$(NServiceBusReflectionEnabled)' != ''" />
+    <RuntimeHostConfigurationOption Include="NServiceBus.IsReflectionEnabled" Value="false" Trim="true" Condition="'$(NServiceBusReflectionEnabled)' == '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And ('$(PublishTrimmed)' == 'true' Or '$(PublishAot)' == 'true')" />
   </ItemGroup>
 
 </Project>

@@ -11,11 +11,13 @@ using Outbox;
 using Pipeline;
 using Routing;
 using Transport;
+using Unicast.Messages;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 using TransportOperation = Outbox.TransportOperation;
 
 partial class TransportReceiveToPhysicalMessageConnector(
     IOutboxStorage outboxStorage,
+    MessageMetadataRegistry messageMetadataRegistry,
     PipelineMetrics pipelineMetrics,
     UsageReportingMessageCounter usageReportingMessageCounter,
     ILogger<TransportReceiveToPhysicalMessageConnector> logger)
@@ -146,7 +148,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         return this.Fork(batchDispatchContext);
     }
 
-    static void ConvertToPendingOperations(OutboxMessage deduplicationEntry, PendingTransportOperations pendingTransportOperations)
+    void ConvertToPendingOperations(OutboxMessage deduplicationEntry, PendingTransportOperations pendingTransportOperations)
     {
         foreach (var operation in deduplicationEntry.TransportOperations)
         {
@@ -185,7 +187,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
         }
     }
 
-    static AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
+    AddressTag DeserializeRoutingStrategy(Dictionary<string, string>? options)
     {
         if (options is not null)
         {
@@ -196,7 +198,7 @@ partial class TransportReceiveToPhysicalMessageConnector(
 
             if (options.Remove("EventType", out var eventType))
             {
-                return new MulticastAddressTag(Type.GetType(eventType, true));
+                return new MulticastAddressTag(messageMetadataRegistry.GetRoutingType(eventType));
             }
         }
 

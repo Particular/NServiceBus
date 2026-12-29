@@ -20,6 +20,7 @@ public sealed class HandlerRegistry(EndpointConfiguration configuration)
     /// <summary>
     /// The endpoint configuration.
     /// </summary>
+    /// <remarks>Only code that the NServiceBus source generators emit calls this member. Do not call it directly.</remarks>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public EndpointConfiguration Configuration { get; } = configuration;
 }
