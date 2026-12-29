@@ -5,7 +5,9 @@ namespace NServiceBus.Unicast.Messages;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 
 public partial class MessageMetadataRegistry
 {
@@ -51,7 +53,17 @@ public partial class MessageMetadataRegistry
         {
             try
             {
-                return Type.GetType(messageTypeIdentifier);
+                var type = Type.GetType(messageTypeIdentifier);
+                if (type is null)
+                {
+                    type = Type.GetType(messageTypeIdentifier, LoadAssemblyIgnoringVersion, null);
+                    if (type is not null && Logger.IsDebugEnabled)
+                    {
+                        Logger.DebugFormat("Message type: '{0}' was loaded as '{1}' ignoring assembly versions", messageTypeIdentifier, type.AssemblyQualifiedName);
+                    }
+                }
+
+                return type;
             }
             catch (Exception ex)
             {
@@ -64,6 +76,19 @@ public partial class MessageMetadataRegistry
         }
 
         return null;
+    }
+
+    static Assembly? LoadAssemblyIgnoringVersion(AssemblyName assemblyName)
+    {
+        assemblyName.Version = null;
+        try
+        {
+            return Assembly.Load(assemblyName);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
     }
 
     [RequiresUnreferencedCode("Loading an event type by name requires its interfaces to be preserved.")]
