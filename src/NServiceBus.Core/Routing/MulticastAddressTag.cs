@@ -12,7 +12,7 @@ public class MulticastAddressTag : AddressTag
     /// Initializes a new instance of <see cref="MulticastAddressTag" />.
     /// </summary>
     /// <param name="messageType">The event being published.</param>
-    public MulticastAddressTag([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)] Type messageType)
+    public MulticastAddressTag([DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)] Type messageType)
     {
         MessageType = messageType;
     }
@@ -20,6 +20,6 @@ public class MulticastAddressTag : AddressTag
     /// <summary>
     /// The event being published.
     /// </summary>
-    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Message)]
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.MessageRouting)]
     public Type MessageType { get; }
 }

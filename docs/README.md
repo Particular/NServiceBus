@@ -22,6 +22,7 @@ This section points to sources that explain why the repository is designed the w
 
 - [Unwrap envelopes in Core before the incoming pipeline](decisions/2025-10-01-unwrap-envelopes-in-core-before-the-incoming-pipeline.md) — why envelope handlers run in Core between the transport and the incoming pipeline, rather than in each transport, in a pipeline behavior, or in a translation endpoint
 - [No OpenTelemetry SDK dependency or defaults in Core](decisions/2026-12-14-no-opentelemetry-sdk-dependency-or-defaults.md) — why Core emits telemetry only through `System.Diagnostics`, ships no OpenTelemetry registration extension method or package, and treats the source and meter names as the public contract
+- [One feature switch gates Core's reflection-based features](decisions/2026-12-16-one-feature-switch-for-reflection-based-features.md) — why one positive `NServiceBus.IsReflectionEnabled` feature switch, turned off by the build targets for trimmed and Native AOT executables, gates assembly scanning, type loading by name, hierarchy inference, the `Reflection.Emit` mapper, and FastExpressionCompiler, rather than suppressions justified by dynamic code support or a strict mode computed per endpoint
 
 ## For downstream components
 
@@ -36,11 +37,13 @@ These pages describe what core expects from, and guarantees to, transports, pers
 - [Message receivers](message-receivers.md) — what core expects from an `IMessageReceiver` for concurrency, changing concurrency, stopping, cancellation, and long-running handlers, and what core calls when an endpoint does not reach the running state
 - [Recoverability](recoverability.md) — what core expects from a transport when `OnMessage` fails: building the `ErrorContext`, counting failures, acting on `ErrorHandleResult`, dispatching from `OnError`, and handling an `OnError` failure
 - [Serializers](serializers.md) — when Core creates and calls an `IMessageSerializer`, how it chooses one for an incoming message, which messages it does not deserialize, and what it expects from `Serialize` and `Deserialize`
-- [Trimming and Native AOT](trimming-and-aot.md) — what Core supports under trimming and Native AOT, how CI verifies it, and when downstream components should claim compatibility or only enable the analyzers
+- [Trimming and Native AOT](trimming-and-aot.md) — what Core supports under trimming and Native AOT, how CI verifies it, which reflection-based features the `NServiceBus.IsReflectionEnabled` switch gates, which members multicast routing preserves, how outbox replay resolves event types, and when downstream components should claim compatibility or only enable the analyzers
 
 ## Guidelines
 
 - [Generated code](guidelines/generated-code.md) — applies to every change to source text emitted by the generators and interceptors in `src/NServiceBus.Core.Analyzer`: qualify every type and namespace reference with `global::`
+- [Hidden public APIs](guidelines/editor-browsable.md) — applies to every change under `src/` that adds or edits a public API or its `[EditorBrowsable(EditorBrowsableState.Never)]` attribute: hide only APIs users should not call, and keep APIs that only generated code calls binary compatible until the next major version
+- [Public wording](guidelines/public-wording.md) — applies to every change under `src/` that adds or edits user-visible text: write "NServiceBus", not "Core", outside regular comments and constants that contain `NServiceBus.Core`
 
 ## Decisions and rationale
 

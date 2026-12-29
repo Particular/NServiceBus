@@ -37,11 +37,13 @@ public partial class SagaMetadata
     /// <summary>
     /// The type of the related saga entity.
     /// </summary>
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.SagaData)]
     public Type SagaEntityType { get; }
 
     /// <summary>
     /// The type for this saga.
     /// </summary>
+    [DynamicallyAccessedMembers(DynamicMemberTypeAccess.Saga)]
     public Type SagaType { get; }
 
     internal ISagaNotFoundHandlerInvocation NotFoundHandler { get; }
@@ -152,7 +154,7 @@ public partial class SagaMetadata
         return new SagaMetadata(sagaType, sagaEntityType, associatedMessages, mapper.FinalizeMapping(), static () => new TSagaData(), new LoadSagaByIdWrapper<TSagaData>());
     }
 
-    SagaMetadata(Type sagaType, Type sagaEntityType, IReadOnlyCollection<SagaMessage> messages, SagaMapping mapping, Func<IContainSagaData> sagaDataFactory, ISagaLoader sagaLoader)
+    SagaMetadata([DynamicallyAccessedMembers(DynamicMemberTypeAccess.Saga)] Type sagaType, [DynamicallyAccessedMembers(DynamicMemberTypeAccess.SagaData)] Type sagaEntityType, IReadOnlyCollection<SagaMessage> messages, SagaMapping mapping, Func<IContainSagaData> sagaDataFactory, ISagaLoader sagaLoader)
     {
         correlationProperty = mapping.CorrelationProperty;
         Name = sagaType.FullName!;

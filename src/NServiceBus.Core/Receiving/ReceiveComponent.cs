@@ -73,6 +73,7 @@ partial class ReceiveComponent
             var storage = b.GetService<IOutboxStorage>() ?? new NoOpOutboxStorage();
             return new TransportReceiveToPhysicalMessageConnector(
                 storage,
+                b.GetRequiredService<Unicast.Messages.MessageMetadataRegistry>(),
                 b.GetRequiredService<PipelineMetrics>(),
                 b.GetRequiredService<UsageReportingMessageCounter>(),
                 b.GetRequiredService<ILogger<TransportReceiveToPhysicalMessageConnector>>()

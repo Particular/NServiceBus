@@ -29,7 +29,6 @@ src/NServiceBus.Core/Pipeline/Incoming/LogicalMessageFactory.cs
 
 src/NServiceBus.Core/Pipeline/Incoming/TransportReceiveToPhysicalMessageConnector.cs
   CS8604: Possible null reference argument for parameter 'headers' in 'OutgoingMessage.OutgoingMessage(string messageId, Dictionary<string, string> headers, ReadOnlyMemory<byte> body)'.
-  CS8604: Possible null reference argument for parameter 'messageType' in 'MulticastAddressTag.MulticastAddressTag(Type messageType)'.
   CS8604: Possible null reference argument for parameter 'properties' in 'TransportOperation.TransportOperation(OutgoingMessage message, AddressTag addressTag, DispatchProperties properties = null, DispatchConsistency requiredDispatchConsistency = DispatchConsistency.Default)'.
 
 src/NServiceBus.Core/Pipeline/Outgoing/SerializeMessageConnector.cs
